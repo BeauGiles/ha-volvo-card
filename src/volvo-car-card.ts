@@ -4,6 +4,8 @@ import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { HomeAssistant, VolvoCardConfig, VolvoCardEntities, VehicleKind, ChargeState } from "./types";
 import {
   getState,
+  getAttr,
+  engineIsOn,
   numState,
   resolveImage,
   round,
@@ -128,10 +130,13 @@ export class VolvoCarCard extends LitElement {
     const battery = numState(this.hass, e.battery) ?? 0;
     const fuelAmount = numState(this.hass, e.fuel_amount);
     const tankCapacity = e.fuel_tank_capacity_l;
+    const fuelLevel = numState(this.hass, e.fuel_level);
 
     const fuelSub = (): HeaderSub | null => {
-      if (fuelAmount === undefined || !tankCapacity) return null;
-      const pct = round((fuelAmount / tankCapacity) * 100);
+      let pct: number;
+      if (fuelLevel !== undefined) pct = round(fuelLevel);
+      else if (fuelAmount !== undefined && tankCapacity) pct = round((fuelAmount / tankCapacity) * 100);
+      else return null;
       return { icon: "mdi:gas-station", value: `${pct}%`, label: label(this.config.labels, "fuel_level") };
     };
 
@@ -220,12 +225,19 @@ export class VolvoCarCard extends LitElement {
     return `${kw.toFixed(1)} kW`;
   }
 
+  /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor). */
+  private accentColor(): string | undefined {
+    const accent = this.config.accentColor;
+    if (accent !== "car") return accent;
+    const paint = getAttr(this.hass, this.config.images?.car_images, "paint_colour");
+    return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;
+  }
+
   private carImageStyle(connected: boolean): { style: Record<string, string>; hasImage: boolean } {
     const { images } = this.config;
+    const view = connected ? "exterior_back" : "exterior_side_left";
     const src =
-      (connected
-        ? images && resolveImage(this.hass, images.exterior_back, "exterior_back")
-        : images && resolveImage(this.hass, images.exterior_side_left, "exterior_side_left")) ||
+      (images && resolveImage(this.hass, images[view] || images.car_images, view)) ||
       images?.fallback ||
       "";
 
@@ -332,7 +344,7 @@ export class VolvoCarCard extends LitElement {
     // whatever color sits behind it here.
     const cardStyle =
       (cardBackground ? `background:${cardBackground};` : "") +
-      (this.config.accentColor ? `--volvo-accent-color:${this.config.accentColor};` : "") +
+      (this.accentColor() ? `--volvo-accent-color:${this.accentColor()};` : "") +
       (this.config.fontFamily ? `--volvo-font-family:${this.config.fontFamily};` : "");
 
     return html`
@@ -586,7 +598,7 @@ export class VolvoCarCard extends LitElement {
     const hasFan = !!(e.start_climatisation || e.stop_climatisation || e.climatisation);
     const climateOn = this.climateIsOn(e);
     const hasEngine = !!(e.start_engine || e.stop_engine);
-    const engineOn = getState(this.hass, e.engine_status) === "on";
+    const engineOn = engineIsOn(getState(this.hass, e.engine_status));
     const isPending = (...ids: (string | undefined)[]) => ids.some((id) => id && this.pendingIds.has(id));
     const lockPending = isPending(e.lock);
     const climatePending = isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);

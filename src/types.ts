@@ -19,6 +19,9 @@ export interface VolvoCardEntities {
   distance_to_empty_tank?: string;
   fuel_amount?: string;
   fuel_tank_capacity_l?: number;
+  /** Fuel level sensor in % (e.g. Volvo C3's `sensor.<car>_fuel_level`). Used instead of
+   *  `fuel_amount` / `fuel_tank_capacity_l` when set. */
+  fuel_level?: string;
   charging_connection_status?: string;
   charging_status?: string;
   lock?: string;
@@ -26,7 +29,7 @@ export interface VolvoCardEntities {
   start_climatisation?: string;
   stop_climatisation?: string;
   /** Alternative to start_climatisation/stop_climatisation for integrations that expose
-   *  climate control as a single on/off switch (e.g. ha-volvo-au's `switch.*_climatization`)
+   *  climate control as a single on/off switch (e.g. Volvo C3's `switch.*_climatization`)
    *  rather than momentary start/stop buttons. Takes precedence when set — the card reads
    *  the switch's real state instead of guessing it locally. */
   climatisation?: string;
@@ -52,7 +55,7 @@ export interface VolvoCardEntities {
   /** `number.*` entity for the charge current limit (A). See `target_soc`. */
   charge_current_limit?: string;
   /** Unlock-boot/tailgate action shown in the "…" menu. Either a `lock.*` entity
-   *  (calls lock.unlock — e.g. ha-volvo-au's tailgate lock) or a momentary `button.*`
+   *  (calls lock.unlock — e.g. Volvo C3's tailgate lock) or a momentary `button.*`
    *  entity (e.g. Polestar's "Unlock trunk"), detected from the entity_id's domain. */
   unlock_boot?: string;
   /** Cabin/air purification toggle (`switch.*`), shown in the "…" menu — reads and
@@ -61,6 +64,10 @@ export interface VolvoCardEntities {
 }
 
 export interface VolvoCardImages {
+  /** One entity holding every picture of the car as attributes, e.g. Volvo C3's
+   *  `sensor.<car>_car_images`. Supplies `exterior_back` and `exterior_side_left` (and the
+   *  car's paint colour for `accentColor: car`); the two settings below still win when set. */
+  car_images?: string;
   exterior_back?: string;
   exterior_side_left?: string;
   fallback?: string;
@@ -109,7 +116,7 @@ export interface VolvoCardLabels {
   target_soc?: string;
   charge_current_limit?: string;
   /** Shown instead of "Scheduled" when the charging-status entity's own text says the
-   *  session already finished (e.g. ha-volvo-au's "Done", reached at a target below 100%). */
+   *  session already finished (e.g. Volvo C3's "Done", reached at a target below 100%). */
   done?: string;
   unlock_boot?: string;
   purify_air?: string;
@@ -152,7 +159,7 @@ export interface VolvoCardConfig {
    *  Set this instead of `background` to brand a card with a manufacturer's accent color
    *  (e.g. Polestar's orange) the way their own app does — as a highlight on a normal dark
    *  card, not a full-bleed background wash. */
-  accentColor?: string;
+  accentColor?: string | "car";
   /** CSS `font-family` value for the whole card, e.g. to match a manufacturer's brand
    *  typeface. Defaults to "Hedvig Letters Sans", sans-serif. This only sets which font
    *  the card asks for — the font itself has to already be available (a theme, a dashboard

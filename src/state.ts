@@ -19,6 +19,7 @@ export function resolveImage(hass: HomeAssistant, value: string | undefined, att
   if (hass.states[value] !== undefined) {
     return getAttr(hass, value, attr) || undefined;
   }
+  if (/^[a-z_]+\.[a-z0-9_]+$/.test(value)) return undefined; // an entity that doesn't exist (yet)
   return value;
 }
 
@@ -40,7 +41,7 @@ export function round(n: number | undefined): number {
  */
 export function deriveVehicleKind(entities: VolvoCardEntities): VehicleKind {
   const hasBattery = !!(entities.battery && entities.distance_to_empty_battery);
-  const hasFuel = !!(entities.fuel_amount && entities.distance_to_empty_tank);
+  const hasFuel = !!((entities.fuel_amount || entities.fuel_level) && entities.distance_to_empty_tank);
   if (hasBattery && hasFuel) return "hybrid";
   if (hasBattery) return "bev";
   if (hasFuel) return "ice";
@@ -66,7 +67,7 @@ export function isCharging(hass: HomeAssistant, entities: VolvoCardEntities): bo
  *
  * "Scheduled" was originally the catch-all for "connected but not actively
  * charging" — accurate for an integration whose only other charging_status
- * value means "waiting for the timer". Some integrations (e.g. ha-volvo-au)
+ * value means "waiting for the timer". Some integrations (e.g. Volvo C3)
  * also report a distinct "Done" (session finished, possibly below 100% when
  * charging to a target below full) and/or "Idle" — neither of which implies
  * a pending schedule, so they're read from the entity's own text rather than
@@ -114,4 +115,10 @@ export function statusKey(
   if (chargeState === "charging") return "charging";
   if (isLocked) return "locked";
   return "";
+}
+
+/** Engine status entities say "on" (the official Volvo integration) or "running"/"starting"
+ *  (Volvo C3's Engine remote start sensor). */
+export function engineIsOn(state: string | undefined): boolean {
+  return state === "on" || state === "running" || state === "starting";
 }
