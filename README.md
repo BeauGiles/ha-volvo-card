@@ -1,7 +1,19 @@
-# Volvo Car Card — fork by RafalSzy
+# Volvo Car Card — Volvo C3 fork
 
-> **This is a fork of [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card).**
-> It is kept for a 2025 Volvo XC60 T6 PHEV and adds an optional layout that matches the
+> **This is a fork of [RafalSzy/ha-volvo-card](https://github.com/RafalSzy/ha-volvo-card)** (itself a fork of
+> [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)), with support for the
+> [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) integration: the car's own pictures straight from its
+> **Car images** sensor (no template sensor, no image service), the car's paint as the card's accent colour,
+> a fuel level sensor in %, and its engine remote start status. See
+> [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration). Without these options the card
+> behaves exactly as RafalSzy's fork, described below.
+>
+> **Install:** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/BeauGiles/ha-volvo-card`,
+> category *Dashboard*.
+
+
+> **RafalSzy's fork of [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)**
+> is kept for a 2025 Volvo XC60 T6 PHEV and adds an optional layout that matches the
 > Volvo Cars app. Everything else is identical to upstream, and the defaults are unchanged:
 > without the new options the card behaves exactly like the original.
 >
@@ -27,78 +39,87 @@
 > **Status:** the header and charging time are proposed upstream in [ruudmens/ha-volvo-card#8](https://github.com/ruudmens/ha-volvo-card/pull/8). The controls exist only in this fork for now.
 > If it is merged, this fork is no longer needed. Switch back to the original repository in HACS.
 >
-> **Install:** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/RafalSzy/ha-volvo-card`,
-> category *Dashboard*. HACS then takes updates only from this fork, never from upstream.
+> **Install (RafalSzy's fork):** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/RafalSzy/ha-volvo-card`,
+> category *Dashboard*. HACS then takes updates only from that fork, never from upstream.
 >
 > **Keeping up with upstream** (in a local clone):
 > `git fetch upstream && git merge upstream/main && npm run build`, then commit and push to `main`.
 > HACS will offer the update.
 
 
-## Using [ha-volvo-au](https://github.com/seiken27/ha-volvo-au) instead of the official Volvo integration
+## Using [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) instead of the official Volvo integration
 
-Entity IDs are always config, never code (see [Card config](#card-config) below), so this card
-already works with any integration that exposes the same kind of entities — `ha-volvo-au` included.
-The only thing that differs is *which* entities you point it at, plus two behavior differences
-worth knowing about:
+Entity IDs are always config, never code (see [Card config](#card-config) below), so the card works with the
+Volvo C3 integration (domain `volvo_au`) by pointing it at that integration's entities. A few things work
+differently, and better:
 
-- **Climate control is a switch, not two buttons.** The official Volvo integration exposes
-  `start_climatisation`/`stop_climatisation` as momentary buttons, so the card has to guess and
-  remember on/off state itself. `ha-volvo-au` exposes a real `switch.*_climatization` entity
-  instead — point `entities.climatisation` at it (new in this fork) and the card reads and toggles
-  its actual state, rather than guessing.
-- **No image auto-fetch.** The official integration can hand back a signed render URL via
-  `volvo.get_image_url` (see [The image backend](#the-image-backend-required-separately--not-part-of-the-hacs-install)
-  below); `ha-volvo-au` has no equivalent service. Skip straight to the
-  [static, manually-downloaded image](#alternative-a-fully-static-manually-downloaded-image)
-  approach — grab a render from your Volvo account/app once and serve it from `config/www/`.
-- **EV only, no remote engine start.** `ha-volvo-au` targets electric Volvos, so there's no
-  `fuel_amount`/`distance_to_empty_tank` (omit them — the card infers a BEV UI) and no
-  `start_engine`/`stop_engine`/`engine_status`.
-- **No standalone `honk`.** Only `honk_flash` (honk + flash together) exists as a button; leave
-  `honk` unset.
+- **Pictures need no setup.** The integration's **Car images** sensor (`sensor.<car>_car_images`) holds every
+  picture of your car as built (paint, wheels and trim), re-read once a day. Set `images.car_images` to it and the
+  card uses its `exterior_back` and `exterior_side_left` pictures. The links aren't signed or short-lived, and they
+  load in the browser straight from Volvo, so there's no template sensor and no `volvo.get_image_url` call.
+  You can still point `exterior_back` or `exterior_side_left` at another attribute of the same sensor, for
+  example the three-quarter view: see the sensor's attributes in **Developer Tools → States**.
+- **The car's own colour.** `accentColor: car` uses the paint colour the Car images sensor reports.
+- **Climate control is a switch, not two buttons.** Point `entities.climatisation` at `switch.<car>_climatization`
+  and the card reads and toggles its real state.
+- **Fuel level is a sensor.** Cars with an engine have `sensor.<car>_fuel_level` in %; set `entities.fuel_level`
+  to it instead of `fuel_amount` + `fuel_tank_capacity_l`.
+- **Engine remote start** (cars with an engine that support it): `button.<car>_engine_remote_start` and
+  `_engine_remote_stop`, with `sensor.<car>_engine_remote_start` as `engine_status` (the card treats "starting"
+  and "running" as on).
 
-Entity names depend on your car's own suffix (`ha-volvo-au` names entities after the model and the
-last 6 characters of the VIN, e.g. `sensor.xc40_abc123_battery`) — check **Developer Tools → States**
-for your exact IDs. The mapping itself looks like this:
+Entity names come from the car's name in Home Assistant (for example `sensor.xc40_abc123_battery`), so check
+**Developer Tools → States** for your exact IDs. The mapping:
 
-| card entity | `ha-volvo-au` entity |
+| card setting | Volvo C3 entity |
 |---|---|
+| `images.car_images` | `sensor.<car>_car_images` |
 | `battery` | `sensor.<car>_battery` |
 | `distance_to_empty_battery` | `sensor.<car>_range` |
+| `distance_to_empty_tank` | `sensor.<car>_fuel_range` (cars with an engine) |
+| `fuel_level` | `sensor.<car>_fuel_level` (cars with an engine) |
 | `charging_connection_status` | `sensor.<car>_charger_connection` |
 | `charging_status` | `sensor.<car>_charging_status` |
 | `charging_time_left` | `sensor.<car>_time_to_full` |
+| `charging_power` | `sensor.<car>_charging_power` |
 | `lock` | `lock.<car>_lock` |
+| `unlock_boot` | `lock.<car>_tailgate_lock` |
 | `location` | `device_tracker.<car>_location` |
-| `location_address` | `sensor.<car>_location_address` (reverse-geocoded by the integration itself — no template needed) |
-| `climatisation` *(new)* | `switch.<car>_climatization` |
-| `flash` | `button.<car>_flash` |
-| `honk_flash` | `button.<car>_honk_flash` |
-| `target_soc` *(new)* | `number.<car>_target_soc` |
-| `charge_current_limit` *(new)* | `number.<car>_charge_current_limit` |
+| `location_address` | `sensor.<car>_location_address` |
+| `climatisation` | `switch.<car>_climatization` |
+| `air_purification` | `switch.<car>_air_purification` |
+| `flash` / `honk` / `honk_flash` | `button.<car>_flash` / `_honk` / `_honk_flash` |
+| `start_engine` / `stop_engine` | `button.<car>_engine_remote_start` / `_engine_remote_stop` |
+| `engine_status` | `sensor.<car>_engine_remote_start` |
+| `target_soc` | `number.<car>_target_soc` |
+| `charge_current_limit` | `number.<car>_charge_current_limit` |
 
 ```yaml
 type: custom:volvo-car-card
 name: XC40
 header: app
 controls: true
+accentColor: car
 entities:
   battery: sensor.xc40_abc123_battery
   distance_to_empty_battery: sensor.xc40_abc123_range
   charging_connection_status: sensor.xc40_abc123_charger_connection
   charging_status: sensor.xc40_abc123_charging_status
   charging_time_left: sensor.xc40_abc123_time_to_full
+  charging_power: sensor.xc40_abc123_charging_power
   lock: lock.xc40_abc123_lock
+  unlock_boot: lock.xc40_abc123_tailgate_lock
   location: device_tracker.xc40_abc123_location
   location_address: sensor.xc40_abc123_location_address
   climatisation: switch.xc40_abc123_climatization
+  air_purification: switch.xc40_abc123_air_purification
   flash: button.xc40_abc123_flash
+  honk: button.xc40_abc123_honk
   honk_flash: button.xc40_abc123_honk_flash
   target_soc: number.xc40_abc123_target_soc
   charge_current_limit: number.xc40_abc123_charge_current_limit
 images:
-  fallback: /local/assets/volvo-xc40.png   # see "No image auto-fetch" above
+  car_images: sensor.xc40_abc123_car_images
 ```
 
 A [Home Assistant](https://www.home-assistant.io/) Lovelace card for vehicles exposed by the
@@ -177,6 +198,7 @@ entities:
   start_climatisation: button.volvo_xc90_start_climatisation   # optional — adds a climate button to the tap dialog
   stop_climatisation: button.volvo_xc90_stop_climatisation      # optional — needed to turn climate back off
 images:
+  car_images: sensor.xc40_abc123_car_images      # Volvo C3 only: supplies both pictures below by itself
   exterior_back: sensor.volvo_xc90_images        # entity whose `exterior_back` attribute holds a URL
   exterior_side_left: sensor.volvo_xc90_images    # entity whose `exterior_side_left` attribute holds a URL
   fallback: /local/assets/volvo-xc90.png          # shown if the attribute is empty
@@ -360,6 +382,8 @@ entities:
 
 `background` and `accentColor` are independent — set either, both, or neither.
 
+With Volvo C3, `accentColor: car` uses the car's own paint colour from `images.car_images`.
+
 ## Card font (optional) — added in this fork
 
 Set `fontFamily` to any CSS `font-family` value to use a different typeface than the card's
@@ -386,7 +410,7 @@ case that resource isn't loaded for some reason.
 
 - **Lock / unlock** (`lock`). Unlocking asks for a second tap within 4 seconds.
 - **Climate** (`start_climatisation` / `stop_climatisation`, or `climatisation` for integrations
-  that expose it as a single switch — see [Using ha-volvo-au](#using-ha-volvo-au-instead-of-the-official-volvo-integration)).
+  that expose it as a single switch — see [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration)).
   The official integration has no climate-status entity, so without `climatisation` the card tracks
   on/off itself, the same way the existing tap dialog does; with `climatisation` it reads the
   switch's real state instead. Starting it (like unlock and remote start) asks for a second tap;
@@ -455,7 +479,7 @@ more-info dialog — so there's nothing to configure beyond pointing at the righ
 The status text over the car reads the `charging_status` entity's own text, not just whether
 it's plugged in. "Scheduled" is the fallback for "connected but not charging" (waiting on a
 timer); an entity that instead reports the session finished (containing "done", "complete", or
-"finished" — e.g. ha-volvo-au's "Done", which can happen well under 100% when charging to a
+"finished" — e.g. Volvo C3's "Done", which can happen well under 100% when charging to a
 lower target) shows **Done** instead, and one that reports "idle" falls back to the plain
 locked/unlocked text rather than implying a schedule is pending. Override the "Done" wording
 with `labels.done`.
