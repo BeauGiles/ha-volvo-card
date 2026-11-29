@@ -296,7 +296,7 @@ both:
    entities:
      ...
    ```
-   Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, plus
+   Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, plus
    the default the card was originally tuned against) — if you measure a model that isn't in there,
    a PR adding it helps the next person with the same car.
 2. **Manual override.** Set any of the four `overlay` values yourself — this takes precedence over
@@ -314,6 +314,11 @@ To find the right values for your own car: open your dashboard's browser dev too
 `.cable` and `.pulse-container` elements, and nudge their `bottom`/`width`/`left`/`top` in the
 inspector until the cable lines up with the charge port and the pulse glow sits behind it. Whatever
 values you land on are exactly what goes into `overlay` above.
+
+Give `cable_bottom` as a percentage too (of the card's height, e.g. `13.2%`) rather than pixels: the card is
+square, so all-percentage values stay lined up on a phone and on a wide dashboard. To move the plug, change
+`cable_bottom` and `pulse_top` by the same amount (up or down), or `cable_width` and `pulse_left` together
+(left or right; a wider cable also sits slightly higher).
 
 ## Translations
 
