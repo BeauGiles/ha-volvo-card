@@ -30,8 +30,8 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
   xc40: {
     cable_bottom: "13.2%",
     cable_width: "60%",
-    pulse_left: "60%",
-    pulse_top: "47%",
+    pulse_left: "61%",
+    pulse_top: "49%",
   },
 };
 
