@@ -4,9 +4,11 @@
 > [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)), with support for the
 > [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) integration: the car's own pictures straight from its
 > **Car images** sensor (no template sensor, no image service), the car's paint as the card's accent colour,
-> a fuel level sensor in %, and its engine remote start status. See
-> [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration). Without these options the card
-> behaves exactly as RafalSzy's fork, described below.
+> a fuel level sensor in %, and its engine remote start status. It also works with the
+> [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) integration and its Car images sensor. See
+> [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration) and
+> [Using Polestar C3](#using-polestar-c3). Without these options the card behaves exactly as RafalSzy's fork,
+> described below.
 >
 > **Install:** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/BeauGiles/ha-volvo-card`,
 > category *Dashboard*.
@@ -122,6 +124,68 @@ images:
   car_images: sensor.xc40_abc123_car_images
 ```
 
+## Using [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3)
+
+The Polestar C3 integration (domain `polestar`) talks to the same backend, so the card works the same way:
+
+- **Pictures need no setup.** Its **Car images** sensor (`sensor.<car>_car_images`, from 0.6.11b1) holds the
+  studio pictures the Polestar app shows, re-read once a day. Its `exterior_side_left` and `exterior_back`
+  attributes are the side and rear views on a clear background, so `images.car_images` is all the card needs.
+  On a Polestar 2 the cable overlay lands on the left rear corner, where the charge port is. For a different
+  view (for example `exterior_rear_three_quarters_transparent`), copy its link from the sensor's attributes in
+  **Developer Tools → States** into `images.exterior_back` or `images.exterior_side_left`.
+- **No paint colour.** Polestar doesn't report one, so `accentColor: car` has no effect; set a colour instead.
+- **Charging states.** Polestar's detailed charging status is understood: paused or scheduled sessions show
+  **Scheduled**, "Charge level good to go" shows **Done**, and discharging to a home or devices (V2H, V2L)
+  doesn't count as charging.
+
+Entity IDs depend on when the car was added, so check **Developer Tools → States**. The usual mapping:
+
+| card setting | Polestar C3 entity |
+|---|---|
+| `images.car_images` | `sensor.<car>_car_images` |
+| `battery` | `sensor.<car>_battery_level` |
+| `distance_to_empty_battery` | `sensor.<car>_range` |
+| `charging_connection_status` | `sensor.<car>_charger_connection` |
+| `charging_status` | `sensor.<car>_charging_status` |
+| `charging_time_left` | `sensor.<car>_time_to_full_charge` |
+| `charging_power` | `sensor.<car>_charging_power` |
+| `lock` | `lock.<car>_lock` |
+| `unlock_boot` | `lock.<car>_boot_lock` |
+| `location` | `device_tracker.<car>_location` |
+| `location_address` | `sensor.<car>_location_address` |
+| `climatisation` | `switch.<car>_climate` |
+| `air_purification` | `switch.<car>_air_purification` |
+| `flash` / `honk` / `honk_flash` | `button.<car>_flash_lights` / `_honk` / `_honk_and_flash` |
+| `target_soc` | `number.<car>_target_soc` |
+| `charge_current_limit` | `number.<car>_charging_amp_limit` |
+
+```yaml
+type: custom:volvo-car-card
+name: Polestar 2
+header: app
+controls: true
+accentColor: "#fe7c0c"
+entities:
+  battery: sensor.polestar_2_abc123_battery_level
+  distance_to_empty_battery: sensor.polestar_2_abc123_range
+  charging_connection_status: sensor.polestar_2_abc123_charger_connection
+  charging_status: sensor.polestar_2_abc123_charging_status
+  charging_time_left: sensor.polestar_2_abc123_time_to_full_charge
+  charging_power: sensor.polestar_2_abc123_charging_power
+  lock: lock.polestar_2_abc123_lock
+  unlock_boot: lock.polestar_2_abc123_boot_lock
+  climatisation: switch.polestar_2_abc123_climate
+  air_purification: switch.polestar_2_abc123_air_purification
+  flash: button.polestar_2_abc123_flash_lights
+  honk: button.polestar_2_abc123_honk
+  honk_flash: button.polestar_2_abc123_honk_and_flash
+  target_soc: number.polestar_2_abc123_target_soc
+  charge_current_limit: number.polestar_2_abc123_charging_amp_limit
+images:
+  car_images: sensor.polestar_2_abc123_car_images
+```
+
 A [Home Assistant](https://www.home-assistant.io/) Lovelace card for vehicles exposed by the
 [Volvo integration](https://www.home-assistant.io/integrations/volvo/), styled after the layout of
 the official Volvo app. Works with combustion, plug-in hybrid, and full-electric Volvos — the card
@@ -198,7 +262,7 @@ entities:
   start_climatisation: button.volvo_xc90_start_climatisation   # optional — adds a climate button to the tap dialog
   stop_climatisation: button.volvo_xc90_stop_climatisation      # optional — needed to turn climate back off
 images:
-  car_images: sensor.xc40_abc123_car_images      # Volvo C3 only: supplies both pictures below by itself
+  car_images: sensor.xc40_abc123_car_images      # Volvo C3 / Polestar C3: supplies both pictures below by itself
   exterior_back: sensor.volvo_xc90_images        # entity whose `exterior_back` attribute holds a URL
   exterior_side_left: sensor.volvo_xc90_images    # entity whose `exterior_side_left` attribute holds a URL
   fallback: /local/assets/volvo-xc90.png          # shown if the attribute is empty
@@ -480,8 +544,9 @@ The status text over the car reads the `charging_status` entity's own text, not 
 it's plugged in. "Scheduled" is the fallback for "connected but not charging" (waiting on a
 timer); an entity that instead reports the session finished (containing "done", "complete", or
 "finished" — e.g. Volvo C3's "Done", which can happen well under 100% when charging to a
-lower target) shows **Done** instead, and one that reports "idle" falls back to the plain
-locked/unlocked text rather than implying a schedule is pending. Override the "Done" wording
+lower target, or Polestar C3's "Charge level good to go") shows **Done** instead, and one that
+reports "idle", discharging (V2H, V2L) or an error falls back to the plain locked/unlocked text
+rather than implying a schedule is pending. Override the "Done" wording
 with `labels.done`.
 
 ## Address row (optional) — added in this fork

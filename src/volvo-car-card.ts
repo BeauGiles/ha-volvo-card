@@ -225,7 +225,7 @@ export class VolvoCarCard extends LitElement {
     return `${kw.toFixed(1)} kW`;
   }
 
-  /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor). */
+  /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor; Polestar C3 has none). */
   private accentColor(): string | undefined {
     const accent = this.config.accentColor;
     if (accent !== "car") return accent;

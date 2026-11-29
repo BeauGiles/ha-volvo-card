@@ -53,9 +53,14 @@ export function isConnected(hass: HomeAssistant, entities: VolvoCardEntities): b
   return connStatus.includes("connect") && !connStatus.includes("disconnect");
 }
 
+/** Charging statuses that mention charging but aren't energy going into the car (Volvo C3 and
+ *  Polestar C3): discharging to a home or devices, paused or planned sessions, and the
+ *  "will / won't finish in time" and "good to go" notices. */
+const NOT_CHARGING = /not|discharg|paused|schedul|good_to_go|en_route|won.?t|will|cannot|error|fault/;
+
 export function isCharging(hass: HomeAssistant, entities: VolvoCardEntities): boolean {
   const chargeStateStr = (getState(hass, entities.charging_status) || "").toLowerCase();
-  return chargeStateStr.includes("charg") && !chargeStateStr.includes("not");
+  return chargeStateStr.includes("charg") && !NOT_CHARGING.test(chargeStateStr);
 }
 
 /**
@@ -71,7 +76,9 @@ export function isCharging(hass: HomeAssistant, entities: VolvoCardEntities): bo
  * also report a distinct "Done" (session finished, possibly below 100% when
  * charging to a target below full) and/or "Idle" — neither of which implies
  * a pending schedule, so they're read from the entity's own text rather than
- * folded into "scheduled".
+ * folded into "scheduled". Polestar C3 adds "charge_level_is_good_to_go" (read
+ * as done) and discharging to a home or devices, or an error (read as idle:
+ * plugged in, nothing pending).
  */
 export function deriveChargeState(
   hass: HomeAssistant,
@@ -82,8 +89,9 @@ export function deriveChargeState(
   if (!isConnected(hass, entities)) return "idle";
   if (isCharging(hass, entities)) return "charging";
   const s = (getState(hass, entities.charging_status) || "").toLowerCase();
-  if (/\bdone\b|complete|finished/.test(s)) return "done";
-  if (/\bidle\b/.test(s)) return "idle";
+  if (/schedul/.test(s)) return "scheduled"; // "scheduled charging will complete" is still pending
+  if (/\bdone\b|complete|finished|good_to_go/.test(s)) return "done";
+  if (/\bidle\b|discharg|error|fault/.test(s)) return "idle";
   return "scheduled";
 }
 

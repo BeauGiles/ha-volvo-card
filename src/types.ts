@@ -64,8 +64,8 @@ export interface VolvoCardEntities {
 }
 
 export interface VolvoCardImages {
-  /** One entity holding every picture of the car as attributes, e.g. Volvo C3's
-   *  `sensor.<car>_car_images`. Supplies `exterior_back` and `exterior_side_left` (and the
+  /** One entity holding every picture of the car as attributes, e.g. Volvo C3's or
+   *  Polestar C3's `sensor.<car>_car_images`. Supplies `exterior_back` and `exterior_side_left` (and, from Volvo C3, the
    *  car's paint colour for `accentColor: car`); the two settings below still win when set. */
   car_images?: string;
   exterior_back?: string;
