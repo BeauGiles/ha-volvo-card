@@ -84,6 +84,8 @@ export interface VolvoCardEntities {
   /** `switch.*` that turns the charge schedule on and off. When set, "Starts …" only shows
    *  while it is on. */
   charge_schedule?: string;
+  /** Start and stop charging (a switch). */
+  charging_switch?: string;
   /** `time.*` entity with the charge schedule's end time (Polestar layout: "11:00–14:00"). */
   charge_schedule_end?: string;
   /** `number.*` climate target temperature. Polestar layout: "Cooling to 22°C" (22 when unset). */
@@ -298,6 +300,9 @@ export interface VolvoCardLabels {
    *  session already finished (e.g. Volvo C3's "Done", reached at a target below 100%). */
   done?: string;
   unlock_boot?: string;
+  start_charging?: string;
+  stop_charging?: string;
+  charge_schedule?: string;
   purify_air?: string;
   sending?: string;
   sent?: string;
