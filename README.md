@@ -86,6 +86,9 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **AC or DC.** While charging, the status line reads "Charging · DC 48.2 kW" (`charging_type`).
 - **Climate time left.** While climate is running, the Climate tile says "Running · 12 min left"
   (`climate_time_left`).
+- **Starting climate.** After you start climate, the tile says "Starting…" and the fan button spins until the car
+  says it's running (`climate_active`, the Climate active sensor), then "Running". A start the car doesn't take goes
+  back to "Not running". Tapping while it's starting cancels the start.
 - **Each open door, window and flap.** With the car's own sensor for each (`door_fl` … `door_rr`, `window_fl` …
   `window_rr`, `sunroof`, `tailgate`, `hood`, `fuel_flap`, `charge_port`), the badge names each open one ("Rear left
   window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
