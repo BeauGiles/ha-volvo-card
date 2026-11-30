@@ -57,6 +57,7 @@ const HELPERS: Record<string, string> = {
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only).",
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
+  show_openings: "Volvo C3 builds it from the car's own layers; on a Polestar 2 the card draws what's open in orange. Off keeps the usual picture.",
   fallback: "Shown when the car's own pictures can't be loaded.",
 };
 
