@@ -33,6 +33,7 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   target_soc: ["number:target_soc"],
   in_use: ["binary_sensor:in_use"],
   usage_mode: ["sensor:usage_mode", "sensor:availability_usage_mode"],
+  exterior_temperature: ["sensor:exterior_temperature", "sensor:outside_temperature"],
   charge_current_limit: ["number:charge_current_limit", "number:amp_limit"],
 };
 

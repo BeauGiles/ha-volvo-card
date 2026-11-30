@@ -90,6 +90,8 @@ export interface VolvoCardEntities {
   in_use?: string;
   /** The car's usage mode; "driving" counts as in use when there's no `in_use` sensor. */
   usage_mode?: string;
+  /** Outside temperature, for `images.views.climate: app` (heating or cooling animation). */
+  exterior_temperature?: string;
 }
 
 export interface VolvoCardImages {
@@ -104,8 +106,13 @@ export interface VolvoCardImages {
    *  Developer Tools → States). `parked` defaults to `exterior_side_left`, `plugged_in` to
    *  `exterior_back`. The cable overlay is tuned for the default rear view. */
   /** Which Car images picture to show in each state (an attribute name of the Car images sensor). `driving`
-   *  is used while the car is in use and `climate` while climate runs unplugged; both fall back to `parked`. */
+   *  is used while the car is in use and `climate` while climate runs unplugged; both fall back to `parked`.
+   *  `climate: app` shows the overhead view with the Volvo app's animated heating or cooling (or air
+   *  cleaning, while air purification runs), plugged in or not, when the Car images sensor has those frames. */
   views?: { parked?: string; plugged_in?: string; driving?: string; climate?: string };
+  /** For `climate: app`: which animation to play. `auto` (default) picks heating below 18 °C outside
+   *  (from `exterior_temperature`) and cooling above; without a reading it plays heating. */
+  climate_effect?: "auto" | "heating" | "cooling";
 }
 
 export interface VolvoCardOverlay {

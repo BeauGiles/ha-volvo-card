@@ -26,6 +26,12 @@ import {
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { label, minutesWord } from "./labels";
 import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
+
+/** Where the Volvo overhead pictures sit: upright on the right, clear of the header. The climate
+ *  frames share the overhead picture's canvas, so the same fit lines them up with the car. */
+const TOP_VIEW_FIT = "88% center / auto 108%";
+/** How long each frame of the app's climate animation shows. */
+const CLIMATE_FRAME_SECONDS = 0.35;
 import { entitiesFromDevice, warningActive, warningName, DeviceSetup } from "./device";
 
 interface HeaderMain {
@@ -292,15 +298,54 @@ export class VolvoCarCard extends LitElement {
     return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;
   }
 
-  private carImageStyle(connected: boolean): { style: Record<string, string>; hasImage: boolean } {
+  /** `images.views.climate: app`: the Volvo app's animation frames for what the cabin is doing now —
+   *  heating or cooling while climate runs, air cleaning while only air purification runs. Undefined
+   *  when it isn't set, nothing runs, or the Car images sensor has no such frames (Polestar). */
+  private appClimateFrames(): string[] | undefined {
+    const images = this.config.images ?? {};
+    if (images.views?.climate !== "app") return undefined;
+    const e = this.ents;
+    let effect: string;
+    if (this.climateIsOn(e)) {
+      effect = images.climate_effect ?? "auto";
+      if (effect === "auto") {
+        const t = numState(this.hass, e.exterior_temperature);
+        const unit = getAttr(this.hass, e.exterior_temperature, "unit_of_measurement");
+        const celsius = t === undefined ? undefined : unit === "°F" ? ((t - 32) * 5) / 9 : t;
+        effect = celsius !== undefined && celsius >= 18 ? "cooling" : "heating";
+      }
+    } else if (e.air_purification && getState(this.hass, e.air_purification) === "on") {
+      effect = "aircleaning";
+    } else {
+      return undefined;
+    }
+    const frames = getAttr(this.hass, this.carImagesEntity, `top_view_component_${effect}`);
+    if (!Array.isArray(frames)) return undefined;
+    const urls = frames.filter((f): f is string => typeof f === "string" && f.length > 0);
+    return urls.length ? urls : undefined;
+  }
+
+  private carImageStyle(connected: boolean): { style: Record<string, string>; hasImage: boolean; frames?: string[] } {
     const images = this.config.images ?? {};
     const views = images.views ?? {};
+    // The app-style climate view: the overhead car with the app's animation frames laid over it.
+    const frames = this.isDriving() && views.driving ? undefined : this.appClimateFrames();
+    if (frames) {
+      const top = resolveImage(this.hass, this.carImagesEntity, "top_view_complete_default");
+      if (top) {
+        return {
+          style: { background: `url('${top}') ${TOP_VIEW_FIT} no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+          hasImage: true,
+          frames,
+        };
+      }
+    }
     const view = connected ? "exterior_back" : "exterior_side_left";
     // Which picture the state asks for: driving, then plugged in, then climate running, then parked.
     // `driving` and `climate` only apply when set, so without them the card behaves as before.
     let chosen = connected ? views.plugged_in : views.parked;
     if (views.driving && this.isDriving()) chosen = views.driving;
-    else if (!connected && views.climate && this.climateIsOn(this.ents)) chosen = views.climate;
+    else if (!connected && views.climate && views.climate !== "app" && this.climateIsOn(this.ents)) chosen = views.climate;
     // A picture set for this view wins (an entity whose attribute of that name holds the link, or a link).
     // Otherwise the Car images sensor, reading the attribute `views` names for this state.
     const override = chosen === views.driving || chosen === views.climate ? undefined : images[view];
@@ -315,7 +360,7 @@ export class VolvoCarCard extends LitElement {
     // clear of the header and status text, instead of the wide crop the side and rear views use.
     if (chosen?.startsWith("top_view")) {
       return {
-        style: { background: `${bg} 88% center / auto 108% no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+        style: { background: `${bg} ${TOP_VIEW_FIT} no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
         hasImage: !!src,
       };
     }
@@ -405,7 +450,7 @@ export class VolvoCarCard extends LitElement {
     const powerText =
       chargeState === "charging" ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
     const target = main.unit === "%" ? this.chargeTarget(connected, kind) : null;
-    const { style: imgStyle } = this.carImageStyle(connected);
+    const { style: imgStyle, frames: climateFrames } = this.carImageStyle(connected);
     const isDark = this.hass.themes?.darkMode ?? true;
     const cardBackground = this.effectiveBackground(isDark);
     // The car photo itself is mostly transparent outside the vehicle's silhouette (see
@@ -453,7 +498,7 @@ export class VolvoCarCard extends LitElement {
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
           ></div>
-          ${connected ? this.renderCable() : nothing}
+          ${climateFrames ? this.renderClimateFrames(climateFrames) : connected ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
             <div class="row main-row" @click=${this.moreInfoStop(mainEntity)}>
@@ -973,6 +1018,19 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
+  /** The app's climate animation: its frames stacked over the overhead car, each faded in in turn. */
+  private renderClimateFrames(frames: string[]): TemplateResult {
+    const step = CLIMATE_FRAME_SECONDS;
+    const cycle = frames.length * step;
+    return html`${frames.map(
+      (f, i) =>
+        html`<div
+          class="car-image climate-frame ${i === 0 ? "first" : ""}"
+          style=${`background:url('${f}') ${TOP_VIEW_FIT} no-repeat transparent;animation-duration:${cycle}s;animation-delay:${(i - frames.length) * step}s;`}
+        ></div>`,
+    )}`;
+  }
+
   private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.config.model, this.config.overlay);
     return html`<img
@@ -1070,6 +1128,41 @@ export class VolvoCarCard extends LitElement {
       position: absolute;
       inset: 0;
       z-index: 1;
+    }
+
+    /* One frame of the app's climate animation. Each fades in for its share of the cycle
+       (duration and delay set inline); the keyframes suit the app's four frames. */
+    .climate-frame {
+      opacity: 0;
+      pointer-events: none;
+      animation: climate-frame linear infinite;
+    }
+
+    @keyframes climate-frame {
+      0% {
+        opacity: 0;
+      }
+      12% {
+        opacity: 1;
+      }
+      30% {
+        opacity: 1;
+      }
+      45% {
+        opacity: 0;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .climate-frame {
+        animation: none;
+      }
+      .climate-frame.first {
+        opacity: 1;
+      }
     }
 
     .cable {
