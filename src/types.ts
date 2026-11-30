@@ -202,6 +202,7 @@ export interface VolvoCardLabels {
   climate_running?: string;
   climate_not_running?: string;
   climate_starting?: string;
+  climate_stopping?: string;
   parked_today?: string;
   parked_yesterday?: string;
   parked_on?: string;
