@@ -27,6 +27,7 @@ export const DEFAULT_LABELS: TextLabels = {
   charge_not_plugged_in: "Unplugged",
   climate_running: "Running",
   climate_not_running: "Not running",
+  climate_starting: "Starting…",
   parked_today: "Last parked today at",
   parked_yesterday: "Last parked yesterday at",
   parked_on: "Last parked",

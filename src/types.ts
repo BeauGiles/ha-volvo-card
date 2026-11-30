@@ -90,6 +90,9 @@ export interface VolvoCardEntities {
   in_use?: string;
   /** The car's usage mode; "driving" counts as in use when there's no `in_use` sensor. */
   usage_mode?: string;
+  /** "on" once the car says climate is running (Volvo C3 / Polestar C3's Climate active sensor). Until then a
+   *  started climate shows as "Starting…". */
+  climate_active?: string;
   /** Outside temperature, for `images.views.climate: app` (heating or cooling animation). */
   exterior_temperature?: string;
   /** Doors, windows and other openings (`binary_sensor.*`, "on" = open). Each open one is its own
@@ -198,6 +201,7 @@ export interface VolvoCardLabels {
   charge_not_plugged_in?: string;
   climate_running?: string;
   climate_not_running?: string;
+  climate_starting?: string;
   parked_today?: string;
   parked_yesterday?: string;
   parked_on?: string;
