@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit -p .
+      - name: Build
+        run: npm run build
+      - name: Built file is up to date
+        run: |
+          if ! git diff --quiet -- volvo-car-card.js; then
+            echo "::error file=volvo-car-card.js::volvo-car-card.js doesn't match the source. Run npm run build and commit it."
+            git diff --stat -- volvo-car-card.js
+            exit 1
+          fi
