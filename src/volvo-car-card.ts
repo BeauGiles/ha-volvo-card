@@ -26,6 +26,7 @@ import {
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { label, minutesWord } from "./labels";
 import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
+import { firstCarLock } from "./editor";
 
 /** How long a climate start may take before it counts as not started, how long after the command comes back the
  *  car gets to report climate running, and how long "Didn't start" stays up. */
@@ -181,7 +182,21 @@ export class VolvoCarCard extends LitElement {
     return 3;
   }
 
-  public static getStubConfig(): VolvoCardConfig {
+  /** The visual editor (src/editor.ts). HA loads ha-form lazily, so load a built-in card's editor first. */
+  public static async getConfigElement(): Promise<HTMLElement> {
+    const helpers = await (window as unknown as { loadCardHelpers?: () => Promise<{ createCardElement: (c: object) => unknown }> })
+      .loadCardHelpers?.();
+    const entities = helpers?.createCardElement({ type: "entities", entities: [] }) as
+      | { constructor: { getConfigElement?: () => Promise<unknown> } }
+      | undefined;
+    await entities?.constructor.getConfigElement?.();
+    return document.createElement("volvo-car-card-editor");
+  }
+
+  /** A new card: the first Volvo or Polestar car found, set up from its device, in the app layout. */
+  public static getStubConfig(hass?: HomeAssistant): VolvoCardConfig {
+    const lock = firstCarLock(hass);
+    if (lock) return { type: "custom:volvo-car-card", device: lock, header: "app", controls: true };
     return {
       type: "custom:volvo-car-card",
       entities: {
@@ -2202,6 +2217,6 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "volvo-car-card",
   name: "Volvo Car Card",
-  description: "A card for Volvo integration vehicles (ICE, PHEV, BEV) with charging status.",
+  description: "A card for Volvo and Polestar cars (ICE, PHEV, BEV) in the style of their apps.",
   preview: true,
 });
