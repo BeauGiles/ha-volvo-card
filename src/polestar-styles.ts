@@ -406,33 +406,6 @@ export const polestarStyles = css`
     opacity: 0.3;
     cursor: default;
   }
-  .ps-switch {
-    width: 44px;
-    height: 26px;
-    border-radius: 13px;
-    border: 0;
-    background: var(--ps-track);
-    position: relative;
-    cursor: pointer;
-    padding: 0;
-  }
-  .ps-switch::after {
-    content: "";
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: var(--ps-text);
-    transition: left 0.15s;
-  }
-  .ps-switch.on {
-    background: var(--volvo-accent-color);
-  }
-  .ps-switch.on::after {
-    left: 21px;
-  }
 `;
 
 export const polestarExtraStyles = css`
