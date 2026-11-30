@@ -35,6 +35,8 @@ export const DEFAULT_LABELS: TextLabels = {
   done: "Done",
   unlock_boot: "Unlock boot",
   purify_air: "Purify air",
+  starts_at: "Starts",
+  warnings: "warnings",
 };
 
 export function label(labels: VolvoCardLabels | undefined, key: keyof TextLabels): string {

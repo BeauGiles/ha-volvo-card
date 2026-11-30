@@ -4,7 +4,9 @@
 > [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)), with support for the
 > [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) integration: the car's own pictures straight from its
 > **Car images** sensor (no template sensor, no image service), the car's paint as the card's accent colour,
-> a fuel level sensor in %, and its engine remote start status. It also works with the
+> a fuel level sensor in %, and its engine remote start status. With either C3 integration the card can set itself
+> up from the car's device (`device:`), and shows warnings, the charge target, when a scheduled charge starts,
+> AC/DC, and how long climate has left. It also works with the
 > [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) integration and its Car images sensor. See
 > [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration) and
 > [Using Polestar C3](#using-polestar-c3). Without these options the card behaves exactly as RafalSzy's fork,
@@ -49,6 +51,43 @@
 > HACS will offer the update.
 
 
+## Set up from the car's device (Volvo C3 and Polestar C3)
+
+With the [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) or
+[Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) integration, name the car and the card finds the rest:
+
+```yaml
+type: custom:volvo-car-card
+name: XC40
+device: lock.xc40_abc123_lock   # any entity of the car, or its device id
+model: XC40
+header: app
+controls: true
+```
+
+`device` takes any one of the car's entities (or the device id from **Settings → Devices**). The card then fills in
+every setting below from that car's entities, the Car images sensor and the warnings included, matching each by
+the integration's own key rather than its entity id. So it keeps working when entity ids differ between installs
+or change after a rename. Anything you set under `entities` or `images` still wins, for example to use a
+different sensor for one setting, or `warnings: []` to turn the badge off.
+
+## Warnings, charge target and climate time (optional) — added in this fork
+
+These show up by themselves with `device:`; with a hand-written config, set the entities shown.
+
+- **Warnings badge** (`warnings`, a list of `binary_sensor.*` / `update.*` entities). When any of them is on, a
+  chip in the top-right corner of the photo names it ("Tyre warning"), or says "2 warnings". Tapping it opens the
+  one warning, or lists them all, each opening its own entity. With `device:` the list is: alarm triggered,
+  battery thermal event, any door open, bonnet, boot, tyre warning, 12V battery low, brake fluid, engine coolant,
+  oil level, washer fluid, light failure, service due, and a software update being available.
+- **Charge target.** While plugged in and below it, the battery level reads "69% → 90%" (`target_soc`).
+- **When a scheduled charge starts.** While the car waits to charge, the status line and the Charge tile say
+  "Starts 23:00" (`charge_schedule_start`, a `time.*` entity; with `charge_schedule`, a `switch.*`, only while the
+  schedule is on).
+- **AC or DC.** While charging, the status line reads "Charging · DC 48.2 kW" (`charging_type`).
+- **Climate time left.** While climate is running, the Climate tile says "Running · 12 min left"
+  (`climate_time_left`).
+
 ## Using [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) instead of the official Volvo integration
 
 Entity IDs are always config, never code (see [Card config](#card-config) below), so the card works with the
@@ -59,8 +98,8 @@ differently, and better:
   picture of your car as built (paint, wheels and trim), re-read once a day. Set `images.car_images` to it and the
   card uses its `exterior_back` and `exterior_side_left` pictures. The links aren't signed or short-lived, and they
   load in the browser straight from Volvo, so there's no template sensor and no `volvo.get_image_url` call.
-  You can still point `exterior_back` or `exterior_side_left` at another attribute of the same sensor, for
-  example the three-quarter view: see the sensor's attributes in **Developer Tools → States**.
+  To show a different picture, name its attribute under `images.views` (see
+  [Picking the pictures](#picking-the-pictures)).
 - **The car's own colour.** `accentColor: car` uses the paint colour the Car images sensor reports.
 - **Climate control is a switch, not two buttons.** Point `entities.climatisation` at `switch.<car>_climatization`
   and the card reads and toggles its real state.
@@ -95,6 +134,10 @@ Entity names come from the car's name in Home Assistant (for example `sensor.xc4
 | `engine_status` | `sensor.<car>_engine_remote_start` |
 | `target_soc` | `number.<car>_target_soc` |
 | `charge_current_limit` | `number.<car>_charge_current_limit` |
+| `charging_type` | `sensor.<car>_charging_type` |
+| `charge_schedule_start` / `charge_schedule` | `time.<car>_charge_schedule_start` / `switch.<car>_charge_schedule` |
+| `climate_time_left` | `sensor.<car>_climate_time_remaining` |
+| `warnings` | a list of the car's warning `binary_sensor.*` (and `update.<car>_software_update`) |
 
 ```yaml
 type: custom:volvo-car-card
@@ -131,9 +174,8 @@ The Polestar C3 integration (domain `polestar`) talks to the same backend, so th
 - **Pictures need no setup.** Its **Car images** sensor (`sensor.<car>_car_images`, from 0.6.11b1) holds the
   studio pictures the Polestar app shows, re-read once a day. Its `exterior_side_left` and `exterior_back`
   attributes are the side and rear views on a clear background, so `images.car_images` is all the card needs.
-  Set `model: Polestar 2` and the cable and glow line up with the charge port on the left rear wing. For a different
-  view (for example `exterior_rear_three_quarters_transparent`), copy its link from the sensor's attributes in
-  **Developer Tools → States** into `images.exterior_back` or `images.exterior_side_left`.
+  Set `model: Polestar 2` and the cable and glow line up with the charge port on the left rear wing. To show a
+  different picture, name its attribute under `images.views` (see [Picking the pictures](#picking-the-pictures)).
 - **No paint colour.** Polestar doesn't report one, so `accentColor: car` has no effect; set a colour instead.
 - **Charging states.** Polestar's detailed charging status is understood: paused or scheduled sessions show
   **Scheduled**, "Charge level good to go" shows **Done**, and discharging to a home or devices (V2H, V2L)
@@ -159,6 +201,10 @@ Entity IDs depend on when the car was added, so check **Developer Tools → Stat
 | `flash` / `honk` / `honk_flash` | `button.<car>_flash_lights` / `_honk` / `_honk_and_flash` |
 | `target_soc` | `number.<car>_target_soc` |
 | `charge_current_limit` | `number.<car>_charging_amp_limit` |
+| `charging_type` | `sensor.<car>_charging_type` |
+| `charge_schedule_start` / `charge_schedule` | `time.<car>_charge_timer_start` / `switch.<car>_charge_timer` |
+| `climate_time_left` | `sensor.<car>_climate_time_remaining` |
+| `warnings` | a list of the car's warning `binary_sensor.*` (and `update.<car>_software_update`) |
 
 ```yaml
 type: custom:volvo-car-card
@@ -198,6 +244,24 @@ The car render is pulled automatically for your specific vehicle from your Volvo
 cropped the same way as in the app, alongside a headline range/battery stat, a secondary fuel/
 electric stat, lock/charging status text, and (for PHEV/BEV) a charging pulse animation and
 charge-cable overlay when plugged in.
+
+## Picking the pictures
+
+The card shows one picture while parked and another while plugged in. From a Car images sensor (Volvo C3 or
+Polestar C3) those are its `exterior_side_left` and `exterior_back` attributes. To use any other of its pictures,
+name the attribute (the sensor lists them all in **Developer Tools → States**):
+
+```yaml
+images:
+  car_images: sensor.polestar_2_abc123_car_images   # or let `device:` find it
+  views:
+    parked: exterior_front_three_quarters_transparent
+    plugged_in: exterior_rear_three_quarters_transparent
+```
+
+The cable overlay and the `model` presets are tuned for the default rear view, so with a different
+`plugged_in` picture you may need your own `overlay` values. `images.exterior_side_left` /
+`images.exterior_back` still win when set.
 
 ## Screenshots
 
@@ -241,7 +305,8 @@ directly (see config below).
 
 ## Card config
 
-Every entity is optional — **which entities you set determines the vehicle type**:
+Set `device` (see [Set up from the car's device](#set-up-from-the-cars-device-volvo-c3-and-polestar-c3)) or
+`entities`, or both. Every entity is optional — **which entities you set determines the vehicle type**:
 
 - Set `battery` + `distance_to_empty_battery` **and** `fuel_amount` + `distance_to_empty_tank` → **hybrid** UI (charging states, fuel + electric sub-stats).
 - Set only the battery ones → **BEV** UI (charging states, no fuel line).
@@ -538,7 +603,7 @@ labels:
   charge_done_at: Gotowe o
   # all labels: start_car, stop_car, more, flash, honk, honk_flash, confirm, charge,
   # charge_done_at, charge_plugged_in, charge_not_plugged_in, climate_running, climate_not_running,
-  # target_soc, charge_current_limit, done, unlock_boot, purify_air
+  # target_soc, charge_current_limit, done, unlock_boot, purify_air, starts_at, warnings
 ```
 
 Slider bounds (`min`/`max`/`step`) come from each `number.*` entity itself — same as HA's own
