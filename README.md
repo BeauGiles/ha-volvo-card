@@ -521,13 +521,21 @@ labels:
   Location (the address or zone, with the outside temperature). A tile goes solid accent when it needs a look: the
   car unlocked or open, climate starting up or running, charging.
 - Tapping a tile (or its "···") opens its page, with a back arrow:
-  - **Exterior:** the car from above, what's open, Lock/Unlock (unlock asks for a second tap) and the window and
-    boot buttons.
+  - **Exterior:** a larger car from above, "Locked / Doors closed" or what's open, and an Unlock bar at the bottom
+    (unlock asks for a second tap). Its ^ opens Lock and Lock with reduced alarm. The windows pill opens (▲) or
+    closes (▼) all windows, and the boot button on the car asks before it unlocks the boot.
   - **Charge:** a block filled to the charge level, − and + for the charge limit and charge current, and the charge
     schedule switch with its times.
-  - **Climate:** the cabin (`interior_1`), Start/Stop (start asks for a second tap) and the air purifier with the
-    air quality.
-  - **Location:** the address, since when it's parked and the outside temperature, Flash lights, and the map.
+  - **Climate:** the cabin (`interior_1`), and Climate and Air quality tabs. Climate has Start/Stop (start asks for
+    a second tap); Air quality shows PM2.5 as a rating ("Good", "Moderate" and so on, by the US AQI bands), the
+    reading and when it was taken, with Start/Stop for the air purifier.
+  - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
+    Flash lights bar whose ^ opens Lights and horn, and Horn. With the car's location entities turned off it says
+    "Location off" and keeps the lights and horn.
+- Tapping the car's name opens the **car** page: the car from the side with its odometer, year model and software,
+  then statistics (last trip and since reset: distance, average speed and consumption), car status (overall
+  health, next service, the lights grouped as the app lists them, e.g. "Brake lights 3/3", and brake fluid, washer
+  fluid and coolant) and specifications (drivetrain, battery capacity, year model).
 
 ```yaml
 type: custom:volvo-car-card

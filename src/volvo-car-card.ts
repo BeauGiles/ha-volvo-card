@@ -27,7 +27,7 @@ import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./ico
 import { label, minutesWord } from "./labels";
 import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
 import { firstCarLock } from "./editor";
-import { polestarStyles } from "./polestar-styles";
+import { polestarStyles, polestarExtraStyles } from "./polestar-styles";
 
 /** How long a climate start may take before it counts as not started, how long after the command comes back the
  *  car gets to report climate running, and how long "Didn't start" stays up. */
@@ -111,7 +111,12 @@ export class VolvoCarCard extends LitElement {
   /** Read out by screen readers (a hidden aria-live region): the tap-again prompt, and each command as it's sent. */
   @state() private announcement = "";
   /** `layout: polestar`: which tile's page is open (null: the home screen), and the picture that has loaded. */
-  @state() private psPage: "exterior" | "climate" | "charge" | "location" | null = null;
+  @state() private psPage: "exterior" | "climate" | "charge" | "location" | "car" | null = null;
+  /** Polestar layout: the open ^ menu over a bar, the window pill, the climate page's tab, the boot dialog. */
+  @state() private psMenu: string | null = null;
+  @state() private psWindows = false;
+  @state() private psTab: "climate" | "air" = "climate";
+  @state() private psDialog: "boot" | null = null;
   @state() private psLoaded = "";
   /** When a climate start this card watched gave up without the car ever saying it was running (see trackClimateStart). */
   @state() private climateFailedAt: number | null = null;
@@ -1461,8 +1466,11 @@ export class VolvoCarCard extends LitElement {
     return `${round(t)}${getAttr(this.hass, e.exterior_temperature, "unit_of_measurement") ?? "°C"}`;
   }
 
-  private psOpen(page: "exterior" | "climate" | "charge" | "location"): void {
+  private psOpen(page: "exterior" | "climate" | "charge" | "location" | "car"): void {
     this.disarm();
+    this.psMenu = null;
+    this.psWindows = false;
+    this.psDialog = null;
     this.psPage = page;
   }
 
@@ -1493,7 +1501,9 @@ export class VolvoCarCard extends LitElement {
               ? this.renderPsClimate(e)
               : page === "location"
                 ? this.renderPsLocation(e)
-                : this.renderPsHome(e, kind, chargeState, connected, warnings)}
+                : page === "car"
+                  ? this.renderPsCarPage(e, warnings)
+                  : this.renderPsHome(e, kind, chargeState, connected, warnings)}
         <div class="sr-only" aria-live="polite">${this.announcement}</div>
       </ha-card>
     `;
@@ -1556,7 +1566,8 @@ export class VolvoCarCard extends LitElement {
       <span class="ps-dots" aria-hidden="true">···</span>
       <div class="ps-tile-icon">${icon}${corner}</div>
     </button>`;
-    const place = this.psPlace(e);
+    // The tile has room for the street only; its page shows the rest.
+    const place = this.psPlace(e).split(",")[0];
     const outside = this.psOutside(e);
     return html`
       <div class="ps-top">
@@ -1572,8 +1583,18 @@ export class VolvoCarCard extends LitElement {
               </div>`
             : nothing}
           ${warnings.length ? html`<div class="ps-chips">${this.renderTopChips(e, warnings)}</div>` : nothing}
-          ${this.config.name ? html`<div class="ps-name">${this.config.name}</div>` : nothing}
-          <div class="ps-status">${this.offlineText(e) ?? this.psStatus(e, chargeState, connected)}</div>
+          <div
+            class="ps-namebox"
+            role="button"
+            tabindex="0"
+            @click=${(ev: Event) => {
+              ev.stopPropagation();
+              this.psOpen("car");
+            }}
+          >
+            ${this.config.name ? html`<div class="ps-name">${this.config.name}</div>` : nothing}
+            <div class="ps-status">${this.offlineText(e) ?? this.psStatus(e, chargeState, connected)}</div>
+          </div>
         </div>
         <div class="ps-car" @click=${() => this.psOpen("exterior")}>${this.renderPsCar(e)}</div>
         ${this.renderConfirmHint()}
@@ -1601,11 +1622,11 @@ export class VolvoCarCard extends LitElement {
         ${kind !== "ice"
           ? tile("charge", L("charge"), chargeValue, charging, html`<div class="ps-ring">${this.renderIcon(BOLT_ICON)}</div>`)
           : nothing}
-        ${place || e.flash || e.location
+        ${place || e.flash || e.location || e.location_address
           ? tile(
               "location",
               L("location"),
-              place,
+              place || L("location_off"),
               false,
               html`<ha-icon icon="mdi:car-light-high"></ha-icon>`,
               outside ? html`<span class="ps-corner">${outside}</span>` : nothing,
@@ -1619,6 +1640,9 @@ export class VolvoCarCard extends LitElement {
     return html`<div class="ps-page-head">
       <button class="ps-back" aria-label=${label(this.config.labels, "back")} @click=${() => {
         this.disarm();
+        this.psMenu = null;
+        this.psWindows = false;
+        this.psDialog = null;
         this.psPage = null;
       }}>←</button>
       <div class="ps-page-title">${title}</div>
@@ -1637,33 +1661,6 @@ export class VolvoCarCard extends LitElement {
           ${x.text}
         </button>`,
       )}
-    </div>`;
-  }
-
-  private renderPsExterior(e: VolvoCardEntities): TemplateResult {
-    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    const isLocked = getState(this.hass, e.lock) === "locked";
-    const open = this.psOpenRoles(e).map((r) => {
-      const name = OPENING_ROLES.find(([x]) => x === r)![1];
-      return `${L(name)} ${L("open")}`;
-    });
-    const extras = this.extraActions(e).filter((x) => x.id !== e.flash && x.id !== e.air_purification);
-    return html`<div class="ps-page">
-      ${this.renderPsHead(L("exterior"))}
-      <div class="ps-hero">${this.renderPsCar(e, true)}${this.renderConfirmHint()}</div>
-      <div class="ps-page-body">
-        <div class="ps-headline">${isLocked ? L("locked") : L("unlocked")}</div>
-        <div class="ps-subline">${open.length ? open.join(", ") : L("doors_closed")}</div>
-      </div>
-      ${e.lock
-        ? html`<button
-            class="ps-action ${this.pendingIds.has(e.lock) ? "pending" : ""}"
-            @click=${() => this.onLockControl(isLocked)}
-          >
-            ${isLocked ? L("unlock") : L("lock")}
-          </button>`
-        : nothing}
-      ${this.renderPsChips(extras)}
     </div>`;
   }
 
@@ -1732,11 +1729,174 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
+  /** A big bar (Unlock, Flash lights) with a ^ that shows more choices above it, as the app does. `tone` picks
+   *  the choices' colour: the accent (lock choices) or the bar's own (light and horn choices). */
+  private renderPsBar(
+    key: string,
+    text: string,
+    onMain: () => void,
+    pending: boolean,
+    options: { text: string; run: () => void; pending?: boolean }[],
+    tone: "accent" | "bar",
+  ): TemplateResult {
+    const open = this.psMenu === key && options.length > 0;
+    return html`
+      ${open
+        ? html`<div class="ps-options ${tone}">
+            ${options.map(
+              (o) => html`<button class="ps-option ${o.pending ? "pending" : ""}" @click=${() => {
+                this.psMenu = null;
+                o.run();
+              }}>${o.text}</button>`,
+            )}
+          </div>`
+        : nothing}
+      <div class="ps-action-wrap">
+        <button class="ps-action ${pending ? "pending" : ""}" @click=${onMain}>${text}</button>
+        ${options.length
+          ? html`<button
+              class="ps-chevron ${open ? "open" : ""}"
+              aria-label=${label(this.config.labels, "more_options")}
+              aria-expanded=${open ? "true" : "false"}
+              @click=${() => (this.psMenu = open ? null : key)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
+            </button>`
+          : nothing}
+      </div>
+    `;
+  }
+
+  /** "Unlock boot": the boot only, the doors stay locked. Asked first, as the app does. */
+  private renderPsBootDialog(e: VolvoCardEntities): TemplateResult | typeof nothing {
+    if (this.psDialog !== "boot" || !e.unlock_boot) return nothing;
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const id = e.unlock_boot;
+    const go = () => {
+      this.psDialog = null;
+      void this.withPending(id, () =>
+        id.startsWith("lock.")
+          ? this.hass.callService("lock", "unlock", { entity_id: id })
+          : this.hass.callService("button", "press", { entity_id: id }),
+      );
+    };
+    return html`<div class="ps-dialog-back" @click=${() => (this.psDialog = null)}>
+      <div class="ps-dialog" role="dialog" aria-modal="true" @click=${(ev: Event) => ev.stopPropagation()}>
+        <div class="ps-dialog-title">${L("unlock_boot")}</div>
+        <div class="ps-dialog-text">${L("unlock_boot_text")}</div>
+        <button class="ps-dialog-btn primary" @click=${go}>${L("unlock_boot")}</button>
+        <button class="ps-dialog-btn" @click=${() => (this.psDialog = null)}>${L("cancel")}</button>
+      </div>
+    </div>`;
+  }
+
+  private renderPsExterior(e: VolvoCardEntities): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const isLocked = getState(this.hass, e.lock) === "locked";
+    const open = this.psOpenRoles(e).map((r) => {
+      const name = OPENING_ROLES.find(([x]) => x === r)![1];
+      return `${L(name)} ${L("open")}`;
+    });
+    const all = this.extraActions(e);
+    const find = (id?: string) => all.find((x) => x.id === id);
+    const winOpen = find(e.open_windows);
+    const winClose = find(e.close_windows);
+    const lockChoices = [
+      ...(e.lock ? [{ text: L("lock"), run: () => this.callLock(true), pending: this.pendingIds.has(e.lock) }] : []),
+      ...(e.lock_reduced && this.hass.states[e.lock_reduced]?.state !== "unavailable"
+        ? [{ text: L("lock_reduced"), run: () => this.pressButton(e.lock_reduced), pending: this.pendingIds.has(e.lock_reduced) }]
+        : []),
+    ];
+    const rest = all.filter(
+      (x) => ![e.flash, e.honk, e.honk_flash, e.air_purification, e.open_windows, e.close_windows, e.unlock_boot].includes(x.id),
+    );
+    return html`<div class="ps-page">
+      ${this.renderPsHead(L("exterior"))}
+      <div class="ps-hero">
+        ${this.renderPsCar(e, true)}
+        ${e.unlock_boot && this.hass.states[e.unlock_boot]?.state !== "unavailable"
+          ? html`<button class="ps-boot" aria-label=${L("unlock_boot")} @click=${() => (this.psDialog = "boot")}>
+              ${this.renderIcon(getState(this.hass, e.unlock_boot) === "unlocked" ? LOCK_OPEN_ICON : LOCK_ICON)}
+            </button>`
+          : nothing}
+        ${this.renderConfirmHint()}
+      </div>
+      <div class="ps-page-body ps-split">
+        <div>
+          <div class="ps-headline">${isLocked ? L("locked") : L("unlocked")}</div>
+          <div class="ps-subline">${open.length ? open.join(", ") : L("doors_closed")}</div>
+        </div>
+        ${winOpen || winClose
+          ? html`<div class="ps-pill ${this.psWindows ? "open" : ""}">
+              ${this.psWindows
+                ? html`${winOpen
+                      ? html`<button
+                          class="ps-pill-btn ${this.armed === `extra:${winOpen.id}` ? "armed" : ""}"
+                          aria-label=${L("open_windows")}
+                          @click=${() => this.runExtra(winOpen)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
+                        </button>`
+                      : nothing}
+                    ${winClose
+                      ? html`<button
+                          class="ps-pill-btn ${this.armed === `extra:${winClose.id}` ? "armed" : ""}"
+                          aria-label=${L("close_windows")}
+                          @click=${() => this.runExtra(winClose)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
+                        </button>`
+                      : nothing}`
+                : nothing}
+              <button
+                class="ps-pill-btn"
+                aria-label=${L("windows")}
+                aria-expanded=${this.psWindows ? "true" : "false"}
+                @click=${() => {
+                  this.disarm();
+                  this.psWindows = !this.psWindows;
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M6 17l3-8h9v8M9 9l-1 4h10" /></svg>
+              </button>
+            </div>`
+          : nothing}
+      </div>
+      ${this.renderPsChips(rest)}
+      <div class="ps-bottom">
+        ${e.lock
+          ? this.renderPsBar(
+              "lock",
+              isLocked ? L("unlock") : L("lock"),
+              () => this.onLockControl(isLocked),
+              this.pendingIds.has(e.lock),
+              lockChoices,
+              "accent",
+            )
+          : nothing}
+      </div>
+      ${this.renderPsBootDialog(e)}
+    </div>`;
+  }
+
+  /** The cabin's PM2.5 in words, by the usual US AQI bands (µg/m³). */
+  private psAirRating(pm: number): string {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    if (pm <= 12) return L("aq_good");
+    if (pm <= 35.4) return L("aq_moderate");
+    if (pm <= 55.4) return L("aq_sensitive");
+    if (pm <= 150.4) return L("aq_unhealthy");
+    if (pm <= 250.4) return L("aq_very_unhealthy");
+    return L("aq_hazardous");
+  }
+
   private renderPsClimate(e: VolvoCardEntities): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const phase = this.climatePhase(e);
     const asked = phase === "on" || phase === "starting";
     const interior = getAttr(this.hass, this.carImagesEntity, "interior_1") ?? getAttr(this.hass, this.carImagesEntity, "interior_2");
+    const hasAir = !!(e.air_quality || e.air_purification);
+    const tab = hasAir ? this.psTab : "climate";
     const headline =
       phase === "on"
         ? this.timeLeftText(e.climate_time_left) ?? L("climate_running")
@@ -1747,56 +1907,73 @@ export class VolvoCarCard extends LitElement {
           : phase === "failed"
             ? L("climate_failed")
             : L("climate_not_running");
-    const target = numState(this.hass, e.climate_target_temperature) ?? 22;
     const outside = this.psOutside(e);
     const place = this.psPlace(e);
-    const aqi = numState(this.hass, e.air_quality);
+    const pm = numState(this.hass, e.air_quality);
+    const pmState = e.air_quality ? this.hass.states[e.air_quality] : undefined;
+    const pmAt = pmState ? new Date((pmState as { last_updated?: string }).last_updated ?? pmState.last_changed ?? "") : undefined;
     const purifying = getState(this.hass, e.air_purification) === "on";
+    const tabs = hasAir
+      ? html`<div class="ps-tabs" role="tablist">
+          <button role="tab" aria-selected=${tab === "climate" ? "true" : "false"} class=${tab === "climate" ? "on" : ""} @click=${() => (this.psTab = "climate")}>
+            ${L("climate")}
+          </button>
+          <button role="tab" aria-selected=${tab === "air" ? "true" : "false"} class=${tab === "air" ? "on" : ""} @click=${() => (this.psTab = "air")}>
+            ${L("air_quality_tab")}
+          </button>
+        </div>`
+      : nothing;
+    const climateBody = html`<div class="ps-page-body">
+        <div class="ps-headline">${headline}</div>
+        ${phase === "on" ? html`<div class="ps-subline">${this.psStatus(e, "idle", false)}</div>` : nothing}
+        ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
+      </div>
+      <div class="ps-bottom">
+        ${this.renderPsBar(asked ? "" : "climate", asked ? L("stop") : L("start"), () => this.onClimateControl(asked), this.climateSending(e), [], "bar")}
+      </div>`;
+    const airBody = html`<div class="ps-page-body">
+        <div class="ps-kv big">
+          <div>${L("pm25")}</div>
+          <div>
+            ${pm !== undefined
+              ? html`<div>${this.psAirRating(pm)}</div>
+                  <div class="ps-subline">${round(pm)} ${getAttr(this.hass, e.air_quality, "unit_of_measurement") ?? "µg/m³"}</div>
+                  ${pmAt && !Number.isNaN(pmAt.getTime()) ? html`<div class="ps-small">(${L("at")} ${this.timeText(pmAt)})</div>` : nothing}`
+              : html`<div class="ps-subline">—</div>`}
+          </div>
+        </div>
+      </div>
+      ${e.air_purification
+        ? html`<div class="ps-bottom">
+            ${this.renderPsBar(
+              "",
+              purifying ? L("stop") : L("start"),
+              () =>
+                void this.withPending(e.air_purification!, () =>
+                  this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: e.air_purification }),
+                ),
+              this.pendingIds.has(e.air_purification),
+              [],
+              "bar",
+            )}
+          </div>`
+        : nothing}`;
     return html`<div class="ps-page">
       ${this.renderPsHead(L("climate"))}
       ${typeof interior === "string" ? html`<div class="ps-hero"><img src=${interior} alt="" /></div>` : nothing}
-      <div class="ps-page-body">
-        <div class="ps-headline">${headline}</div>
-        <div class="ps-subline">${phase === "on" ? this.psStatus(e, "idle", false) : `${round(target)}°C`}</div>
-        ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
-      </div>
-      <button
-        class="ps-action ${this.climateSending(e) ? "pending" : ""}"
-        @click=${() => this.onClimateControl(asked)}
-      >
-        ${asked ? L("stop") : L("start")}
-      </button>
+      ${tabs}
+      ${tab === "air" ? airBody : climateBody}
       ${this.renderConfirmHint()}
-      ${e.air_quality || e.air_purification
-        ? html`<div class="ps-row plain">
-            <div>
-              <div>${L("purify_air")}</div>
-              ${aqi !== undefined
-                ? html`<div class="ps-small">
-                    ${L("air_quality")} ${round(aqi)} ${getAttr(this.hass, e.air_quality, "unit_of_measurement") ?? ""}
-                  </div>`
-                : nothing}
-            </div>
-            ${e.air_purification
-              ? html`<button
-                  class="ps-switch ${purifying ? "on" : ""}"
-                  role="switch"
-                  aria-checked=${purifying ? "true" : "false"}
-                  aria-label=${L("purify_air")}
-                  @click=${() =>
-                    void this.withPending(e.air_purification!, () =>
-                      this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: e.air_purification }),
-                    )}
-                ></button>`
-              : nothing}
-          </div>`
-        : nothing}
     </div>`;
   }
 
   private renderPsLocation(e: VolvoCardEntities): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const place = this.psPlace(e);
+    // "27 Example St, Suburb NSW 2000": street on top, the rest below.
+    const cut = place.indexOf(",");
+    const line1 = cut > 0 ? place.slice(0, cut) : place;
+    const line2 = cut > 0 ? place.slice(cut + 1).trim() : "";
     const since = getAttr(this.hass, e.location_address, "parked_since");
     const sinceDate = since ? new Date(since) : undefined;
     const outside = this.psOutside(e);
@@ -1806,21 +1983,141 @@ export class VolvoCarCard extends LitElement {
     ]
       .filter(Boolean)
       .join(", ");
+    const usable = (id?: string) => !!id && this.hass.states[id] !== undefined && this.hass.states[id].state !== "unavailable";
+    const choices = [
+      ...(usable(e.honk_flash) ? [{ text: L("lights_and_horn"), run: () => this.pressButton(e.honk_flash), pending: this.pendingIds.has(e.honk_flash!) }] : []),
+      ...(usable(e.honk) ? [{ text: L("horn"), run: () => this.pressButton(e.honk), pending: this.pendingIds.has(e.honk!) }] : []),
+    ];
     return html`<div class="ps-page">
       ${this.renderPsHead(L("location"))}
       <div class="ps-page-body">
-        <div class="ps-headline">${place || "—"}</div>
+        <div class="ps-headline">${line1 || L("location_off")}</div>
+        ${line2 ? html`<div class="ps-headline">${line2}</div>` : nothing}
         ${sub ? html`<div class="ps-small">${sub}</div>` : nothing}
+        ${place ? nothing : html`<div class="ps-small">${L("location_off_help")}</div>`}
       </div>
-      ${e.flash
-        ? html`<button class="ps-action ${this.pendingIds.has(e.flash) ? "pending" : ""}" @click=${() => this.pressButton(e.flash)}>
-            ${L("flash")}
-          </button>`
-        : nothing}
-      ${e.location || e.location_address
+      ${place && (e.location || e.location_address)
         ? html`<div class="ps-chips-row">
             <button class="ps-chip" @click=${() => this.moreInfo(e.location || e.location_address)}>${L("open_map")}</button>
           </div>`
+        : nothing}
+      <div class="ps-bottom">
+        ${usable(e.flash)
+          ? this.renderPsBar("lights", L("flash"), () => this.pressButton(e.flash), this.pendingIds.has(e.flash!), choices, "bar")
+          : nothing}
+      </div>
+    </div>`;
+  }
+
+  /** The light status sensor's lights (one attribute each: ok, failure or unknown) grouped as the app lists
+   *  them: "Brake lights 3/3". */
+  private psLightGroups(e: VolvoCardEntities): { name: string; ok: number; total: number }[] {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const a = (e.light_status && this.hass.states[e.light_status]?.attributes) || {};
+    const groups: [RegExp, Parameters<typeof label>[1]][] = [
+      [/brake/, "lights_brake"],
+      [/fog/, "lights_fog"],
+      [/position/, "lights_position"],
+      [/high_beam/, "lights_high_beam"],
+      [/low_beam/, "lights_low_beam"],
+      [/daytime/, "lights_drl"],
+      [/turn_indicator/, "lights_turn"],
+      [/registration|plate/, "lights_plate"],
+      [/side_mark/, "lights_side_marker"],
+    ];
+    const out: { name: string; ok: number; total: number }[] = [];
+    for (const [re, key] of groups) {
+      const values = Object.entries(a)
+        .filter(([k, v]) => re.test(k) && (v === "ok" || v === "failure"))
+        .map(([, v]) => v);
+      if (values.length) out.push({ name: L(key), ok: values.filter((v) => v === "ok").length, total: values.length });
+    }
+    return out;
+  }
+
+  /** The Car page (tap the name): what the app's Cars tab shows. Distance, year model and software; trips;
+   *  health (warnings, service, lights, fluids); and the specifications vehicle info has. */
+  private renderPsCarPage(e: VolvoCardEntities, warnings: WarningItem[]): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const info = this.vehicleInfo(e);
+    const num = (id?: string, digits = 0) => {
+      const v = numState(this.hass, id);
+      if (v === undefined) return "";
+      const unit = getAttr(this.hass, id, "unit_of_measurement") ?? "";
+      return `${v.toLocaleString(this.locale, { maximumFractionDigits: digits })}${unit ? ` ${unit}` : ""}`;
+    };
+    const side =
+      getAttr(this.hass, this.carImagesEntity, "exterior_side_transparent") ??
+      getAttr(this.hass, this.carImagesEntity, "exterior_side_left");
+    const year = info.c3_model_year ?? info.model_year ?? /\((\d{4})\)/.exec(this.hass.devices?.[this.deviceSetup.deviceId ?? ""]?.model ?? "")?.[1];
+    const software = getState(this.hass, e.software_version) ?? info.c3_consumer_software_version ?? info.consumer_software_version;
+    const kv = (k: string, v: string) => (v ? html`<div class="ps-kv"><div>${k}</div><div>${v}</div></div>` : nothing);
+    const days = numState(this.hass, e.days_to_service);
+    const dist = numState(this.hass, e.distance_to_service);
+    const service = [
+      days !== undefined ? `${round(days)} ${L("days")}` : "",
+      dist !== undefined ? `${round(dist)} ${distanceUnit(this.hass, e.distance_to_service)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    const lights = this.psLightGroups(e);
+    const fluids = (
+      [
+        [e.brake_fluid, "brake_fluid"],
+        [e.washer_fluid, "washer_fluid"],
+        [e.coolant, "coolant"],
+      ] as [string | undefined, Parameters<typeof label>[1]][]
+    ).filter(([id]) => id && this.hass.states[id] && this.hass.states[id].state !== "unavailable");
+    const tick = (ok: boolean, count = "") =>
+      html`<span class="ps-check ${ok ? "" : "bad"}">${count}${count ? " " : ""}${ok ? "✓" : "!"}</span>`;
+    const drivetrain = String(info.c3_propulsion_drivetrain_type ?? info.drivetrain ?? "").toUpperCase();
+    const battery = Number(info.c3_propulsion_battery_capacity_kwh ?? info.battery_capacity_kwh);
+    return html`<div class="ps-page">
+      ${this.renderPsHead(this.config.name ?? this.model ?? "")}
+      <div class="ps-hero side">
+        ${typeof side === "string" ? html`<img src=${side} alt="" />` : nothing}
+      </div>
+      <div class="ps-page-body ps-split">
+        <div>
+          <div class="ps-headline">${this.config.name ?? this.model ?? ""}</div>
+          ${e.odometer ? html`<div class="ps-subline">${num(e.odometer)}</div>` : nothing}
+        </div>
+        <div class="ps-meta">
+          ${year ? html`<div class="ps-small">${L("model_year")}</div><div>${year}</div>` : nothing}
+          ${software ? html`<div class="ps-small">${L("software")}</div><div>${software}</div>` : nothing}
+        </div>
+      </div>
+      ${e.trip_auto || e.trip_manual || e.avg_consumption
+        ? html`<div class="ps-section-title">${L("statistics")}</div>
+            ${e.trip_auto ? html`<div class="ps-section">${L("last_trip")}</div>` : nothing}
+            ${kv(L("distance"), num(e.trip_auto, 1))} ${kv(L("average_speed"), num(e.avg_speed_auto))}
+            ${e.trip_manual || e.avg_consumption ? html`<div class="ps-section">${L("since_reset")}</div>` : nothing}
+            ${kv(L("distance"), num(e.trip_manual, 1))} ${kv(L("average_speed"), num(e.avg_speed))}
+            ${kv(L("average_consumption"), num(e.avg_consumption, 1))}`
+        : nothing}
+      <div class="ps-section-title">${L("car_status")}</div>
+      <div class="ps-kv">
+        <div>${L("car_health")}</div>
+        <div class=${warnings.length ? "ps-warn" : ""}>
+          ${warnings.length ? `${warnings.length} ${L("issues")}` : L("no_issues")}
+        </div>
+      </div>
+      ${kv(L("service"), service)}
+      ${lights.length
+        ? html`<div class="ps-section">${L("lights")}</div>
+            ${lights.map(
+              (g) => html`<div class="ps-kv"><div>${g.name}</div><div>${tick(g.ok === g.total, g.total > 1 ? `${g.ok}/${g.total}` : "")}</div></div>`,
+            )}`
+        : nothing}
+      ${fluids.length
+        ? html`<div class="ps-section">${L("fluids")}</div>
+            ${fluids.map(([id, key]) => html`<div class="ps-kv"><div>${L(key)}</div><div>${tick(getState(this.hass, id) !== "on")}</div></div>`)}`
+        : nothing}
+      ${drivetrain || Number.isFinite(battery) || year
+        ? html`<div class="ps-section-title">${L("specifications")}</div>
+            ${kv(L("drivetrain"), drivetrain)}
+            ${kv(L("battery_capacity"), Number.isFinite(battery) ? `${battery.toFixed(1)} kWh` : "")}
+            ${kv(L("model_year"), year ? String(year) : "")}`
         : nothing}
     </div>`;
   }
@@ -2002,7 +2299,7 @@ export class VolvoCarCard extends LitElement {
     `;
   }
 
-  static styles = [polestarStyles, css`
+  static styles = [polestarStyles, polestarExtraStyles, css`
     @font-face {
       font-family: "Hedvig Letters Sans";
       src: url(${unsafeCSS(HEDVIG_FONT_WOFF2)}) format("woff2");
