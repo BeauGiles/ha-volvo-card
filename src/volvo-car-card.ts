@@ -1372,7 +1372,7 @@ export class VolvoCarCard extends LitElement {
       flex-wrap: wrap;
       gap: 8px;
       justify-content: center;
-      padding: 10px 8px;
+      padding: 12px 8px 16px;
     }
     .chip {
       border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4));
