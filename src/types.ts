@@ -231,6 +231,7 @@ export interface VolvoCardLabels {
   climate_failed_warning?: string;
   /** Polestar layout. */
   ready_to_use?: string;
+  in_use?: string;
   charging_done?: string;
   cooling_to?: string;
   heating_to?: string;

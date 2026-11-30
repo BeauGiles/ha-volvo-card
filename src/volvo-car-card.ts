@@ -515,9 +515,34 @@ export class VolvoCarCard extends LitElement {
     overhead?: boolean;
     /** The card draws the overhead car itself (a Polestar 2, which has no Volvo C3 layers). */
     drawn?: boolean;
+    /** ...on a moving road, while the car is in use, as the Polestar app shows it. */
+    road?: boolean;
   } {
     const images = this.config.images ?? {};
     const views = images.views ?? {};
+    // In use, the car drives up a road, nose first, like in the Polestar app; unless `views.driving` names some
+    // other picture. A Polestar 2 is drawn from Polestar's sideways overhead picture; a Volvo uses Volvo C3's own
+    // upright one.
+    if (this.isDriving() && (!views.driving || /^(exterior_top|top_view)/.test(views.driving))) {
+      if (this.drawsCar()) {
+        return {
+          style: { background: "none", marginLeft: "0", marginTop: "0", marginBottom: "0" },
+          hasImage: true,
+          overhead: true,
+          drawn: true,
+          road: true,
+        };
+      }
+      const top = resolveImage(this.hass, this.carImagesEntity, "top_view_complete_default");
+      if (top) {
+        return {
+          style: { background: `url('${top}') ${TOP_VIEW_FIT} no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+          hasImage: true,
+          overhead: true,
+          road: true,
+        };
+      }
+    }
     const driving = !!views.driving && this.isDriving();
     // The app-style climate view: the overhead car with the app's animation frames laid over it.
     const frames = driving ? undefined : this.appClimateFrames();
@@ -682,14 +707,14 @@ export class VolvoCarCard extends LitElement {
     const sub1 = this.headerSub1(kind, chargeState);
     const sub2 = this.headerSub2(kind, chargeState);
     const sKey = statusKey(this.hass, e, chargeState, kind);
-    const status = sKey ? label(this.config.labels, sKey) : "";
+    const status = this.isDriving() ? label(this.config.labels, "in_use") : sKey ? label(this.config.labels, sKey) : "";
     const openings = this.openingsText(e, 2);
     const timeLeft =
       chargeState === "charging" ? this.chargingTimeLeft() : chargeState === "scheduled" ? this.scheduleStartText() : null;
     const powerText =
       chargeState === "charging" ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
     const target = main.unit === "%" ? this.chargeTarget(connected, kind) : null;
-    const { style: imgStyle, frames: climateFrames, overhead, drawn } = this.carImageStyle(connected);
+    const { style: imgStyle, frames: climateFrames, overhead, drawn, road } = this.carImageStyle(connected);
     const isDark = this.hass.themes?.darkMode ?? true;
     const cardBackground = this.effectiveBackground(isDark);
     // The car photo itself is mostly transparent outside the vehicle's silhouette (see
@@ -745,7 +770,8 @@ export class VolvoCarCard extends LitElement {
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
           ></div>
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
-          ${drawn ? html`<div class="drawn-top">${this.renderPsCar(e, true, true)}</div>` : nothing}
+          ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true"><div class="lane left"></div><div class="lane right"></div></div>` : nothing}
+          ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
           ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
@@ -1640,9 +1666,13 @@ export class VolvoCarCard extends LitElement {
   /** Volvo layout: something is open on a Polestar 2 with Polestar's overhead picture, so the card shows that picture
    *  with the openings drawn on it (see renderPsCar), as it shows Volvo C3's layers for a Volvo. */
   private drawsOpenings(): boolean {
-    if (this.config.images?.show_openings === false || !/polestar\s*2\b/i.test(this.model ?? "")) return false;
-    if (!this.topPicture()) return false;
+    if (this.config.images?.show_openings === false || !this.drawsCar()) return false;
     return this.psOpenRoles(this.ents).length > 0;
+  }
+
+  /** The card can draw this car from above, nose up: a Polestar 2 with Polestar's overhead picture. */
+  private drawsCar(): boolean {
+    return /polestar\s*2\b/i.test(this.model ?? "") && !!this.topPicture();
   }
 
   /** Polestar's overhead picture of the car (nose left), from the Car images sensor. */
@@ -1703,6 +1733,7 @@ export class VolvoCarCard extends LitElement {
   /** The line under the car's name: what it's doing, the way the app says it. */
   private psStatus(e: VolvoCardEntities, chargeState: ChargeState, connected: boolean): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    if (this.isDriving()) return L("in_use");
     if (this.climatePhase(e) === "on") {
       const target = numState(this.hass, e.climate_target_temperature) ?? 22;
       const outside = numState(this.hass, e.exterior_temperature);
@@ -2750,6 +2781,69 @@ export class VolvoCarCard extends LitElement {
     .drawn-top .hidden,
     .drawn-top .ps-numeral {
       visibility: hidden;
+    }
+    /* In use: the car drives up a darker road on the right, its lane markings sliding down past it. */
+    .road {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: 44%;
+      background: rgba(0, 0, 0, 0.22);
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
+      mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
+      pointer-events: none;
+    }
+    .light .road {
+      background: rgba(0, 0, 0, 0.08);
+    }
+    .lane {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.45) 0 34px, transparent 34px 80px);
+      background-size: 3px 80px;
+      animation: lane-slide 0.9s linear infinite;
+    }
+    .light .lane {
+      background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0 34px, transparent 34px 80px);
+    }
+    .lane.left {
+      left: 12%;
+    }
+    .lane.right {
+      right: 12%;
+    }
+    @keyframes lane-slide {
+      from {
+        background-position: 0 0;
+      }
+      to {
+        background-position: 0 80px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lane {
+        animation: none;
+      }
+    }
+    /* Volvo's own overhead picture sits further left and is wider (TOP_VIEW_FIT): centre the road on it. */
+    .road.volvo {
+      right: 6%;
+      width: 50%;
+    }
+    .road.volvo .lane.left {
+      left: 7%;
+    }
+    .road.volvo .lane.right {
+      right: 7%;
+    }
+    .drawn-top.on-road {
+      top: 12%;
+      height: 66%;
+      right: 0;
     }
 
     /* One frame of the app's climate animation. Each fades in for its share of the cycle
