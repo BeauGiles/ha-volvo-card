@@ -31,7 +31,7 @@ import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
  *  frames share the overhead picture's canvas, so the same fit lines them up with the car. */
 const TOP_VIEW_FIT = "88% center / auto 108%";
 /** How long each frame of the app's climate animation shows. */
-const CLIMATE_FRAME_SECONDS = 0.35;
+const CLIMATE_FRAME_SECONDS = 1;
 import { entitiesFromDevice, warningActive, warningName, DeviceSetup } from "./device";
 
 interface HeaderMain {
@@ -1135,20 +1135,19 @@ export class VolvoCarCard extends LitElement {
     .climate-frame {
       opacity: 0;
       pointer-events: none;
-      animation: climate-frame linear infinite;
+      animation: climate-frame ease-in-out infinite;
     }
 
+    /* Each frame rises over a quarter of the cycle and fades over the next, so neighbouring
+       frames cross-fade into one slow, steady wave instead of flickering. */
     @keyframes climate-frame {
       0% {
         opacity: 0;
       }
-      12% {
+      25% {
         opacity: 1;
       }
-      30% {
-        opacity: 1;
-      }
-      45% {
+      50% {
         opacity: 0;
       }
       100% {
