@@ -770,7 +770,7 @@ export class VolvoCarCard extends LitElement {
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
           ></div>
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
-          ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true"><div class="lane left"></div><div class="lane right"></div></div>` : nothing}
+          ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true">${[-1.5, -0.5, 0.5].map((at) => html`<div class="lane ${at < -1 ? "outer" : ""}" style=${`--at:${at}`}></div>`)}</div>` : nothing}
           ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
           ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
@@ -2782,18 +2782,28 @@ export class VolvoCarCard extends LitElement {
     .drawn-top .ps-numeral {
       visibility: hidden;
     }
-    /* In use: the car drives up a darker road on the right, its lane markings sliding down past it. */
+    /* In use: the car drives up a road of several lanes, the markings sliding down past it, as in the Polestar app.
+       The road spans the picture and fades out to the left, under the header. --car-x is the car's centre and
+       --lane-w a lane's width, both as a share of the card. */
     .road {
+      --car-x: 78%;
+      --lane-w: 30%;
       position: absolute;
       z-index: 1;
-      top: 0;
-      bottom: 0;
-      right: 0;
-      width: 44%;
+      inset: 0;
       background: rgba(0, 0, 0, 0.22);
-      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
-      mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent),
+        linear-gradient(to right, transparent, #000 40%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent),
+        linear-gradient(to right, transparent, #000 40%);
+      mask-composite: intersect;
       pointer-events: none;
+    }
+    /* Volvo's own overhead picture sits further left and is wider (TOP_VIEW_FIT). */
+    .road.volvo {
+      --car-x: 69%;
+      --lane-w: 38%;
     }
     .light .road {
       background: rgba(0, 0, 0, 0.08);
@@ -2803,18 +2813,20 @@ export class VolvoCarCard extends LitElement {
       top: 0;
       bottom: 0;
       width: 3px;
+      margin-left: -1.5px;
+      left: calc(var(--car-x) + var(--at) * var(--lane-w));
       background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.45) 0 34px, transparent 34px 80px);
       background-size: 3px 80px;
       animation: lane-slide 0.9s linear infinite;
     }
+    /* The next lane over starts below the header, so its markings don't cross the battery and range. */
+    .lane.outer {
+      top: 36%;
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%);
+      mask-image: linear-gradient(to bottom, transparent, #000 25%);
+    }
     .light .lane {
       background-image: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0 34px, transparent 34px 80px);
-    }
-    .lane.left {
-      left: 12%;
-    }
-    .lane.right {
-      right: 12%;
     }
     @keyframes lane-slide {
       from {
@@ -2828,17 +2840,6 @@ export class VolvoCarCard extends LitElement {
       .lane {
         animation: none;
       }
-    }
-    /* Volvo's own overhead picture sits further left and is wider (TOP_VIEW_FIT): centre the road on it. */
-    .road.volvo {
-      right: 6%;
-      width: 50%;
-    }
-    .road.volvo .lane.left {
-      left: 7%;
-    }
-    .road.volvo .lane.right {
-      right: 7%;
     }
     .drawn-top.on-road {
       top: 12%;
