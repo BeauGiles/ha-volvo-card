@@ -319,6 +319,14 @@ export class VolvoCarCard extends LitElement {
         hasImage: !!src,
       };
     }
+    // Polestar's overhead picture (`exterior_top…`) lies sideways on a wide canvas: span the card's width,
+    // between the header and the status line.
+    if (chosen?.startsWith("exterior_top")) {
+      return {
+        style: { background: `${bg} center 60% / 129% auto no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+        hasImage: !!src,
+      };
+    }
     const size = connected ? "185% 100%" : "182% 100%";
     const marginLeft = connected ? "-60px" : "-48px";
     const marginTop = connected ? "-34px" : "-10px";
