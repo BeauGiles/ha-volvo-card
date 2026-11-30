@@ -18,7 +18,7 @@ interface FormData {
   background_mode?: "theme" | "car" | "custom";
   background_light?: string;
   background_dark?: string;
-  accent_mode?: "car" | "custom";
+  accent_mode?: "auto" | "car" | "custom";
   accentColor?: string;
   fontFamily?: string;
   view_parked?: string;
@@ -55,7 +55,7 @@ const LABELS: Record<string, string> = {
 const HELPERS: Record<string, string> = {
   layout: "Polestar app: big charge and range, the car from above, and four tiles that each open a page.",
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only).",
-  accent_mode: "Polestar cars use Polestar orange unless you set one.",
+  accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
   fallback: "Shown when the car's own pictures can't be loaded.",
 };
@@ -107,7 +107,7 @@ export class VolvoCarCardEditor extends LitElement {
       background_mode: !bg ? "theme" : bg === "car" ? "car" : "custom",
       background_light: typeof bg === "object" ? bg.light : typeof bg === "string" && bg !== "car" ? bg : undefined,
       background_dark: typeof bg === "object" ? bg.dark : typeof bg === "string" && bg !== "car" ? bg : undefined,
-      accent_mode: !c.accentColor || c.accentColor === "car" ? "car" : "custom",
+      accent_mode: !c.accentColor ? "auto" : c.accentColor === "car" ? "car" : "custom",
       accentColor: c.accentColor && c.accentColor !== "car" ? c.accentColor : undefined,
       fontFamily: c.fontFamily,
       view_parked: views.parked,
@@ -148,7 +148,7 @@ export class VolvoCarCardEditor extends LitElement {
             }
           : undefined,
     );
-    set("accentColor", d.accent_mode === "custom" ? d.accentColor : undefined);
+    set("accentColor", d.accent_mode === "custom" ? d.accentColor : d.accent_mode === "car" ? "car" : undefined);
     set("fontFamily", d.fontFamily);
 
     const images = { ...(old.images ?? {}) };
@@ -236,7 +236,7 @@ export class VolvoCarCardEditor extends LitElement {
                 },
               ]
             : []),
-          { name: "accent_mode", selector: select([["car", "Automatic"], ["custom", "Custom"]]) },
+          { name: "accent_mode", selector: select([["auto", "Automatic"], ["car", "Paint colour"], ["custom", "Custom"]]) },
           ...(d.accent_mode === "custom" ? [{ name: "accentColor", selector: { text: {} } }] : []),
           { name: "fontFamily", selector: { text: {} } },
           { name: "locale", selector: { text: {} } },

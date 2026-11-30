@@ -25,7 +25,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
+import { resolveOverlay, modelAccent, fittedPicture, VOLVO_ORANGE } from "./overlays";
 import { firstCarLock } from "./editor";
 import { polestarStyles, polestarExtraStyles } from "./polestar-styles";
 
@@ -61,7 +61,13 @@ interface Extra {
 interface WarningItem {
   text: string;
   entity?: string;
+  /** The service warning: "Maintenance overdue" or "Maintenance due", with `detail` (days and distance to go). */
+  service?: boolean;
+  detail?: string;
 }
+
+/** Where the card remembers a dismissed maintenance banner: the warning's entity id and when it last changed. */
+const DISMISSED_KEY = "volvo-car-card:dismissed-maintenance";
 
 /** The openings the card names one by one, with their label. */
 const OPENING_ROLES: [keyof VolvoCardEntities, "door_fl" | "door_fr" | "door_rl" | "door_rr" | "window_fl" | "window_fr" | "window_rl" | "window_rr" | "sunroof" | "tailgate" | "hood" | "fuel_flap" | "charge_port"][] = [
@@ -122,6 +128,15 @@ export class VolvoCarCard extends LitElement {
   private armTimer?: number;
 
   @state() private warningsOpen = false;
+  /** Maintenance banners closed with ×, as "entity id@last changed": one comes back when its warning changes. */
+  @state() private dismissed: string[] = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]");
+      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  })();
   /** What the "…" menu action waiting for its second tap is called ("Open windows"). */
   private armedLabel = "";
   /** What the second tap just confirmed, picked up by the next withPending so it can say "Sending…" and "Sent". */
@@ -420,12 +435,14 @@ export class VolvoCarCard extends LitElement {
     return `${kw.toFixed(1)} kW`;
   }
 
-  /** The accent: `accentColor` when set; else the model's own (Polestar orange); else the car's paint colour from the
-   *  Car images sensor (Volvo C3; Polestar C3 reports none); else the card's blue. */
-  private accentColor(): string | undefined {
-    const accent = this.config.accentColor ?? modelAccent(this.model) ?? "car";
-    if (accent !== "car") return accent;
-    return this.paintColour();
+  /** The accent, like the cars' own apps: `accentColor` when set; else Polestar orange on a Polestar and the Volvo
+   *  app's orange on anything else. `accentColor: car` asks for the paint colour from the Car images sensor (Volvo
+   *  C3; Polestar C3 reports none), falling back to the orange. */
+  private accentColor(): string {
+    const own = modelAccent(this.model) ?? VOLVO_ORANGE;
+    const accent = this.config.accentColor;
+    if (accent === "car") return this.paintColour() ?? own;
+    return accent || own;
   }
 
   /** `images.views.climate: app`: the Volvo app's animation frames for what the cabin is doing now —
@@ -643,10 +660,12 @@ export class VolvoCarCard extends LitElement {
     }
 
     const chargeState = deriveChargeState(this.hass, e, kind);
-    const warnings = this.warningItems(e);
+    const allWarnings = this.warningItems(e);
     const offline = this.offlineText(e);
     const connected = kind !== "ice" && isConnected(this.hass, e);
-    if (this.config.layout === "polestar") return this.renderPolestar(e, kind, chargeState, connected, warnings);
+    if (this.config.layout === "polestar") return this.renderPolestar(e, kind, chargeState, connected, allWarnings);
+    const warnings = allWarnings.filter((w) => !w.service);
+    const maintenance = allWarnings.filter((w) => w.service);
     const charging = kind !== "ice" && isCharging(this.hass, e);
     const main = this.headerMain(kind, chargeState);
     const sub1 = this.headerSub1(kind, chargeState);
@@ -703,7 +722,7 @@ export class VolvoCarCard extends LitElement {
         ? `--volvo-controls-auto:color-mix(in srgb, ${cardBackground} 90%, ${light ? "black" : "white"});`
         : "") +
       (cardBackground && light ? `--volvo-tile-auto:color-mix(in srgb, ${cardBackground} 30%, white);` : "") +
-      (this.accentColor() ? `--volvo-accent-color:${this.accentColor()};` : "") +
+      `--volvo-accent-color:${this.accentColor()};` +
       (this.config.fontFamily ? `--volvo-font-family:${this.config.fontFamily};` : "");
 
     return html`
@@ -766,7 +785,7 @@ export class VolvoCarCard extends LitElement {
         </div>
         <div class="sr-only" aria-live="polite">${this.announcement}</div>
         ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
-        ${this.config.controls ? this.renderControls(e, kind, chargeState, connected) : nothing}
+        ${this.config.controls ? this.renderControls(e, kind, chargeState, connected, this.renderMaintenanceBanner(maintenance)) : this.renderMaintenanceBanner(maintenance)}
         ${e.location_address ? this.renderAddress(e) : nothing}
       </ha-card>
     `;
@@ -858,8 +877,13 @@ export class VolvoCarCard extends LitElement {
       const opening = key === "any_door_open" || id === e.hood || id === e.tailgate;
       if (opening && (openings.length || !this.openingWarns(e, id))) continue;
       let text = warningName(this.hass, id);
+      if (key === "service_warning" || key === "service_required") {
+        const { overdue, detail } = this.serviceDue(e);
+        text = L(overdue ? "maintenance_overdue" : "maintenance_due");
+        items.push({ text: detail ? `${text} · ${detail}` : text, entity: id, service: true, detail });
+        continue;
+      }
       if (id === e.tyre_warning || key === "tyre_warning") text += this.tyreDetail(e, id);
-      if (key === "service_warning" || key === "service_required") text += this.serviceDetail(e);
       if (key === "light_warning" || key === "light_failure") text += this.lightDetail(id);
       items.push({ text, entity: id });
     }
@@ -919,18 +943,52 @@ export class VolvoCarCard extends LitElement {
     return ` · ${shown}${failed.length > 2 ? ` +${failed.length - 2}` : ""}`;
   }
 
-  /** " · 12 days · 800 km" to the next service, from whichever of the two the car reports; " · due now" once
-   *  either has run out (then the other no longer matters). */
-  private serviceDetail(e: VolvoCardEntities): string {
+  /** Whether the service is overdue (days or distance to it has run out; then the other no longer matters), and
+   *  otherwise "12 days · 800 km" to go, from whichever of the two the car reports. */
+  private serviceDue(e: VolvoCardEntities): { overdue: boolean; detail: string } {
     const days = numState(this.hass, e.days_to_service);
     const dist = numState(this.hass, e.distance_to_service);
     if ((days !== undefined && Math.round(days) <= 0) || (dist !== undefined && Math.round(dist) <= 0)) {
-      return ` · ${label(this.config.labels, "due_now")}`;
+      return { overdue: true, detail: "" };
     }
     const parts: string[] = [];
     if (days !== undefined) parts.push(`${this.int(days)} ${label(this.config.labels, "days")}`);
     if (dist !== undefined) parts.push(`${this.int(dist)} ${distanceUnit(this.hass, e.distance_to_service)}`);
-    return parts.length ? ` · ${parts.join(" · ")}` : "";
+    return { overdue: false, detail: parts.join(" · ") };
+  }
+
+  private dismissKey(w: WarningItem): string {
+    return `${w.entity}@${w.entity ? this.hass.states[w.entity]?.last_changed ?? "" : ""}`;
+  }
+
+  /** Volvo layout: the maintenance warning as a banner under the button bar, like the Volvo app. × hides it until
+   *  the warning changes. */
+  private renderMaintenanceBanner(items: WarningItem[]): TemplateResult | typeof nothing {
+    const shown = items.filter((w) => !this.dismissed.includes(this.dismissKey(w)));
+    if (!shown.length) return nothing;
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const dismiss = (w: WarningItem) => (ev: Event) => {
+      ev.stopPropagation();
+      // Only the current state of each warning is worth keeping.
+      const live = new Set(items.map((x) => this.dismissKey(x)));
+      this.dismissed = [...this.dismissed.filter((k) => live.has(k)), this.dismissKey(w)];
+      try {
+        localStorage.setItem(DISMISSED_KEY, JSON.stringify(this.dismissed));
+      } catch {
+        /* Not remembered across reloads, but still hidden for now. */
+      }
+    };
+    return html`${shown.map(
+      (w) => html`<div class="maint-banner" role="button" tabindex="0" @click=${() => this.moreInfo(w.entity)}>
+        <div class="maint-text">
+          <div class="maint-title">${L(w.detail ? "maintenance_due" : "maintenance_overdue")}</div>
+          ${w.detail ? html`<div class="maint-sub">${w.detail}</div>` : nothing}
+        </div>
+        <button class="maint-close" aria-label=${L("dismiss")} title=${L("dismiss")} @click=${dismiss(w)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+        </button>
+      </div>`,
+    )}`;
   }
 
   /** Top-right of the photo: the one warning, or "2 warnings". Tapping opens the one, or lists them. */
@@ -1366,7 +1424,8 @@ export class VolvoCarCard extends LitElement {
     e: VolvoCardEntities,
     kind: VehicleKind,
     chargeState: ChargeState,
-    connected: boolean
+    connected: boolean,
+    banner: TemplateResult | typeof nothing = nothing,
   ): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const isLocked = getState(this.hass, e.lock) === "locked";
@@ -1412,7 +1471,7 @@ export class VolvoCarCard extends LitElement {
       <div class="controls">
         ${e.lock
           ? html`<button
-              class="ctl ${this.armed === "unlock" || this.armed === "lock" ? "armed" : ""} ${lockPending ? "pending" : ""} ${!isLocked ? "unlocked-glow" : ""}"
+              class="ctl ${this.armed === "unlock" || this.armed === "lock" ? "armed" : ""} ${lockPending ? "pending" : ""} ${!isLocked ? "on" : ""}"
               title=${isLocked ? L("unlock") : L("lock")}
               aria-label=${isLocked ? L("unlock") : L("lock")}
               @click=${() => this.onLockControl(isLocked)}
@@ -1422,7 +1481,7 @@ export class VolvoCarCard extends LitElement {
           : nothing}
         ${hasFan
           ? html`<button
-              class="ctl ${climateOn ? "on" : ""} ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""} ${climateStarting ? "starting" : ""}"
+              class="ctl ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""} ${climateStarting ? "starting" : ""}"
               title=${L("climate")}
               aria-label=${L("climate")}
               @click=${() => this.onClimateControl(climateAsked)}
@@ -1442,7 +1501,7 @@ export class VolvoCarCard extends LitElement {
           : nothing}
         ${extras.length
           ? html`<button
-              class="ctl ${this.moreOpen ? "on" : ""}"
+              class="ctl ${this.moreOpen ? "open" : ""}"
               title=${L("more")}
               aria-label=${L("more")}
               @click=${() => (this.moreOpen = !this.moreOpen)}
@@ -1464,6 +1523,7 @@ export class VolvoCarCard extends LitElement {
             )}
           </div>`
         : nothing}
+      ${banner}
       <div class="tiles">
         ${kind !== "ice"
           ? html`<div
@@ -1950,7 +2010,7 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
-  /** A big bar (Unlock, Flash lights) with a ^ that shows more choices above it, as the app does. `tone` picks
+  /** A big bar (Unlock, Flash) with a ^ that shows more choices above it, as the app does. `tone` picks
    *  the choices' colour: the accent (lock choices) or the bar's own (light and horn choices). */
   private renderPsBar(
     key: string,
@@ -2578,7 +2638,7 @@ export class VolvoCarCard extends LitElement {
     }
 
     :host {
-      --volvo-accent-color: #2a6fdb;
+      --volvo-accent-color: #fb6608;
     }
 
     ha-card {
@@ -2815,8 +2875,8 @@ export class VolvoCarCard extends LitElement {
     .ctl:hover {
       background: rgba(127, 127, 127, 0.2);
     }
-    /* Filled disc for the active state, like the official app's climate button — not just a
-       recolored icon. */
+    /* Filled accent disc for what needs attention, like the Volvo app's Lock button while unlocked (and a remote
+       started engine). Climate running only spins its fan. */
     .ctl.on {
       background: var(--volvo-accent-color);
       color: white;
@@ -2864,22 +2924,10 @@ export class VolvoCarCard extends LitElement {
         transform: rotate(360deg);
       }
     }
-    /* Persistent visual confirmation that the car is unlocked — a slow green pulse,
-       distinct from the plain accent-color ".on" state used for climate/engine. */
-    .ctl.unlocked-glow {
-      color: #2ecc71;
-    }
-    .ctl.unlocked-glow .icon-svg-stroke {
-      animation: unlockGlow 2.2s ease-in-out infinite;
-    }
-    @keyframes unlockGlow {
-      0%,
-      100% {
-        filter: drop-shadow(0 0 2px rgba(46, 204, 113, 0.5));
-      }
-      50% {
-        filter: drop-shadow(0 0 7px rgba(46, 204, 113, 0.95));
-      }
+    /* "…" while its actions are showing: a plain highlight, since the accent means "needs attention". */
+    .ctl.open,
+    .ctl.open:hover {
+      background: rgba(127, 127, 127, 0.25);
     }
     .confirm-hint {
       position: absolute;
@@ -3122,7 +3170,7 @@ export class VolvoCarCard extends LitElement {
     .info-chip ha-icon {
       --mdc-icon-size: 16px;
       flex-shrink: 0;
-      color: var(--volvo-accent-color, #2a6fdb);
+      color: var(--volvo-accent-color, #fb6608);
     }
     .offline-row {
       display: flex;
@@ -3159,6 +3207,52 @@ export class VolvoCarCard extends LitElement {
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
+    }
+    .maint-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 12px 12px 16px;
+      border-left: 4px solid var(--volvo-accent-color);
+      border-bottom: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+      background: var(--volvo-tile-auto, var(--ha-card-background, var(--card-background-color)));
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+      cursor: pointer;
+    }
+    .maint-text {
+      flex: 1;
+      min-width: 0;
+    }
+    .maint-title {
+      font-size: 15px;
+      color: var(--primary-text-color);
+    }
+    .maint-sub {
+      font-size: 13px;
+      margin-top: 2px;
+      color: var(--secondary-text-color);
+    }
+    .maint-close {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: rgba(127, 127, 127, 0.25);
+      color: var(--primary-text-color);
+      cursor: pointer;
+    }
+    .maint-close svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+      stroke-linecap: round;
     }
     .warning-chip {
       display: flex;

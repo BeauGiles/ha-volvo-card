@@ -108,8 +108,9 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
 - **Which light.** The light warning names the failed bulbs: "Light warning · Brake light left, Turn indicator front
   right" (the warning sensor's per-light attributes; past two it adds "+2").
-- **When the service is due.** The service warning adds "· 12 days · 800 km" (`days_to_service`,
-  `distance_to_service`), or "· due now" once either has run out.
+- **When the service is due.** The service warning reads "Maintenance due · 12 days · 800 km" (`days_to_service`,
+  `distance_to_service`), or "Maintenance overdue" once either has run out. In the Volvo layout it's a banner under the
+  button bar, like the Volvo app's; × hides it until the warning changes, and tapping it opens the warning.
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
   hours, the badge says "Charging change failed" (`charging_error`).
 - **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken
@@ -131,7 +132,7 @@ differently, and better:
   load in the browser straight from Volvo, so there's no template sensor and no `volvo.get_image_url` call.
   To show a different picture, name its attribute under `images.views` (see
   [Picking the pictures](#picking-the-pictures)).
-- **The car's own colour.** The accent is the paint colour the Car images sensor reports, unless `accentColor` is set.
+- **The car's own colour.** With `accentColor: car`, the accent is the paint colour the Car images sensor reports.
 - **Climate control is a switch, not two buttons.** Point `entities.climatisation` at `switch.<car>_climatization`
   and the card reads and toggles its real state.
 - **Fuel level is a sensor.** Cars with an engine have `sensor.<car>_fuel_level` in %; set `entities.fuel_level`
@@ -537,7 +538,7 @@ labels:
     reading and when it was taken, with Start/Stop for the air purifier. While only air purification runs, the Climate tile and the
     status line under the name say "Purifying", the tile lights up, and the page opens on Air quality.
   - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
-    Flash lights bar whose ^ opens Lights and horn, and Horn. With the car's location entities turned off it says
+    Flash bar whose ^ opens Lights and horn, and Horn. With the car's location entities turned off it says
     "Location off" and keeps the lights and horn.
 - Tapping the car's name opens the **car** page: the car from the side with its odometer, year model and software,
   then statistics (last trip and since reset: distance, average speed and consumption), car status (overall
@@ -656,7 +657,7 @@ the same as leaving `background` unset entirely.
 
 For a manufacturer's own bright accent color (e.g. Polestar's `#fe7c0c`), use `accentColor`
 instead of `background` — that's how their own apps actually use it: as a highlight on an
-otherwise normal dark card, not a full-bleed wash. It overrides the card's default Volvo blue
+otherwise normal dark card, not a full-bleed wash. It overrides the card's default orange
 everywhere that color is already used — the climate/engine "on" state, the Charge/Climate tile
 "on" highlight, and the charge-settings slider thumbs:
 
@@ -674,13 +675,13 @@ faint tint of it. In light mode the warning and air quality chips are light, wit
 `background` and `accentColor` are independent — set either, both, or neither.
 
 Without `accentColor`, a Polestar `model` (`Polestar 2`, `Polestar 3`, `Polestar 4`, `Polestar 5`, `P2` and so on)
-uses Polestar's orange `#fe7c0c`. Every other car uses its own paint colour from the Car images sensor (Volvo C3),
-or the card's Volvo blue (`#2a6fdb`) without one. Setting `accentColor` always wins,
-so for the blue on a Polestar, set it to `'#2a6fdb'` or any colour you like. The card used teal (`#38f2e9`)
-before; set that to keep it.
+uses Polestar's orange `#fe7c0c`. Every other car uses the Volvo app's orange `#fb6608`. Like the apps, the card
+uses the accent for what needs attention: the Lock button fills with it while the car is unlocked, and the
+maintenance banner has an edge in it. Setting `accentColor` always wins. The card used the paint colour (Volvo C3)
+or teal (`#38f2e9`) before; set `accentColor: car` or `'#38f2e9'` to keep either.
 
-With Volvo C3 that paint colour is the default; `accentColor: car` asks for it explicitly (on a Polestar too, where it
-falls back to blue).
+`accentColor: car` uses the car's paint colour from the Car images sensor (Volvo C3). Without one, as on a Polestar,
+it falls back to the orange.
 
 ## Card font (optional) — added in this fork
 
@@ -747,13 +748,11 @@ as it's sent, through a hidden live region.
 Every control shows a brief spinner while its service call is in flight, confirming the tap
 actually sent something (HA's `callService` resolves once the call reaches the backend, not once
 the car has acted on it, so this confirms "sent", not "done" — there's no reliable way to tell the
-difference from here). The lock button also carries a slow green pulse whenever the car is
-unlocked, on top of the plain accent-color highlight climate/engine use for their own "on" state —
-unlocked is the one state worth a more insistent visual than the rest.
+difference from here).
 
-The climate/engine buttons' "on" state is a filled accent-color disc (not just a recolored icon),
-matching the official app; the fan icon also spins continuously while climate is running, on both
-the control-bar button and the Climate tile.
+Like the Volvo app, the accent marks what needs attention: the lock button is a filled accent disc while the car is
+unlocked (and the engine button while a remote start runs). Climate running keeps a plain button; its fan spins
+continuously instead, on both the control-bar button and the Climate tile.
 
 Tapping any of the header stats (battery/range, electric/fuel sub-line, the status text, the
 charging-time-left text) opens that entity's own history/more-info dialog instead of the
