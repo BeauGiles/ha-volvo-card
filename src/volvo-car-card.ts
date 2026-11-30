@@ -520,16 +520,28 @@ export class VolvoCarCard extends LitElement {
   } {
     const images = this.config.images ?? {};
     const views = images.views ?? {};
-    // In use, a Polestar 2 drives up a road, nose first, like in the Polestar app; unless `views.driving` names
-    // some other picture.
-    if (this.isDriving() && (!views.driving || views.driving.startsWith("exterior_top")) && this.drawsCar()) {
-      return {
-        style: { background: "none", marginLeft: "0", marginTop: "0", marginBottom: "0" },
-        hasImage: true,
-        overhead: true,
-        drawn: true,
-        road: true,
-      };
+    // In use, the car drives up a road, nose first, like in the Polestar app; unless `views.driving` names some
+    // other picture. A Polestar 2 is drawn from Polestar's sideways overhead picture; a Volvo uses Volvo C3's own
+    // upright one.
+    if (this.isDriving() && (!views.driving || /^(exterior_top|top_view)/.test(views.driving))) {
+      if (this.drawsCar()) {
+        return {
+          style: { background: "none", marginLeft: "0", marginTop: "0", marginBottom: "0" },
+          hasImage: true,
+          overhead: true,
+          drawn: true,
+          road: true,
+        };
+      }
+      const top = resolveImage(this.hass, this.carImagesEntity, "top_view_complete_default");
+      if (top) {
+        return {
+          style: { background: `url('${top}') ${TOP_VIEW_FIT} no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+          hasImage: true,
+          overhead: true,
+          road: true,
+        };
+      }
     }
     const driving = !!views.driving && this.isDriving();
     // The app-style climate view: the overhead car with the app's animation frames laid over it.
@@ -758,7 +770,7 @@ export class VolvoCarCard extends LitElement {
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
           ></div>
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
-          ${road ? html`<div class="road" aria-hidden="true"><div class="lane left"></div><div class="lane right"></div></div>` : nothing}
+          ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true"><div class="lane left"></div><div class="lane right"></div></div>` : nothing}
           ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
           ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
@@ -2816,6 +2828,17 @@ export class VolvoCarCard extends LitElement {
       .lane {
         animation: none;
       }
+    }
+    /* Volvo's own overhead picture sits further left and is wider (TOP_VIEW_FIT): centre the road on it. */
+    .road.volvo {
+      right: 6%;
+      width: 50%;
+    }
+    .road.volvo .lane.left {
+      left: 7%;
+    }
+    .road.volvo .lane.right {
+      right: 7%;
     }
     .drawn-top.on-road {
       top: 12%;
