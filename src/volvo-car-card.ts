@@ -27,6 +27,12 @@ import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./ico
 import { label, minutesWord } from "./labels";
 import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
 
+/** How long a climate start may take before it counts as not started, how long after the command comes back the
+ *  car gets to report climate running, and how long "Didn't start" stays up. */
+const START_TIMEOUT_MS = 3 * 60_000;
+const START_GRACE_MS = 90_000;
+const FAILED_SHOW_MS = 15 * 60_000;
+
 /** Where the Volvo overhead pictures sit: upright on the right, clear of the header. The climate
  *  frames share the overhead picture's canvas, so the same fit lines them up with the car. */
 const TOP_VIEW_FIT = "88% center / auto 108%";
@@ -102,6 +108,12 @@ export class VolvoCarCard extends LitElement {
   private armedLabel = "";
   /** Read out by screen readers (a hidden aria-live region): the tap-again prompt, and each command as it's sent. */
   @state() private announcement = "";
+  /** When a climate start this card watched gave up without the car ever saying it was running (see trackClimateStart). */
+  @state() private climateFailedAt: number | null = null;
+  /** The start being watched: when it began, and when it last looked like it was still going. */
+  private startAttemptAt: number | null = null;
+  private lastTryingAt = 0;
+  private climateTimer?: ReturnType<typeof setTimeout>;
   private deviceCache?: { entities: unknown; device?: string; setup: DeviceSetup };
 
   public setConfig(config: VolvoCardConfig): void {
@@ -363,8 +375,7 @@ export class VolvoCarCard extends LitElement {
   private accentColor(): string | undefined {
     const accent = this.config.accentColor ?? modelAccent(this.model) ?? "car";
     if (accent !== "car") return accent;
-    const paint = getAttr(this.hass, this.carImagesEntity, "paint_colour");
-    return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;
+    return this.paintColour();
   }
 
   /** `images.views.climate: app`: the Volvo app's animation frames for what the cabin is doing now —
@@ -525,8 +536,30 @@ export class VolvoCarCard extends LitElement {
   private effectiveBackground(isDark: boolean): string | undefined {
     const bg = this.config.background;
     if (!bg) return undefined;
-    if (typeof bg === "string") return bg;
-    return isDark ? bg.dark : bg.light;
+    const value = typeof bg === "string" ? bg : isDark ? bg.dark : bg.light;
+    return value === "car" ? this.paintBackground(isDark) : value;
+  }
+
+  /** The car's paint colour (Car images sensor), when it reports one. */
+  private paintColour(): string | undefined {
+    const paint = getAttr(this.hass, this.carImagesEntity, "paint_colour");
+    return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;
+  }
+
+  /** `background: car`: a pale tint of the paint in light mode, a deep shade of it in dark mode
+   *  (Fjord Blue #677F9C gives #DEE3E9 and #242C37). No paint colour: the theme's own background. */
+  private paintBackground(isDark: boolean): string | undefined {
+    const paint = this.paintColour();
+    if (!paint) return undefined;
+    const towards = isDark ? 0 : 255;
+    const share = isDark ? 0.65 : 0.78;
+    const channels = [1, 3, 5].map((i) => {
+      const v = parseInt(paint.slice(i, i + 2), 16);
+      return Math.round(v * (1 - share) + towards * share)
+        .toString(16)
+        .padStart(2, "0");
+    });
+    return `#${channels.join("")}`.toUpperCase();
   }
 
   /** Whether a `#rgb`/`#rrggbb` color reads as "light" (needs dark overlay text), or null if
@@ -737,11 +770,15 @@ export class VolvoCarCard extends LitElement {
       let text = warningName(this.hass, id);
       if (id === e.tyre_warning || key === "tyre_warning") text += this.tyreDetail(e, id);
       if (key === "service_warning" || key === "service_required") text += this.serviceDetail(e);
+      if (key === "light_warning" || key === "light_failure") text += this.lightDetail(id);
       items.push({ text, entity: id });
     }
     for (const [role, name] of openings) {
       const id = e[role] as string;
       if (isOpen(id)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
+    }
+    if (this.climateFailedAt !== null) {
+      items.push({ text: L("climate_failed_warning"), entity: e.climatisation ?? e.climate_active });
     }
     const failedAt = Date.parse(getState(this.hass, e.charging_error) ?? "");
     if (Number.isFinite(failedAt) && Date.now() - failedAt < 24 * 3600 * 1000) {
@@ -775,6 +812,21 @@ export class VolvoCarCard extends LitElement {
       return [`${L(`tyre_${short}`)} ${L(`tyre_${grade}`)}${pressure ? ` (${pressure})` : ""}`];
     });
     return parts.length ? ` · ${parts.join(", ")}` : "";
+  }
+
+  /** " · Brake light left" for each light the warning sensor says has failed (its attributes are one
+   *  status per light: ok, failure or unknown); past two, " · Brake light left +2". */
+  private lightDetail(warningId: string): string {
+    const a = this.hass.states[warningId]?.attributes ?? {};
+    const failed = Object.entries(a)
+      .filter(([, v]) => v === "failure")
+      .map(([k]) => {
+        const words = k.replace(/_/g, " ").trim().toLowerCase();
+        return words.charAt(0).toUpperCase() + words.slice(1);
+      });
+    if (!failed.length) return "";
+    const shown = failed.slice(0, 2).join(", ");
+    return ` · ${shown}${failed.length > 2 ? ` +${failed.length - 2}` : ""}`;
   }
 
   /** " · 12 days · 800 km" to the next service, from whichever of the two the car reports; " · due now" once
@@ -886,27 +938,33 @@ export class VolvoCarCard extends LitElement {
     }
   }
 
-  private doToggleClimate(): void {
+  /** Starts or stops climate. A start the integration rejects outright counts as one that didn't start. */
+  private setClimate(start: boolean): void {
     const { start_climatisation, stop_climatisation, climatisation } = this.ents;
-    if (climatisation) {
-      const on = getState(this.hass, climatisation) === "on";
-      void this.withPending(climatisation, () => this.hass.callService("switch", on ? "turn_off" : "turn_on", { entity_id: climatisation }));
-      return;
-    }
-    this.pressButton(this.climateOn ? stop_climatisation : start_climatisation);
-    this.climateOn = !this.climateOn;
+    this.stoppingClimate = !start;
+    const id = climatisation ?? (start ? start_climatisation : stop_climatisation);
+    if (!id) return;
+    const call = climatisation
+      ? () => this.hass.callService("switch", start ? "turn_on" : "turn_off", { entity_id: climatisation })
+      : () => this.hass.callService("button", "press", { entity_id: id });
+    void this.withPending(id, call).catch(() => {
+      if (start) this.failClimate(Date.now());
+    });
+    if (!climatisation) this.climateOn = start;
   }
 
   /** Starting climate (remotely running the AC/heater) asks for a confirming second tap,
-   *  the same way unlock and remote start do; turning it off needs no confirmation. */
+   *  the same way unlock and remote start do; turning it off (or cancelling a start) needs no confirmation. */
   private onClimateControl(isOn: boolean): void {
     if (isOn) {
       this.disarm();
-      this.doToggleClimate();
+      this.resetClimateStart();
+      this.setClimate(false);
       return;
     }
     if (!this.arm("climate")) return;
-    this.doToggleClimate();
+    this.resetClimateStart();
+    this.setClimate(true);
   }
 
   /** Real switch state when `climatisation` is configured; otherwise the card's own
@@ -936,6 +994,85 @@ export class VolvoCarCard extends LitElement {
   /** A start was asked for (the switch is on) but the car doesn't say it's running yet. */
   private climateStarting(e: VolvoCardEntities): boolean {
     return this.climateRequested(e) && getState(this.hass, e.climate_active) === "off";
+  }
+
+  /** A climate command on its way to the car. */
+  private climateSending(e: VolvoCardEntities): boolean {
+    return [e.climatisation, e.start_climatisation, e.stop_climatisation].some((id) => !!id && this.pendingIds.has(id));
+  }
+
+  /** Climate as the tiles show it. "starting" also covers the short gap after the command comes back but
+   *  before the car reports climate running; "failed" is a start that gave up (see trackClimateStart). */
+  private climatePhase(e: VolvoCardEntities): "on" | "starting" | "failed" | "off" {
+    if (this.climateIsOn(e)) return "on";
+    if (this.climateFailedAt !== null) return "failed";
+    if (this.startAttemptAt !== null) return "starting";
+    return this.climateStarting(e) || this.climateSending(e) ? "starting" : "off";
+  }
+
+  /** Watches a climate start. Once climate runs, all is well. A start that stops looking like one (the
+   *  command came back, or the switch fell back off) gets START_GRACE_MS for the car to report it running;
+   *  a start still going after START_TIMEOUT_MS has given up too. Either way the tile says "Didn't start"
+   *  and the warning chip says so, for FAILED_SHOW_MS or until the next tap. Kept in the card only: a page
+   *  reload forgets it. */
+  private trackClimateStart(): void {
+    if (!this.hass || !this.config) return;
+    const e = this.ents;
+    const now = Date.now();
+    if (this.climateIsOn(e)) {
+      this.startAttemptAt = null;
+      this.climateFailedAt = null;
+    } else if (this.climateFailedAt !== null) {
+      if (now - this.climateFailedAt > FAILED_SHOW_MS) this.climateFailedAt = null;
+    } else if (this.climateStarting(e) || (this.climateSending(e) && !this.stoppingClimate)) {
+      this.startAttemptAt ??= now;
+      this.lastTryingAt = now;
+      if (now - this.startAttemptAt > START_TIMEOUT_MS) this.failClimate(now);
+    } else if (this.startAttemptAt !== null && now - this.lastTryingAt > START_GRACE_MS) {
+      this.failClimate(now);
+    }
+    this.scheduleClimateCheck(now);
+  }
+
+  private failClimate(now: number): void {
+    this.startAttemptAt = null;
+    this.climateFailedAt = now;
+    this.announcement = label(this.config.labels, "climate_failed_warning");
+  }
+
+  /** Re-checks when the next deadline passes, since nothing else may change in the meantime. */
+  private scheduleClimateCheck(now: number): void {
+    clearTimeout(this.climateTimer);
+    const due =
+      this.climateFailedAt !== null
+        ? this.climateFailedAt + FAILED_SHOW_MS
+        : this.startAttemptAt !== null
+          ? Math.min(this.startAttemptAt + START_TIMEOUT_MS, this.lastTryingAt + START_GRACE_MS)
+          : undefined;
+    if (due === undefined) return;
+    this.climateTimer = setTimeout(() => {
+      this.trackClimateStart();
+      this.requestUpdate();
+    }, Math.max(1000, due - now + 250));
+  }
+
+  /** Forgets a start being watched, e.g. when it's tapped to stop. */
+  private resetClimateStart(): void {
+    this.startAttemptAt = null;
+    this.climateFailedAt = null;
+    clearTimeout(this.climateTimer);
+  }
+
+  /** True while a stop is on its way, so its pending spinner isn't taken for a start. */
+  private stoppingClimate = false;
+
+  protected willUpdate(): void {
+    this.trackClimateStart();
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this.climateTimer);
   }
 
   private arm(key: string, what = ""): boolean {
@@ -1035,15 +1172,16 @@ export class VolvoCarCard extends LitElement {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const isLocked = getState(this.hass, e.lock) === "locked";
     const hasFan = !!(e.start_climatisation || e.stop_climatisation || e.climatisation);
-    const climateOn = this.climateIsOn(e);
-    const climateStarting = this.climateStarting(e);
+    const climatePhase = this.climatePhase(e);
+    const climateOn = climatePhase === "on";
+    const climateStarting = climatePhase === "starting";
     // Tapping while it's starting cancels the start, the same as stopping it.
     const climateAsked = climateOn || climateStarting;
     const hasEngine = !!(e.start_engine || e.stop_engine);
     const engineOn = engineIsOn(getState(this.hass, e.engine_status));
     const isPending = (...ids: (string | undefined)[]) => ids.some((id) => id && this.pendingIds.has(id));
     const lockPending = isPending(e.lock);
-    const climateSending = isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);
+    const climateSending = this.climateSending(e);
     const climatePending = climateStarting || climateSending;
     const enginePending = isPending(e.start_engine, e.stop_engine);
     // Window, boot and sunroof commands ask for a second tap; chips whose entity is unavailable are left out.
@@ -1164,7 +1302,9 @@ export class VolvoCarCard extends LitElement {
                     : climateRunning
                   : climatePending
                     ? L("climate_starting")
-                    : L("climate_not_running")}
+                    : climatePhase === "failed"
+                      ? L("climate_failed")
+                      : L("climate_not_running")}
               </div>
             </div>`
           : nothing}
@@ -1279,7 +1419,11 @@ export class VolvoCarCard extends LitElement {
                 <button
                   class="icon-button ${themeClass} ${climateOn ? "active" : ""}"
                   aria-label=${label(this.config.labels, "climate")}
-                  @click=${() => this.doToggleClimate()}
+                  @click=${() => {
+                    const phase = this.climatePhase(e);
+                    this.resetClimateStart();
+                    this.setClimate(phase !== "on" && phase !== "starting");
+                  }}
                 >
                   ${this.renderIcon(FAN_ICON, "", climateOn)}
                   <span>${label(this.config.labels, "climate")}</span>

@@ -203,6 +203,10 @@ export interface VolvoCardLabels {
   climate_not_running?: string;
   climate_starting?: string;
   climate_stopping?: string;
+  /** The Climate tile after a start gave up without the car reporting climate running. */
+  climate_failed?: string;
+  /** The warning chip for the same. */
+  climate_failed_warning?: string;
   parked_today?: string;
   parked_yesterday?: string;
   parked_on?: string;
@@ -288,8 +292,11 @@ export interface VolvoCardConfig {
    *  light `#rrggbb`/`#rgb` value, white text otherwise — so a light brand color works in
    *  dark HA-theme mode too, the same as a dark one works in light mode. A gradient or other
    *  non-hex CSS value falls back to following the theme mode instead, since its brightness
-   *  can't be measured. */
-  background?: string | { dark?: string; light?: string };
+   *  can't be measured.
+   *
+   *  `car` (for both modes, or as either mode's value) works the colours out from the paint colour the Car
+   *  images sensor reports: a pale tint of it in light mode, a deep shade in dark mode. */
+  background?: string | "car" | { dark?: string | "car"; light?: string | "car" };
   /** Overrides the card's accent color (default teal) — used for the climate/engine "on"
    *  state, the Charge/Climate tile "on" highlight, and the charge-settings slider thumbs.
    *  Set this instead of `background` to brand a card with a manufacturer's accent color
