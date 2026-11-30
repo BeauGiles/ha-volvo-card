@@ -198,7 +198,7 @@ export interface VolvoCardConfig {
   accentColor?: string | "car";
   /** CSS `font-family` value for the whole card, e.g. to match a manufacturer's brand
    *  typeface. Defaults to "Hedvig Letters Sans", sans-serif. This only sets which font
-   *  the card asks for — the font itself has to already be available (a theme, a dashboard
+   *  the card asks for — every part of the card uses it, and the font itself has to already be available (a theme, a dashboard
    *  resource with `@font-face` rules, etc.); it's not bundled with the card, since a brand
    *  typeface is typically licensed and can't be redistributed. Include a fallback, e.g.
    *  `"'Volvo Novum', 'Hedvig Letters Sans', sans-serif"`. */

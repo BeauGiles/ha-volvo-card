@@ -14,8 +14,8 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
 };
 
 /**
- * Built-in per-model presets, keyed by lowercase model name (matched case-insensitively against
- * the card's `model` config option). Add to this table as more vehicles get measured — see the
+ * Built-in per-model presets, keyed by model name (matched against the card's `model` option
+ * ignoring case, spaces, underscores and dashes). Add to this table as more vehicles get measured — see the
  * README's "Cable & pulse overlay" section for how to derive new values.
  */
 export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
@@ -43,10 +43,32 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
   },
 };
 
+/** Other names people use for the same car, keyed and valued by normalised name. */
+const MODEL_ALIASES: Record<string, string> = {
+  p2: "polestar2",
+  xc40recharge: "xc40",
+  ex40: "xc40",
+};
+
+/** Lowercase and drop spaces, underscores, dashes and other punctuation: "Polestar_2" → "polestar2". */
+export function normaliseModel(model: string): string {
+  return model.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+const PRESETS: Record<string, VolvoCardOverlay> = Object.fromEntries(
+  Object.entries(MODEL_OVERLAYS).map(([name, preset]) => [normaliseModel(name), preset])
+);
+
+export function presetFor(model: string | undefined): VolvoCardOverlay | undefined {
+  if (!model) return undefined;
+  const key = normaliseModel(model);
+  return PRESETS[MODEL_ALIASES[key] ?? key];
+}
+
 export function resolveOverlay(
   model: string | undefined,
   override: VolvoCardOverlay | undefined
 ): Required<VolvoCardOverlay> {
-  const preset = (model && MODEL_OVERLAYS[model.toLowerCase()]) || {};
+  const preset = presetFor(model) || {};
   return { ...DEFAULT_OVERLAY, ...preset, ...override };
 }

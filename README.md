@@ -365,6 +365,10 @@ both:
    Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, `polestar 2`, plus
    the default the card was originally tuned against) — if you measure a model that isn't in there,
    a PR adding it helps the next person with the same car.
+
+   The name is forgiving: case, spaces, underscores and dashes are ignored, so `Polestar 2`,
+   `polestar_2` and `Polestar2` all match. `P2` also works for the Polestar 2, and `XC40 Recharge`
+   and `EX40` use the XC40 preset.
 2. **Manual override.** Set any of the four `overlay` values yourself — this takes precedence over
    whatever the `model` preset (or the default) would otherwise use, so you can fix it immediately
    without waiting on a preset:
@@ -538,6 +542,10 @@ has to already be available some other way: a theme, or (for a private, per-inst
 a manufacturer's own) a dashboard CSS resource declaring `@font-face` rules that point at font
 files you've placed under `config/www/` yourself. Always include a fallback in `fontFamily`, in
 case that resource isn't loaded for some reason.
+
+The setting applies to the whole card: header, tiles, chips, buttons and warnings. Hedvig Letters
+Sans is built into the card, so it's always there as a fallback; a device without your font shows
+Hedvig instead.
 
 ## Controls and tiles (optional) — added in this fork
 
