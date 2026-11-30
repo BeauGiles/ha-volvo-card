@@ -365,6 +365,10 @@ both:
    Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, `polestar 2`, plus
    the default the card was originally tuned against) — if you measure a model that isn't in there,
    a PR adding it helps the next person with the same car.
+
+   The name is forgiving: case, spaces, underscores and dashes are ignored, so `Polestar 2`,
+   `polestar_2` and `Polestar2` all match. `P2` also works for the Polestar 2, and `XC40 Recharge`
+   and `EX40` use the XC40 preset.
 2. **Manual override.** Set any of the four `overlay` values yourself — this takes precedence over
    whatever the `model` preset (or the default) would otherwise use, so you can fix it immediately
    without waiting on a preset:
