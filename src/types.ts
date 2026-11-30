@@ -6,6 +6,16 @@ export interface HomeAssistant {
       last_changed?: string;
     };
   };
+  /** The entity registry as the frontend sees it (enabled entities only). Used by `device:`. */
+  entities?: {
+    [entityId: string]: {
+      entity_id: string;
+      device_id?: string | null;
+      translation_key?: string | null;
+      platform?: string;
+    };
+  };
+  devices?: { [deviceId: string]: { name?: string | null; name_by_user?: string | null } };
   locale?: { language?: string; time_format?: string };
   themes?: {
     darkMode: boolean;
@@ -61,6 +71,20 @@ export interface VolvoCardEntities {
   /** Cabin/air purification toggle (`switch.*`), shown in the "…" menu — reads and
    *  toggles its real on/off state, the same way `climatisation` does. */
   air_purification?: string;
+  /** `binary_sensor.*` / `update.*` entities that count as warnings (door open, tyre warning,
+   *  service due, 12V battery low, software update...). Any that is "on" shows a badge on the
+   *  car photo. Filled in by `device:`; set it to `[]` to turn the badge off. */
+  warnings?: string[];
+  /** Charging type sensor (AC / DC), shown on the status line while charging. */
+  charging_type?: string;
+  /** `time.*` entity with the charge schedule's start time. While the car waits to charge,
+   *  the card says "Starts 11:00". */
+  charge_schedule_start?: string;
+  /** `switch.*` that turns the charge schedule on and off. When set, "Starts …" only shows
+   *  while it is on. */
+  charge_schedule?: string;
+  /** Climate time remaining (minutes). The Climate tile says "Running · 12 min left". */
+  climate_time_left?: string;
 }
 
 export interface VolvoCardImages {
@@ -71,6 +95,10 @@ export interface VolvoCardImages {
   exterior_back?: string;
   exterior_side_left?: string;
   fallback?: string;
+  /** Which of the `car_images` sensor's pictures to show (attribute names, see the sensor in
+   *  Developer Tools → States). `parked` defaults to `exterior_side_left`, `plugged_in` to
+   *  `exterior_back`. The cable overlay is tuned for the default rear view. */
+  views?: { parked?: string; plugged_in?: string };
 }
 
 export interface VolvoCardOverlay {
@@ -120,12 +148,20 @@ export interface VolvoCardLabels {
   done?: string;
   unlock_boot?: string;
   purify_air?: string;
+  /** "Starts 11:00" while waiting for the charge schedule. */
+  starts_at?: string;
+  /** Badge text for more than one warning: "2 warnings". */
+  warnings?: string;
 }
 
 export interface VolvoCardConfig {
   type: string;
   name?: string;
-  entities: VolvoCardEntities;
+  /** The car's device (a device id, or any entity id of the car). Fills in every entity the
+   *  Volvo C3 or Polestar C3 integration has for it, plus `images.car_images`; anything set
+   *  under `entities` / `images` still wins. */
+  device?: string;
+  entities?: VolvoCardEntities;
   images?: VolvoCardImages;
   labels?: VolvoCardLabels;
   /** Selects a built-in cable/pulse overlay preset tuned for this model, e.g. "v60". See overlays.ts. */
