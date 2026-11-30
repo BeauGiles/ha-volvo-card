@@ -87,8 +87,11 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **Climate time left.** While climate is running, the Climate tile says "Running · 12 min left"
   (`climate_time_left`).
 - **Starting climate.** After you start climate, the tile says "Starting…" and the fan button spins until the car
-  says it's running (`climate_active`, the Climate active sensor), then "Running". A start the car doesn't take goes
-  back to "Not running". Tapping while it's starting cancels the start.
+  says it's running (`climate_active`, the Climate active sensor), then "Running". It keeps saying "Starting…" for up
+  to 90 seconds after the command comes back, while the car catches up. A start the car never reports running (or
+  that's still starting after 3 minutes, or that the integration rejects) shows "Didn't start" on the tile and
+  "Climate didn't start" on the warning chip for 15 minutes or until the next tap. Tapping while it's starting
+  cancels the start. The card keeps track of this itself, so reloading the page forgets it.
 - **Each open door, window and flap.** With the car's own sensor for each (`door_fl` … `door_rr`, `window_fl` …
   `window_rr`, `sunroof`, `tailgate`, `hood`, `fuel_flap`, `charge_port`), the badge names each open one ("Rear left
   window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
@@ -96,6 +99,8 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   (the bonnet and flaps have no picture of their own). `images.show_openings: false` keeps the usual picture.
 - **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
   (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
+- **Which light.** The light warning names the failed bulbs: "Light warning · Brake light left, Turn indicator front
+  right" (the warning sensor's per-light attributes; past two it adds "+2").
 - **When the service is due.** The service warning adds "· 12 days · 800 km" (`days_to_service`,
   `distance_to_service`), or "· due now" once either has run out.
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
@@ -579,6 +584,16 @@ background:
   light: '#e3dbcb'   # Dune as its actual light color
 entities:
   ...
+```
+
+Or let the card work it out from the car's paint colour (the `paint_colour` the Volvo C3 Car images sensor reports):
+a pale tint of the paint in light mode and a deep shade of it in dark mode. Fjord Blue (`#677F9C`) gives `#DEE3E9`
+and `#242C37`. Without a paint colour it falls back to the theme's background. `car` also works as either mode's
+value in the object form.
+
+```yaml
+type: custom:volvo-car-card
+background: car
 ```
 
 A mode left out of the object falls back to the dashboard theme's default card background,

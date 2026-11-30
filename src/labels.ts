@@ -29,6 +29,8 @@ export const DEFAULT_LABELS: TextLabels = {
   climate_not_running: "Not running",
   climate_starting: "Starting…",
   climate_stopping: "Stopping…",
+  climate_failed: "Didn't start",
+  climate_failed_warning: "Climate didn't start",
   parked_today: "Last parked today at",
   parked_yesterday: "Last parked yesterday at",
   parked_on: "Last parked",
