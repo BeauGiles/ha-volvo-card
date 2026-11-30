@@ -239,6 +239,7 @@ export interface VolvoCardLabels {
   location?: string;
   limit?: string;
   doors_closed?: string;
+  all_windows?: string;
   parked_since?: string;
   set_limits?: string;
   schedule?: string;

@@ -80,6 +80,11 @@ const OPENING_ROLES: [keyof VolvoCardEntities, "door_fl" | "door_fr" | "door_rl"
   ["charge_port", "charge_port"],
 ];
 
+/** Openings that warn at once on a locked car (see openingWarns). */
+const DOOR_LIKE = new Set<keyof VolvoCardEntities>(["door_fl", "door_fr", "door_rl", "door_rr", "tailgate", "hood"]);
+const WINDOW_ROLES: (keyof VolvoCardEntities)[] = ["window_fl", "window_fr", "window_rl", "window_rr"];
+const roleName = (role: keyof VolvoCardEntities) => OPENING_ROLES.find(([r]) => r === role)![1];
+
 interface HeaderSub {
   icon: SubIcon;
   value: string;
@@ -803,10 +808,18 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** An opening is a warning only when it looks like a mistake: open while the car is locked, or open for
-   *  OPEN_WARN_MS (from when Home Assistant saw it change). Otherwise it is just how the car is, shown on the
-   *  status line (Volvo layout) or the Exterior tile (Polestar layout). */
-  private openingWarns(e: VolvoCardEntities, id: string): boolean {
-    if (getState(this.hass, e.lock) === "locked") return true;
+   *  OPEN_WARN_MS (from when Home Assistant saw it change); never while the car is being driven. Otherwise it is
+   *  just how the car is, shown on the status line (Volvo layout) or the Exterior tile and page (Polestar layout). */
+  private openingWarns(e: VolvoCardEntities, id: string, role?: keyof VolvoCardEntities): boolean {
+    // Windows down or a door open while driving is the driver's business.
+    if (this.isDriving()) return false;
+    // A door, the boot or the bonnet open on a locked car is almost always wrong. Windows and the sunroof are
+    // opened on a locked car on purpose (airing it out), so they get the 10 minutes too.
+    if (!role || DOOR_LIKE.has(role)) {
+      if (getState(this.hass, e.lock) === "locked") return true;
+    }
+    // The charge port is open while the cable is in.
+    if (role === "charge_port" && isConnected(this.hass, e)) return false;
     const changed = Date.parse(this.hass.states[id]?.last_changed ?? "");
     return Number.isFinite(changed) && Date.now() - changed >= OPEN_WARN_MS;
   }
@@ -815,14 +828,16 @@ export class VolvoCarCard extends LitElement {
    *  open", and the rest as a count: "Front left door, front right door open +1". "" when all are shut. */
   private openingsText(e: VolvoCardEntities, names = 1): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    const open = this.psOpenRoles(e);
-    if (!open.length) return "";
+    const roles = this.psOpenRoles(e);
+    if (!roles.length) return "";
+    // All four windows down reads as one: "All windows open".
+    const allWindows = WINDOW_ROLES.every((r) => roles.includes(r));
+    const open: string[] = allWindows
+      ? [L("all_windows"), ...roles.filter((r) => !WINDOW_ROLES.includes(r)).map((r) => L(roleName(r)))]
+      : roles.map((r) => L(roleName(r)));
     const shown = open.slice(0, names);
     const text = shown
-      .map((role, i) => {
-        const name = L(OPENING_ROLES.find(([r]) => r === role)![1]);
-        return i ? name.charAt(0).toLocaleLowerCase(this.locale) + name.slice(1) : name;
-      })
+      .map((name, i) => (i ? name.charAt(0).toLocaleLowerCase(this.locale) + name.slice(1) : name))
       .join(", ");
     const more = open.length - shown.length;
     return `${text} ${L("open")}${more ? ` +${more}` : ""}`;
@@ -850,7 +865,7 @@ export class VolvoCarCard extends LitElement {
     }
     for (const [role, name] of openings) {
       const id = e[role] as string;
-      if (isOpen(id) && this.openingWarns(e, id)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
+      if (isOpen(id) && this.openingWarns(e, id, role)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
     }
     if (this.climateFailedAt !== null) {
       items.push({ text: L("climate_failed_warning"), entity: e.climatisation ?? e.climate_active });
@@ -1713,7 +1728,10 @@ export class VolvoCarCard extends LitElement {
     const charging = chargeState === "charging";
     const isLocked = getState(this.hass, e.lock) === "locked";
     const open = this.psOpenRoles(e);
-    const openName = this.openingsText(e);
+    // Like the Polestar app: the tile names an open door, boot or bonnet, but open windows only show on the
+    // picture; the Exterior page says "Windows open".
+    const doorOpen = open.some((r) => DOOR_LIKE.has(r));
+    const openName = doorOpen ? this.openingsText(e) : "";
     const phase = this.climatePhase(e);
     const initializing = phase === "starting" && this.climateStarting(e);
     const climateValue =
@@ -1793,7 +1811,7 @@ export class VolvoCarCard extends LitElement {
               "exterior",
               L("exterior"),
               openName || (isLocked ? L("locked") : L("unlocked")),
-              !isLocked || open.length > 0,
+              !isLocked || doorOpen,
               this.renderIcon(isLocked ? LOCK_ICON : LOCK_OPEN_ICON),
             )
           : nothing}
@@ -2000,10 +2018,6 @@ export class VolvoCarCard extends LitElement {
   private renderPsExterior(e: VolvoCardEntities): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const isLocked = getState(this.hass, e.lock) === "locked";
-    const open = this.psOpenRoles(e).map((r) => {
-      const name = OPENING_ROLES.find(([x]) => x === r)![1];
-      return `${L(name)} ${L("open")}`;
-    });
     const all = this.extraActions(e);
     const find = (id?: string) => all.find((x) => x.id === id);
     const winOpen = find(e.open_windows);
@@ -2041,7 +2055,7 @@ export class VolvoCarCard extends LitElement {
       <div class="ps-page-body ps-split">
         <div>
           <div class="ps-headline">${isLocked ? L("locked") : L("unlocked")}</div>
-          <div class="ps-subline">${open.length ? open.join(", ") : L("doors_closed")}</div>
+          <div class="ps-subline">${this.openingsText(e, 3) || L("doors_closed")}</div>
         </div>
         ${winOpen || winClose
           ? html`<div class="ps-pill ${this.psWindows ? "open" : ""}">

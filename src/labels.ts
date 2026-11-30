@@ -41,6 +41,7 @@ export const DEFAULT_LABELS: TextLabels = {
   location: "Location",
   limit: "limit",
   doors_closed: "Doors closed",
+  all_windows: "All windows",
   parked_since: "Parked since",
   set_limits: "Set charge and amp. limit",
   schedule: "Schedule",
