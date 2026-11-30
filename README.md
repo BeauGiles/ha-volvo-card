@@ -605,27 +605,19 @@ With Volvo C3, `accentColor: car` uses the car's own paint colour from `images.c
 
 ## Card font (optional) — added in this fork
 
-Set `fontFamily` to any CSS `font-family` value to use a different typeface than the card's
-default (`"Hedvig Letters Sans", sans-serif`) — e.g. to match a manufacturer's brand font like
-Volvo Novum:
+The card uses **Volvo Novum** when it's available, and the built-in Hedvig Letters Sans when it isn't
+(`"Volvo Novum", "Hedvig Letters Sans", sans-serif`). Volvo Novum is licensed, so the card doesn't ship it: to
+use it, put the font files under `config/www/` and add a dashboard CSS resource with `@font-face` rules for
+`"Volvo Novum"` (or load it from a theme). Without it, every device shows Hedvig.
+
+Set `fontFamily` only to use another typeface, with a fallback:
 
 ```yaml
 type: custom:volvo-car-card
-fontFamily: "'Volvo Novum', 'Hedvig Letters Sans', sans-serif"
-entities:
-  ...
+fontFamily: "'My Font', 'Hedvig Letters Sans', sans-serif"
 ```
 
-This only tells the card which font to *ask for* — it doesn't ship any font files, since a
-brand typeface is normally licensed and can't be bundled into a public card. The font itself
-has to already be available some other way: a theme, or (for a private, per-instance font like
-a manufacturer's own) a dashboard CSS resource declaring `@font-face` rules that point at font
-files you've placed under `config/www/` yourself. Always include a fallback in `fontFamily`, in
-case that resource isn't loaded for some reason.
-
-The setting applies to the whole card: header, tiles, chips, buttons and warnings. Hedvig Letters
-Sans is built into the card, so it's always there as a fallback; a device without your font shows
-Hedvig instead.
+It applies to the whole card: header, tiles, chips, buttons and warnings.
 
 ## Controls and tiles (optional) — added in this fork
 
