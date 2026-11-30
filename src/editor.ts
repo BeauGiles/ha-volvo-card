@@ -9,6 +9,7 @@ const INTEGRATIONS = ["volvo_au", "polestar", "volvo"];
 interface FormData {
   device?: string;
   name?: string;
+  layout?: "default" | "polestar";
   header?: "app" | "classic";
   appHeaderStat?: "battery" | "range";
   controls?: boolean;
@@ -31,6 +32,7 @@ interface FormData {
 const LABELS: Record<string, string> = {
   device: "Car",
   name: "Name",
+  layout: "Layout",
   header: "Header",
   appHeaderStat: "Big number",
   controls: "Button bar and tiles",
@@ -51,6 +53,7 @@ const LABELS: Record<string, string> = {
 };
 
 const HELPERS: Record<string, string> = {
+  layout: "Polestar app: big charge and range, the car from above, and four tiles that each open a page.",
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only).",
   accent_mode: "Polestar cars use Polestar orange unless you set one.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
@@ -95,6 +98,7 @@ export class VolvoCarCardEditor extends LitElement {
     return {
       device: this.deviceId(c.device),
       name: c.name,
+      layout: c.layout === "polestar" ? "polestar" : "default",
       header: c.header ?? "classic",
       appHeaderStat: c.appHeaderStat ?? "battery",
       controls: c.controls ?? false,
@@ -127,6 +131,7 @@ export class VolvoCarCardEditor extends LitElement {
     // Keep `device:` as written (an entity id is fine) unless a different car was picked.
     set("device", d.device && d.device === this.deviceId(old.device) ? old.device : d.device);
     set("name", d.name);
+    set("layout", d.layout === "polestar" ? "polestar" : undefined);
     set("header", d.header === "classic" ? undefined : d.header);
     set("appHeaderStat", d.header === "app" && d.appHeaderStat === "range" ? "range" : undefined);
     set("controls", d.controls ? true : undefined);
@@ -187,6 +192,9 @@ export class VolvoCarCardEditor extends LitElement {
         selector: { device: { filter: INTEGRATIONS.map((integration) => ({ integration })) } },
       },
       { name: "name", selector: { text: {} } },
+      { name: "layout", selector: select([["default", "Volvo app"], ["polestar", "Polestar app"]]) },
+      // The Polestar layout has its own header and tiles, so these only apply to the Volvo one.
+      ...(d.layout === "polestar" ? [] : [
       {
         type: "grid",
         name: "",
@@ -205,6 +213,7 @@ export class VolvoCarCardEditor extends LitElement {
           { name: "show_actions", selector: { boolean: {} } },
         ],
       },
+      ]),
       {
         type: "expandable",
         name: "",

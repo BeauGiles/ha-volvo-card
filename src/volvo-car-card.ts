@@ -27,6 +27,7 @@ import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./ico
 import { label, minutesWord } from "./labels";
 import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
 import { firstCarLock } from "./editor";
+import { polestarStyles } from "./polestar-styles";
 
 /** How long a climate start may take before it counts as not started, how long after the command comes back the
  *  car gets to report climate running, and how long "Didn't start" stays up. */
@@ -109,6 +110,9 @@ export class VolvoCarCard extends LitElement {
   private armedLabel = "";
   /** Read out by screen readers (a hidden aria-live region): the tap-again prompt, and each command as it's sent. */
   @state() private announcement = "";
+  /** `layout: polestar`: which tile's page is open (null: the home screen), and the picture that has loaded. */
+  @state() private psPage: "exterior" | "climate" | "charge" | "location" | null = null;
+  @state() private psLoaded = "";
   /** When a climate start this card watched gave up without the car ever saying it was running (see trackClimateStart). */
   @state() private climateFailedAt: number | null = null;
   /** The start being watched: when it began, and when it last looked like it was still going. */
@@ -611,6 +615,7 @@ export class VolvoCarCard extends LitElement {
     const warnings = this.warningItems(e);
     const offline = this.offlineText(e);
     const connected = kind !== "ice" && isConnected(this.hass, e);
+    if (this.config.layout === "polestar") return this.renderPolestar(e, kind, chargeState, connected, warnings);
     const charging = kind !== "ice" && isCharging(this.hass, e);
     const main = this.headerMain(kind, chargeState);
     const sub1 = this.headerSub1(kind, chargeState);
@@ -1199,25 +1204,7 @@ export class VolvoCarCard extends LitElement {
     const climateSending = this.climateSending(e);
     const climatePending = climateStarting || climateSending;
     const enginePending = isPending(e.start_engine, e.stop_engine);
-    // Window, boot and sunroof commands ask for a second tap; chips whose entity is unavailable are left out.
-    const extras = (
-      [
-        { id: e.flash, text: L("flash"), kind: "press" },
-        { id: e.honk, text: L("honk"), kind: "press" },
-        { id: e.honk_flash, text: L("honk_flash"), kind: "press" },
-        { id: e.unlock_boot, text: L("unlock_boot"), kind: "unlock" },
-        { id: e.open_boot, text: L("open_boot"), kind: "press", confirm: true },
-        { id: e.close_boot, text: L("close_boot"), kind: "press", confirm: true },
-        { id: e.open_windows, text: L("open_windows"), kind: "press", confirm: true },
-        { id: e.close_windows, text: L("close_windows"), kind: "press", confirm: true },
-        { id: e.open_sunroof, text: L("open_sunroof"), kind: "press", confirm: true },
-        { id: e.close_sunroof, text: L("close_sunroof"), kind: "press", confirm: true },
-        { id: e.air_purification, text: L("purify_air"), kind: "switch" },
-      ] as (Omit<Extra, "id"> & { id?: string })[]
-    ).filter((x): x is Extra => {
-      const st = x.id ? this.hass.states[x.id]?.state : undefined;
-      return st !== undefined && st !== "unavailable";
-    });
+    const extras = this.extraActions(e);
     const hasChargeSettings = !!(e.target_soc || e.charge_current_limit);
     const climateLeft = climateOn ? this.timeLeftText(e.climate_time_left) : null;
     const climateRunning = climateLeft ? `${L("climate_running")} · ${climateLeft}` : L("climate_running");
@@ -1331,6 +1318,511 @@ export class VolvoCarCard extends LitElement {
           </div>`
         : nothing}
     `;
+  }
+
+  /** The "…" menu's actions. Window, boot and sunroof commands ask for a second tap; chips whose entity is
+   *  unavailable are left out. */
+  private extraActions(e: VolvoCardEntities): Extra[] {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    return (
+      [
+        { id: e.flash, text: L("flash"), kind: "press" },
+        { id: e.honk, text: L("honk"), kind: "press" },
+        { id: e.honk_flash, text: L("honk_flash"), kind: "press" },
+        { id: e.unlock_boot, text: L("unlock_boot"), kind: "unlock" },
+        { id: e.open_boot, text: L("open_boot"), kind: "press", confirm: true },
+        { id: e.close_boot, text: L("close_boot"), kind: "press", confirm: true },
+        { id: e.open_windows, text: L("open_windows"), kind: "press", confirm: true },
+        { id: e.close_windows, text: L("close_windows"), kind: "press", confirm: true },
+        { id: e.open_sunroof, text: L("open_sunroof"), kind: "press", confirm: true },
+        { id: e.close_sunroof, text: L("close_sunroof"), kind: "press", confirm: true },
+        { id: e.air_purification, text: L("purify_air"), kind: "switch" },
+      ] as (Omit<Extra, "id"> & { id?: string })[]
+    ).filter((x): x is Extra => {
+      const st = x.id ? this.hass.states[x.id]?.state : undefined;
+      return st !== undefined && st !== "unavailable";
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // layout: polestar — the Polestar app's home screen, and a page per tile.
+
+  /** The car from above for the Polestar layout: `images.views.parked` when set, else the Car images sensor's
+   *  `exterior_top_transparent`. */
+  private psPicture(): string | undefined {
+    const key = this.config.images?.views?.parked ?? "exterior_top_transparent";
+    if (/^(https?:)?\/|^data:/.test(key)) return key;
+    const url = getAttr(this.hass, this.carImagesEntity, key);
+    return typeof url === "string" ? url : undefined;
+  }
+
+  /** "2" from "Polestar 2": shown, large and faint, until the picture has loaded (as the app does). */
+  private psNumeral(): string {
+    return /(\d+)\D*$/.exec(this.model ?? "")?.[1] ?? "";
+  }
+
+  /** Every open door, window, boot, bonnet and flap, by role. */
+  private psOpenRoles(e: VolvoCardEntities): (keyof VolvoCardEntities)[] {
+    return OPENING_ROLES.filter(([role]) => getState(this.hass, e[role] as string | undefined) === "on").map(([role]) => role);
+  }
+
+  /** The Polestar 2's overhead picture turned nose-up, with whatever is open drawn over it in the accent colour:
+   *  doors swung out from their hinges, open windows as a line along the glass, the boot and bonnet as a bar
+   *  across their end. The positions fit Polestar's own `exterior_top_transparent` picture of the Polestar 2
+   *  (nose left, 4898 × 2756, drawn here at 800 × 450); other cars get the picture without the drawing. */
+  private renderPsCar(e: VolvoCardEntities, page = false): TemplateResult {
+    const url = this.psPicture();
+    const numeral = this.psNumeral();
+    const loaded = !!url && this.psLoaded === url;
+    const placeholder = !loaded && numeral ? html`<div class="ps-numeral">${numeral}</div>` : nothing;
+    if (!url) return html`${placeholder}`;
+    const onLoad = () => (this.psLoaded = url);
+    const topView = /exterior_top/.test(this.config.images?.views?.parked ?? "exterior_top_transparent");
+    if (!topView) return html`${placeholder}<img class=${loaded ? "" : "hidden"} src=${url} alt="" @load=${onLoad} />`;
+    const open = new Set(this.psOpenRoles(e));
+    const drawOpen = /polestar\s*2\b/i.test(this.model ?? "") && this.config.images?.show_openings !== false;
+    // Picture coordinates (nose left). Top edge of the picture is the car's right side.
+    const door = (x: number, len: number, right: boolean) =>
+      svg`<rect class="ps-open" x=${x} y=${right ? 113 : 328} width=${len} height="9" rx="4"
+        transform=${`rotate(${right ? -32 : 32} ${x} ${right ? 117 : 332})`}></rect>`;
+    const win = (x1: number, x2: number, right: boolean) =>
+      svg`<line class="ps-open-line" x1=${x1} x2=${x2} y1=${right ? 136 : 314} y2=${right ? 136 : 314}></line>`;
+    const marks = drawOpen
+      ? svg`
+          ${open.has("door_fl") ? door(318, 100, false) : nothing}
+          ${open.has("door_fr") ? door(318, 100, true) : nothing}
+          ${open.has("door_rl") ? door(425, 95, false) : nothing}
+          ${open.has("door_rr") ? door(425, 95, true) : nothing}
+          ${open.has("window_fl") ? win(330, 410, false) : nothing}
+          ${open.has("window_fr") ? win(330, 410, true) : nothing}
+          ${open.has("window_rl") ? win(435, 505, false) : nothing}
+          ${open.has("window_rr") ? win(435, 505, true) : nothing}
+          ${open.has("tailgate") ? svg`<path class="ps-open-line" d="M 640 150 Q 668 225 640 300"></path>` : nothing}
+          ${open.has("hood") ? svg`<path class="ps-open-line" d="M 150 150 Q 118 225 150 300"></path>` : nothing}`
+      : nothing;
+    // Turned a quarter clockwise: (x, y) -> (450 - y, x), so the nose points up and the car's left is on the left.
+    return html`${placeholder}<svg
+        class=${loaded ? "" : "hidden"}
+        viewBox="25 95 400 600"
+        role="img"
+        aria-label=${this.model ?? ""}
+        style=${page ? "" : "height:270px"}
+      >
+        <g transform="translate(450 0) rotate(90)">
+          <image href=${url} x="0" y="0" width="800" height="450" @load=${onLoad}></image>
+          ${marks}
+        </g>
+      </svg>`;
+  }
+
+  /** The line under the car's name: what it's doing, the way the app says it. */
+  private psStatus(e: VolvoCardEntities, chargeState: ChargeState, connected: boolean): string {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    if (this.climatePhase(e) === "on") {
+      const target = numState(this.hass, e.climate_target_temperature) ?? 22;
+      const outside = numState(this.hass, e.exterior_temperature);
+      const unit = getAttr(this.hass, e.climate_target_temperature, "unit_of_measurement") ?? "°C";
+      return `${outside !== undefined && outside < target ? L("heating_to") : L("cooling_to")} ${round(target)}${unit}`;
+    }
+    if (chargeState === "charging") {
+      const at = this.chargeDoneAt();
+      return at ? `${L("charging")} · ${L("charge_done_at").toLowerCase()} ${at}` : L("charging");
+    }
+    if (chargeState === "done") return L("charging_done");
+    if (chargeState === "scheduled") return this.scheduleStartText() ?? L("scheduled");
+    return connected ? L("charge_plugged_in") : L("ready_to_use");
+  }
+
+  /** "11:00–14:00" from the charge schedule's start and end times. */
+  private psScheduleText(e: VolvoCardEntities): string {
+    const hm = (id?: string) => {
+      const v = getState(this.hass, id);
+      return v && /^\d{1,2}:\d{2}/.test(v) ? v.slice(0, 5) : "";
+    };
+    const a = hm(e.charge_schedule_start);
+    const b = hm(e.charge_schedule_end);
+    return a && b ? `${a}–${b}` : a;
+  }
+
+  /** The address (Location sensor), else the zone the car's tracker is in. */
+  private psPlace(e: VolvoCardEntities): string {
+    const addr = getState(this.hass, e.location_address);
+    if (addr && addr !== "unknown" && addr !== "unavailable") return addr;
+    const zone = getState(this.hass, e.location);
+    if (!zone || zone === "unknown" || zone === "unavailable") return "";
+    if (zone === "home") return this.hass.states["zone.home"]?.attributes?.friendly_name ?? "Home";
+    if (zone === "not_home") return "Away";
+    return zone;
+  }
+
+  private psOutside(e: VolvoCardEntities): string {
+    const t = numState(this.hass, e.exterior_temperature);
+    if (t === undefined) return "";
+    return `${round(t)}${getAttr(this.hass, e.exterior_temperature, "unit_of_measurement") ?? "°C"}`;
+  }
+
+  private psOpen(page: "exterior" | "climate" | "charge" | "location"): void {
+    this.disarm();
+    this.psPage = page;
+  }
+
+  private renderPolestar(
+    e: VolvoCardEntities,
+    kind: VehicleKind,
+    chargeState: ChargeState,
+    connected: boolean,
+    warnings: WarningItem[],
+  ): TemplateResult {
+    const isDark = this.hass.themes?.darkMode ?? true;
+    const cardBackground = this.effectiveBackground(isDark);
+    const light = (cardBackground ? VolvoCarCard.isLightHexColor(cardBackground) : null) ?? !isDark;
+    const accent = this.accentColor();
+    const style =
+      (cardBackground ? `--volvo-ps-background:${cardBackground};` : "") +
+      (cardBackground ? `--volvo-ps-tile:color-mix(in srgb, ${cardBackground} 88%, ${light ? "black" : "white"});` : "") +
+      (accent ? `--volvo-accent-color:${accent};` : "") +
+      (this.config.fontFamily ? `--volvo-font-family:${this.config.fontFamily};` : "");
+    const page = this.psPage;
+    return html`
+      <ha-card class="ps ${light ? "light" : ""}" style=${style}>
+        ${page === "exterior"
+          ? this.renderPsExterior(e)
+          : page === "charge"
+            ? this.renderPsCharge(e, kind, chargeState, connected)
+            : page === "climate"
+              ? this.renderPsClimate(e)
+              : page === "location"
+                ? this.renderPsLocation(e)
+                : this.renderPsHome(e, kind, chargeState, connected, warnings)}
+        <div class="sr-only" aria-live="polite">${this.announcement}</div>
+      </ha-card>
+    `;
+  }
+
+  private renderPsHome(
+    e: VolvoCardEntities,
+    kind: VehicleKind,
+    chargeState: ChargeState,
+    connected: boolean,
+    warnings: WarningItem[],
+  ): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const soc = numState(this.hass, e.battery);
+    const range = numState(this.hass, e.distance_to_empty_battery);
+    const target = numState(this.hass, e.target_soc);
+    const charging = chargeState === "charging";
+    const isLocked = getState(this.hass, e.lock) === "locked";
+    const open = this.psOpenRoles(e);
+    const openName = open.length
+      ? (() => {
+          const name = OPENING_ROLES.find(([r]) => r === open[0])![1];
+          return `${L(name)} ${L("open")}${open.length > 1 ? ` +${open.length - 1}` : ""}`;
+        })()
+      : "";
+    const phase = this.climatePhase(e);
+    const initializing = phase === "starting" && this.climateStarting(e);
+    const climateValue =
+      phase === "on"
+        ? this.timeLeftText(e.climate_time_left) ?? L("climate_running")
+        : initializing
+          ? L("initializing")
+          : phase === "starting"
+            ? L("climate_starting").replace("…", "")
+            : phase === "failed"
+              ? L("climate_failed")
+              : L("climate_not_running");
+    let chargeValue: string;
+    if (charging) {
+      const at = this.chargeDoneAt();
+      chargeValue = at ? `${L("charge_done_at")} ${at}` : L("charging");
+    } else if (chargeState === "scheduled" && this.scheduleStartText()) {
+      chargeValue = this.scheduleStartText()!;
+    } else if (target !== undefined) {
+      chargeValue = `${round(target)}% ${L("limit")}`;
+    } else {
+      chargeValue = connected ? L("charge_plugged_in") : L("charge_not_plugged_in");
+    }
+    const hasFan = !!(e.start_climatisation || e.stop_climatisation || e.climatisation);
+    const tile = (
+      id: "exterior" | "climate" | "charge" | "location",
+      title: string,
+      value: string,
+      active: boolean,
+      icon: TemplateResult,
+      corner: TemplateResult | typeof nothing = nothing,
+    ) => html`<button class="ps-tile ${active ? "active" : ""}" @click=${() => this.psOpen(id)} aria-label=${`${title}: ${value}`}>
+      <div class="ps-tile-title">${title}</div>
+      <div class="ps-tile-value">${value}</div>
+      <span class="ps-dots" aria-hidden="true">···</span>
+      <div class="ps-tile-icon">${icon}${corner}</div>
+    </button>`;
+    const place = this.psPlace(e);
+    const outside = this.psOutside(e);
+    return html`
+      <div class="ps-top">
+        <div class="ps-stats" @click=${() => this.moreInfo(e.battery)}>
+          ${soc !== undefined ? html`<div class="ps-big">${round(soc)}%</div>` : nothing}
+          ${range !== undefined
+            ? html`<div class="ps-big">${round(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>`
+            : nothing}
+          ${soc !== undefined
+            ? html`<div class="ps-bar">
+                <div class="ps-fill ${charging ? "charging" : ""}" style=${`width:${Math.max(0, Math.min(100, soc))}%`}></div>
+                ${target !== undefined && target < 100 ? html`<div class="ps-limit" style=${`left:${target}%`}></div>` : nothing}
+              </div>`
+            : nothing}
+          ${warnings.length ? html`<div class="ps-chips">${this.renderTopChips(e, warnings)}</div>` : nothing}
+          ${this.config.name ? html`<div class="ps-name">${this.config.name}</div>` : nothing}
+          <div class="ps-status">${this.offlineText(e) ?? this.psStatus(e, chargeState, connected)}</div>
+        </div>
+        <div class="ps-car" @click=${() => this.psOpen("exterior")}>${this.renderPsCar(e)}</div>
+        ${this.renderConfirmHint()}
+      </div>
+      ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
+      <div class="ps-tiles">
+        ${e.lock
+          ? tile(
+              "exterior",
+              L("exterior"),
+              openName || (isLocked ? L("locked") : L("unlocked")),
+              !isLocked || open.length > 0,
+              this.renderIcon(isLocked ? LOCK_ICON : LOCK_OPEN_ICON),
+            )
+          : nothing}
+        ${hasFan
+          ? tile(
+              "climate",
+              L("climate"),
+              climateValue,
+              phase === "on" || initializing,
+              phase === "starting" && !initializing ? html`<div class="ps-spinner"></div>` : this.renderIcon(FAN_ICON),
+            )
+          : nothing}
+        ${kind !== "ice"
+          ? tile("charge", L("charge"), chargeValue, charging, html`<div class="ps-ring">${this.renderIcon(BOLT_ICON)}</div>`)
+          : nothing}
+        ${place || e.flash || e.location
+          ? tile(
+              "location",
+              L("location"),
+              place,
+              false,
+              html`<ha-icon icon="mdi:car-light-high"></ha-icon>`,
+              outside ? html`<span class="ps-corner">${outside}</span>` : nothing,
+            )
+          : nothing}
+      </div>
+    `;
+  }
+
+  private renderPsHead(title: string): TemplateResult {
+    return html`<div class="ps-page-head">
+      <button class="ps-back" aria-label=${label(this.config.labels, "back")} @click=${() => {
+        this.disarm();
+        this.psPage = null;
+      }}>←</button>
+      <div class="ps-page-title">${title}</div>
+      <span></span>
+    </div>`;
+  }
+
+  private renderPsChips(extras: Extra[]): TemplateResult | typeof nothing {
+    if (!extras.length) return nothing;
+    return html`<div class="ps-chips-row">
+      ${extras.map(
+        (x) => html`<button
+          class="ps-chip ${this.pendingIds.has(x.id) ? "pending" : ""} ${this.armed === `extra:${x.id}` ? "armed" : ""}"
+          @click=${() => this.runExtra(x)}
+        >
+          ${x.text}
+        </button>`,
+      )}
+    </div>`;
+  }
+
+  private renderPsExterior(e: VolvoCardEntities): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const isLocked = getState(this.hass, e.lock) === "locked";
+    const open = this.psOpenRoles(e).map((r) => {
+      const name = OPENING_ROLES.find(([x]) => x === r)![1];
+      return `${L(name)} ${L("open")}`;
+    });
+    const extras = this.extraActions(e).filter((x) => x.id !== e.flash && x.id !== e.air_purification);
+    return html`<div class="ps-page">
+      ${this.renderPsHead(L("exterior"))}
+      <div class="ps-hero">${this.renderPsCar(e, true)}${this.renderConfirmHint()}</div>
+      <div class="ps-page-body">
+        <div class="ps-headline">${isLocked ? L("locked") : L("unlocked")}</div>
+        <div class="ps-subline">${open.length ? open.join(", ") : L("doors_closed")}</div>
+      </div>
+      ${e.lock
+        ? html`<button
+            class="ps-action ${this.pendingIds.has(e.lock) ? "pending" : ""}"
+            @click=${() => this.onLockControl(isLocked)}
+          >
+            ${isLocked ? L("unlock") : L("lock")}
+          </button>`
+        : nothing}
+      ${this.renderPsChips(extras)}
+    </div>`;
+  }
+
+  /** − value + for a number entity, a step at a time, the way the app sets the charge and current limits. */
+  private renderPsStepper(entityId: string | undefined, unit: string): TemplateResult | typeof nothing {
+    const n = this.numberAttrs(entityId);
+    if (!entityId || !n) return nothing;
+    const set = (value: number) => {
+      const v = Math.max(n.min, Math.min(n.max, value));
+      this.sliderDraft = { ...this.sliderDraft, [entityId]: v };
+      void this.hass.callService("number", "set_value", { entity_id: entityId, value: v });
+    };
+    return html`<div class="ps-row">
+      <button class="ps-step" aria-label="−" ?disabled=${n.value <= n.min} @click=${() => set(n.value - n.step)}>−</button>
+      <div>${round(n.value)}${unit}</div>
+      <button class="ps-step" aria-label="+" ?disabled=${n.value >= n.max} @click=${() => set(n.value + n.step)}>+</button>
+    </div>`;
+  }
+
+  private renderPsCharge(e: VolvoCardEntities, kind: VehicleKind, chargeState: ChargeState, connected: boolean): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const soc = numState(this.hass, e.battery);
+    const range = numState(this.hass, e.distance_to_empty_battery);
+    const target = numState(this.hass, e.target_soc);
+    const charging = chargeState === "charging";
+    const plug = connected ? L("charge_plugged_in") : L("charge_not_plugged_in");
+    const scheduleOn = getState(this.hass, e.charge_schedule) === "on";
+    const schedule = this.psScheduleText(e);
+    return html`<div class="ps-page">
+      ${this.renderPsHead(L("charge"))}
+      <div class="ps-charge-block" @click=${() => this.moreInfo(e.battery)}>
+        <div class="ps-fill ${charging ? "charging" : ""}" style=${`width:${Math.max(0, Math.min(100, soc ?? 0))}%`}></div>
+        ${target !== undefined && target < 100 ? html`<div class="ps-limit" style=${`left:${target}%`}></div>` : nothing}
+        <div class="ps-charge-text">
+          ${soc !== undefined ? html`<div>${round(soc)}%</div>` : nothing}
+          ${range !== undefined ? html`<div>${round(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>` : nothing}
+        </div>
+      </div>
+      <div class="ps-page-body">
+        <div class="ps-headline">${plug}</div>
+        <div class="ps-subline">${this.psStatus(e, chargeState, connected)}</div>
+        ${charging && this.chargingPower() ? html`<div class="ps-small">${[this.chargingType(), this.chargingPower()].filter(Boolean).join(" ")}</div>` : nothing}
+      </div>
+      ${kind !== "ice" && (e.target_soc || e.charge_current_limit)
+        ? html`<div class="ps-section">${L("set_limits")}</div>
+            ${this.renderPsStepper(e.target_soc, "%")} ${this.renderPsStepper(e.charge_current_limit, " A")}`
+        : nothing}
+      ${e.charge_schedule
+        ? html`<div class="ps-row plain">
+            <div>
+              <div>${L("schedule")}</div>
+              ${schedule ? html`<div class="ps-small">${schedule}</div>` : nothing}
+            </div>
+            <button
+              class="ps-switch ${scheduleOn ? "on" : ""}"
+              role="switch"
+              aria-checked=${scheduleOn ? "true" : "false"}
+              aria-label=${L("schedule")}
+              @click=${() =>
+                void this.withPending(e.charge_schedule!, () =>
+                  this.hass.callService("switch", scheduleOn ? "turn_off" : "turn_on", { entity_id: e.charge_schedule }),
+                )}
+            ></button>
+          </div>`
+        : nothing}
+    </div>`;
+  }
+
+  private renderPsClimate(e: VolvoCardEntities): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const phase = this.climatePhase(e);
+    const asked = phase === "on" || phase === "starting";
+    const interior = getAttr(this.hass, this.carImagesEntity, "interior_1") ?? getAttr(this.hass, this.carImagesEntity, "interior_2");
+    const headline =
+      phase === "on"
+        ? this.timeLeftText(e.climate_time_left) ?? L("climate_running")
+        : phase === "starting"
+          ? this.climateStarting(e)
+            ? L("initializing")
+            : L("climate_starting")
+          : phase === "failed"
+            ? L("climate_failed")
+            : L("climate_not_running");
+    const target = numState(this.hass, e.climate_target_temperature) ?? 22;
+    const outside = this.psOutside(e);
+    const place = this.psPlace(e);
+    const aqi = numState(this.hass, e.air_quality);
+    const purifying = getState(this.hass, e.air_purification) === "on";
+    return html`<div class="ps-page">
+      ${this.renderPsHead(L("climate"))}
+      ${typeof interior === "string" ? html`<div class="ps-hero"><img src=${interior} alt="" /></div>` : nothing}
+      <div class="ps-page-body">
+        <div class="ps-headline">${headline}</div>
+        <div class="ps-subline">${phase === "on" ? this.psStatus(e, "idle", false) : `${round(target)}°C`}</div>
+        ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
+      </div>
+      <button
+        class="ps-action ${this.climateSending(e) ? "pending" : ""}"
+        @click=${() => this.onClimateControl(asked)}
+      >
+        ${asked ? L("stop") : L("start")}
+      </button>
+      ${this.renderConfirmHint()}
+      ${e.air_quality || e.air_purification
+        ? html`<div class="ps-row plain">
+            <div>
+              <div>${L("purify_air")}</div>
+              ${aqi !== undefined
+                ? html`<div class="ps-small">
+                    ${L("air_quality")} ${round(aqi)} ${getAttr(this.hass, e.air_quality, "unit_of_measurement") ?? ""}
+                  </div>`
+                : nothing}
+            </div>
+            ${e.air_purification
+              ? html`<button
+                  class="ps-switch ${purifying ? "on" : ""}"
+                  role="switch"
+                  aria-checked=${purifying ? "true" : "false"}
+                  aria-label=${L("purify_air")}
+                  @click=${() =>
+                    void this.withPending(e.air_purification!, () =>
+                      this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: e.air_purification }),
+                    )}
+                ></button>`
+              : nothing}
+          </div>`
+        : nothing}
+    </div>`;
+  }
+
+  private renderPsLocation(e: VolvoCardEntities): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const place = this.psPlace(e);
+    const since = getAttr(this.hass, e.location_address, "parked_since");
+    const sinceDate = since ? new Date(since) : undefined;
+    const outside = this.psOutside(e);
+    const sub = [
+      sinceDate && !Number.isNaN(sinceDate.getTime()) ? `${L("parked_since")} ${this.timeText(sinceDate)}` : "",
+      outside,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return html`<div class="ps-page">
+      ${this.renderPsHead(L("location"))}
+      <div class="ps-page-body">
+        <div class="ps-headline">${place || "—"}</div>
+        ${sub ? html`<div class="ps-small">${sub}</div>` : nothing}
+      </div>
+      ${e.flash
+        ? html`<button class="ps-action ${this.pendingIds.has(e.flash) ? "pending" : ""}" @click=${() => this.pressButton(e.flash)}>
+            ${L("flash")}
+          </button>`
+        : nothing}
+      ${e.location || e.location_address
+        ? html`<div class="ps-chips-row">
+            <button class="ps-chip" @click=${() => this.moreInfo(e.location || e.location_address)}>${L("open_map")}</button>
+          </div>`
+        : nothing}
+    </div>`;
   }
 
   private timeText(d: Date): string {
@@ -1510,7 +2002,7 @@ export class VolvoCarCard extends LitElement {
     `;
   }
 
-  static styles = css`
+  static styles = [polestarStyles, css`
     @font-face {
       font-family: "Hedvig Letters Sans";
       src: url(${unsafeCSS(HEDVIG_FONT_WOFF2)}) format("woff2");
@@ -2201,7 +2693,7 @@ export class VolvoCarCard extends LitElement {
     .icon-button.dark.active .icon-svg-stroke {
       color: #0d0f10;
     }
-  `;
+  `];
 }
 
 declare global {

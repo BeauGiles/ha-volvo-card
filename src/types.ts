@@ -84,6 +84,10 @@ export interface VolvoCardEntities {
   /** `switch.*` that turns the charge schedule on and off. When set, "Starts …" only shows
    *  while it is on. */
   charge_schedule?: string;
+  /** `time.*` entity with the charge schedule's end time (Polestar layout: "11:00–14:00"). */
+  charge_schedule_end?: string;
+  /** `number.*` climate target temperature. Polestar layout: "Cooling to 22°C" (22 when unset). */
+  climate_target_temperature?: string;
   /** Climate time remaining (minutes). The Climate tile says "Running · 12 min left". */
   climate_time_left?: string;
   /** "on" while the car is being used (Volvo C3 and Polestar C3's In use sensor). */
@@ -207,6 +211,23 @@ export interface VolvoCardLabels {
   climate_failed?: string;
   /** The warning chip for the same. */
   climate_failed_warning?: string;
+  /** Polestar layout. */
+  ready_to_use?: string;
+  charging_done?: string;
+  cooling_to?: string;
+  heating_to?: string;
+  initializing?: string;
+  exterior?: string;
+  location?: string;
+  limit?: string;
+  doors_closed?: string;
+  parked_since?: string;
+  set_limits?: string;
+  schedule?: string;
+  start?: string;
+  stop?: string;
+  back?: string;
+  open_map?: string;
   parked_today?: string;
   parked_yesterday?: string;
   parked_on?: string;
@@ -307,6 +328,9 @@ export interface VolvoCardConfig {
    *  Volvo Novum when it's available (a theme or a dashboard resource with `@font-face` rules; it's licensed, so
    *  not bundled), else the built-in Hedvig Letters Sans. Set it only for another font; include a fallback. */
   fontFamily?: string;
+  /** `polestar`: the Polestar app's home screen (big charge and range, the car from above, four tiles that each
+   *  open a page). Unset: the usual layout. */
+  layout?: "default" | "polestar";
   /** Adds the Volvo Cars app controls under the car: lock, climate, remote start and a "more"
    *  menu (flash / honk), plus Charge and Climate tiles. Unlock and remote start ask for a
    *  second tap to confirm. */
