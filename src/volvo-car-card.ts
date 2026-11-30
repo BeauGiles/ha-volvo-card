@@ -1256,8 +1256,7 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
-  /** While the cable is in: Start charging (or Override charge schedule when the schedule is on, which starts
-   *  charging now) and Stop charging. Both are always offered: the car's own charging status can lag a command. */
+  /** While the cable is in: Stop charging, and Override charge schedule (charge now) when the schedule is on. */
   private renderChargingButtons(id: string, scheduleOn: boolean): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const btn = (start: boolean, text: string) => html`<button
@@ -1267,7 +1266,7 @@ export class VolvoCarCard extends LitElement {
       ${text}
     </button>`;
     return html`<div class="ctl-more charge-buttons">
-      ${btn(true, scheduleOn ? L("override_schedule") : L("start_charging"))} ${btn(false, L("stop_charging"))}
+      ${scheduleOn ? btn(true, L("override_schedule")) : nothing} ${btn(false, L("stop_charging"))}
     </div>`;
   }
 
@@ -1820,12 +1819,21 @@ export class VolvoCarCard extends LitElement {
         ? html`<div class="ps-bottom">
             ${this.renderPsBar(
               "",
-              charging ? L("stop_charging") : scheduleOn ? L("override_schedule") : L("start_charging"),
-              () => this.setCharging(e.charging_switch!, !charging, charging ? undefined : scheduleOn ? L("override_schedule") : undefined),
+              L("stop_charging"),
+              () => this.setCharging(e.charging_switch!, false),
               this.pendingIds.has(e.charging_switch),
-              [],
+              scheduleOn
+                ? [
+                    {
+                      text: L("override_schedule"),
+                      run: () => this.setCharging(e.charging_switch!, true, L("override_schedule")),
+                      pending: this.pendingIds.has(e.charging_switch),
+                      armKey: "charging:on",
+                    },
+                  ]
+                : [],
               "bar",
-              `charging:${charging ? "off" : "on"}`,
+              "charging:off",
             )}
           </div>`
         : nothing}
