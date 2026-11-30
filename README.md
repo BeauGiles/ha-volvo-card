@@ -505,6 +505,40 @@ labels:
   time_left: resterend
 ```
 
+## Polestar app layout (optional) — added in this fork
+
+`layout: polestar` swaps the whole card for the Polestar app's home screen:
+
+- Charge and range in large type top left, over a bar filled to the charge level (with a mark at the charge limit),
+  the car's name, and a line saying what it's doing: "Ready to use", "Plugged in", "Charging · done at 14:20",
+  "Charging done", or "Cooling to 22°C" while climate runs (from `climate_target_temperature` when the car has it,
+  else 22; "Heating to" when it's colder outside).
+- The car from above on the right, nose up (`exterior_top_transparent`, or `images.views.parked`). On a Polestar 2,
+  open doors are drawn swung out in the accent colour, open windows as a line along the glass, and an open boot or
+  bonnet as a bar across its end. Until the picture loads, a large faint model number stands in for it, like the app.
+- Four square tiles: Exterior (locked or unlocked, or what's open), Climate (time left; "Starting", then
+  "Initializing" once the car has the request), Charge (the charge limit, or when charging will finish) and
+  Location (the address or zone, with the outside temperature). A tile goes solid accent when it needs a look: the
+  car unlocked or open, climate starting up or running, charging.
+- Tapping a tile (or its "···") opens its page, with a back arrow:
+  - **Exterior:** the car from above, what's open, Lock/Unlock (unlock asks for a second tap) and the window and
+    boot buttons.
+  - **Charge:** a block filled to the charge level, − and + for the charge limit and charge current, and the charge
+    schedule switch with its times.
+  - **Climate:** the cabin (`interior_1`), Start/Stop (start asks for a second tap) and the air purifier with the
+    air quality.
+  - **Location:** the address, since when it's parked and the outside temperature, Flash lights, and the map.
+
+```yaml
+type: custom:volvo-car-card
+device: lock.polestar_2_lock
+name: Mjölnir
+layout: polestar
+```
+
+It follows the HA theme's light or dark mode (white or black, with grey tiles), or `background:` when set. The
+accent is Polestar orange unless `accentColor` says otherwise. `header`, `controls` and `show_actions` don't apply.
+
 ## App-style header (optional) — added in this fork
 
 By default the header is range-first, and while a hybrid is charging it swaps the electric line

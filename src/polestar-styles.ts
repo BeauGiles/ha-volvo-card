@@ -1,0 +1,421 @@
+import { css } from "lit";
+
+/** `layout: polestar`: the Polestar app's home screen. Big charge and range top left over a bar, the car from
+ *  above on the right, then four square tiles that open a page each. A tile goes solid accent when it needs a
+ *  look: unlocked or open, climate starting up or running, charging. */
+export const polestarStyles = css`
+  ha-card.ps {
+    --ps-tile: var(--volvo-ps-tile, #2a2a2a);
+    --ps-text: var(--primary-text-color, #fff);
+    --ps-sub: var(--secondary-text-color, #9b9b9b);
+    --ps-bar: #fff;
+    --ps-bar-text: #000;
+    --ps-track: rgba(255, 255, 255, 0.18);
+    --ps-ghost: rgba(255, 255, 255, 0.1);
+    background: var(--volvo-ps-background, #000);
+    color: var(--ps-text);
+    overflow: hidden;
+    font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+  }
+  ha-card.ps.light {
+    --ps-tile: var(--volvo-ps-tile, #e6e6e6);
+    --ps-text: #000;
+    --ps-sub: #6b6b6b;
+    --ps-bar: #000;
+    --ps-bar-text: #fff;
+    --ps-track: rgba(0, 0, 0, 0.12);
+    --ps-ghost: rgba(0, 0, 0, 0.07);
+    background: var(--volvo-ps-background, #fff);
+  }
+  .ps-top {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    min-height: 230px;
+    padding: 16px 16px 12px;
+    box-sizing: border-box;
+  }
+  .ps-stats {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    z-index: 1;
+    cursor: pointer;
+  }
+  .ps-big {
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .ps-bar {
+    position: relative;
+    height: 26px;
+    margin-top: 10px;
+    background: var(--ps-track);
+    max-width: 150px;
+  }
+  .ps-fill {
+    height: 100%;
+    background: var(--volvo-accent-color);
+  }
+  .ps-fill.charging {
+    animation: ps-charge 2s ease-in-out infinite;
+  }
+  @keyframes ps-charge {
+    50% {
+      opacity: 0.65;
+    }
+  }
+  .ps-limit {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--ps-text);
+    opacity: 0.55;
+  }
+  .ps-chips {
+    margin-top: 10px;
+  }
+  .ps-chips .top-chips {
+    position: static;
+    align-items: flex-start;
+    max-width: none;
+  }
+  .ps-chips .warning-chip {
+    white-space: normal;
+    max-width: 100%;
+  }
+  .ps-name {
+    margin-top: auto;
+    padding-top: 12px;
+    font-size: 13px;
+    color: var(--ps-sub);
+  }
+  .ps-status {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .ps-car {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+  }
+  .ps-numeral {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 200px;
+    line-height: 1;
+    font-weight: 300;
+    color: var(--ps-ghost);
+    user-select: none;
+  }
+  .ps-car svg,
+  .ps-car img {
+    position: relative;
+    width: 100%;
+    max-height: 270px;
+    object-fit: contain;
+  }
+  .ps-car .hidden {
+    visibility: hidden;
+  }
+  .ps-open {
+    fill: var(--volvo-accent-color);
+    stroke: none;
+  }
+  .ps-open-line {
+    stroke: var(--volvo-accent-color);
+    stroke-width: 7;
+    stroke-linecap: round;
+    fill: none;
+  }
+  .ps-tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 0 4px 4px;
+  }
+  .ps-tile {
+    position: relative;
+    aspect-ratio: 1;
+    background: var(--ps-tile);
+    padding: 12px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    min-width: 0;
+    -webkit-tap-highlight-color: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+  .ps-tile:focus-visible,
+  .ps-back:focus-visible,
+  .ps-action:focus-visible {
+    outline: 2px solid var(--volvo-accent-color);
+    outline-offset: 2px;
+  }
+  .ps-tile-title {
+    font-size: 14px;
+    padding-right: 24px;
+  }
+  .ps-tile-value {
+    font-size: 14px;
+    color: var(--volvo-accent-color);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ps-tile.active {
+    background: var(--volvo-accent-color);
+    color: #000;
+  }
+  .ps-tile.active .ps-tile-value {
+    color: #000;
+  }
+  .ps-dots {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    font-size: 18px;
+    letter-spacing: 1px;
+    line-height: 1;
+  }
+  .ps-tile-icon {
+    margin-top: auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ps-tile-icon .icon-svg-stroke,
+  .ps-tile-icon .icon-svg-fill,
+  .ps-tile-icon ha-icon {
+    width: 32px;
+    height: 32px;
+    --mdc-icon-size: 32px;
+    color: inherit;
+  }
+  .ps-ring {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ps-ring .icon-svg-stroke {
+    width: 18px;
+    height: 18px;
+  }
+  .ps-spinner {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--ps-track);
+    border-top-color: currentColor;
+    animation: ps-spin 1s linear infinite;
+  }
+  @keyframes ps-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .ps-corner {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  /* A tile's page: takes the card over, with a back arrow. */
+  .ps-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 420px;
+  }
+  .ps-page-head {
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+    padding: 10px 10px 6px;
+  }
+  .ps-page-title {
+    text-align: center;
+    font-size: 14px;
+  }
+  .ps-back {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--ps-track);
+    background: transparent;
+    color: inherit;
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .ps-hero {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    background: var(--ps-tile);
+    min-height: 180px;
+  }
+  .ps-hero svg {
+    height: 240px;
+    width: auto;
+  }
+  .ps-hero img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+  }
+  .ps-page-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ps-headline {
+    font-size: 20px;
+    font-weight: 500;
+  }
+  .ps-subline {
+    font-size: 20px;
+    color: var(--ps-sub);
+  }
+  .ps-small {
+    font-size: 12px;
+    color: var(--ps-sub);
+    margin-top: 4px;
+  }
+  .ps-action {
+    margin: 12px 16px 4px;
+    min-height: 56px;
+    background: var(--ps-bar);
+    color: var(--ps-bar-text);
+    border: 0;
+    text-align: left;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .ps-action.pending {
+    opacity: 0.6;
+  }
+  .ps-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 16px 16px;
+  }
+  .ps-chip {
+    border: 1px solid var(--ps-track);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  .ps-chip.armed {
+    border-color: var(--volvo-accent-color);
+    color: var(--volvo-accent-color);
+  }
+  .ps-chip.pending {
+    opacity: 0.5;
+  }
+  .ps-charge-block {
+    position: relative;
+    height: 150px;
+    margin: 0 0 4px;
+    background: var(--ps-track);
+  }
+  .ps-charge-block .ps-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+  }
+  .ps-charge-block .ps-limit {
+    width: 2px;
+  }
+  .ps-charge-text {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    color: #000;
+    font-size: 34px;
+    line-height: 1.1;
+    font-weight: 500;
+  }
+  .ps-section {
+    padding: 14px 16px 4px;
+    font-size: 13px;
+  }
+  .ps-row {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--ps-track);
+    font-size: 16px;
+    text-align: center;
+  }
+  .ps-row.plain {
+    grid-template-columns: 1fr auto;
+    text-align: left;
+  }
+  .ps-step {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 26px;
+    cursor: pointer;
+  }
+  .ps-step:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .ps-switch {
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    border: 0;
+    background: var(--ps-track);
+    position: relative;
+    cursor: pointer;
+    padding: 0;
+  }
+  .ps-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ps-text);
+    transition: left 0.15s;
+  }
+  .ps-switch.on {
+    background: var(--volvo-accent-color);
+  }
+  .ps-switch.on::after {
+    left: 21px;
+  }
+`;
