@@ -912,8 +912,23 @@ export class VolvoCarCard extends LitElement {
     return getState(this.hass, e.usage_mode) === "driving";
   }
 
-  private climateIsOn(e: VolvoCardEntities): boolean {
+  private climateRequested(e: VolvoCardEntities): boolean {
     return e.climatisation ? getState(this.hass, e.climatisation) === "on" : this.climateOn;
+  }
+
+  /** Whether climate is actually running. The Climate switch turns on as soon as a start is asked for
+   *  (Polestar C3 holds it on for up to two minutes until the car answers), so with a Climate active sensor
+   *  only the car saying it's running counts; until then it's starting (see climateStarting). */
+  private climateIsOn(e: VolvoCardEntities): boolean {
+    const active = getState(this.hass, e.climate_active);
+    if (active === "on") return true;
+    if (active === "off") return false;
+    return this.climateRequested(e);
+  }
+
+  /** A start was asked for (the switch is on) but the car doesn't say it's running yet. */
+  private climateStarting(e: VolvoCardEntities): boolean {
+    return this.climateRequested(e) && getState(this.hass, e.climate_active) === "off";
   }
 
   private arm(key: string, what = ""): boolean {
@@ -1014,11 +1029,14 @@ export class VolvoCarCard extends LitElement {
     const isLocked = getState(this.hass, e.lock) === "locked";
     const hasFan = !!(e.start_climatisation || e.stop_climatisation || e.climatisation);
     const climateOn = this.climateIsOn(e);
+    const climateStarting = this.climateStarting(e);
+    // Tapping while it's starting cancels the start, the same as stopping it.
+    const climateAsked = climateOn || climateStarting;
     const hasEngine = !!(e.start_engine || e.stop_engine);
     const engineOn = engineIsOn(getState(this.hass, e.engine_status));
     const isPending = (...ids: (string | undefined)[]) => ids.some((id) => id && this.pendingIds.has(id));
     const lockPending = isPending(e.lock);
-    const climatePending = isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);
+    const climatePending = climateStarting || isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);
     const enginePending = isPending(e.start_engine, e.stop_engine);
     // Window, boot and sunroof commands ask for a second tap; chips whose entity is unavailable are left out.
     const extras = (
@@ -1071,10 +1089,10 @@ export class VolvoCarCard extends LitElement {
           : nothing}
         ${hasFan
           ? html`<button
-              class="ctl ${climateOn ? "on" : ""} ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""}"
+              class="ctl ${climateOn ? "on" : ""} ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""} ${climateStarting ? "starting" : ""}"
               title=${L("climate")}
               aria-label=${L("climate")}
-              @click=${() => this.onClimateControl(climateOn)}
+              @click=${() => this.onClimateControl(climateAsked)}
             >
               ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
             </button>`
@@ -1128,10 +1146,12 @@ export class VolvoCarCard extends LitElement {
             </div>`
           : nothing}
         ${hasFan
-          ? html`<div class="tile ${climateOn ? "on" : ""}" @click=${() => this.onClimateControl(climateOn)}>
+          ? html`<div class="tile ${climateOn ? "on" : ""}" @click=${() => this.onClimateControl(climateAsked)}>
               ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
               <div class="tile-title">${L("climate")}</div>
-              <div class="tile-sub">${climateOn ? climateRunning : L("climate_not_running")}</div>
+              <div class="tile-sub">
+                ${climateOn ? climateRunning : climateStarting ? L("climate_starting") : L("climate_not_running")}
+              </div>
             </div>`
           : nothing}
       </div>
@@ -1589,6 +1609,10 @@ export class VolvoCarCard extends LitElement {
     /* Brief spinner confirming a tap actually sent a service call — see withPending(). */
     .ctl.pending {
       pointer-events: none;
+    }
+    /* Starting: the spinner stays until the car says climate runs, but a tap still cancels the start. */
+    .ctl.pending.starting {
+      pointer-events: auto;
     }
     .ctl.pending .icon-svg-stroke {
       opacity: 0.35;
