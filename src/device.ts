@@ -73,6 +73,7 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   days_to_service: ["sensor:days_to_service"],
   distance_to_service: ["sensor:distance_to_service"],
   charging_error: ["sensor:charging_error"],
+  last_command: ["sensor:last_command"],
   connection: ["sensor:connection"],
   online: ["binary_sensor:online", "binary_sensor:available"],
   air_quality: ["sensor:air_quality_index"],

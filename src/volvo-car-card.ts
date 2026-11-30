@@ -86,6 +86,13 @@ interface HeaderSub {
   label: string;
 }
 
+/** Why a service call failed, short: "Horn command failed (car offline)" gives "car offline". */
+function failReason(err: unknown): string {
+  const message = typeof err === "object" && err && "message" in err ? String((err as { message: unknown }).message ?? "") : "";
+  const inner = /\(([^()]+)\)\s*$/.exec(message);
+  return (inner ? inner[1] : message).trim().slice(0, 80);
+}
+
 @customElement("volvo-car-card")
 export class VolvoCarCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -112,7 +119,7 @@ export class VolvoCarCard extends LitElement {
   /** What the second tap just confirmed, picked up by the next withPending so it can say "Sending…" and "Sent". */
   private confirmedLabel = "";
   /** After a confirmed command: "Sending: Unlock", then "Sent: Unlock" or "Didn't send: Unlock". */
-  @state() private feedback: { text: string; tone: "sending" | "ok" | "fail" } | null = null;
+  @state() private feedback: { text: string; tone: "sending" | "ok" | "fail"; since?: number; what?: string } | null = null;
   private feedbackTimer?: number;
   /** Read out by screen readers (a hidden aria-live region): the tap-again prompt, and each command as it's sent. */
   @state() private announcement = "";
@@ -931,20 +938,21 @@ export class VolvoCarCard extends LitElement {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const show = (text: string, tone: "sending" | "ok" | "fail", ms = 0) => {
       window.clearTimeout(this.feedbackTimer);
-      this.feedback = { text, tone };
+      this.feedback = { text, tone, since: startedAt, what };
       this.announcement = text;
       if (ms) this.feedbackTimer = window.setTimeout(() => (this.feedback = null), ms);
     };
+    const startedAt = Date.now();
     if (what) show(`${L("sending")}: ${what}`, "sending");
     const start = new Set(this.pendingIds);
     start.add(key);
     this.pendingIds = start;
-    const startedAt = Date.now();
     try {
       await fn();
-      if (what) show(`${L("sent")}: ${what}`, "ok", 3000);
+      if (what) show(`${L("sent")}: ${what}`, "ok", 4000);
     } catch (err) {
-      if (what) show(`${L("not_sent")}: ${what}`, "fail", 6000);
+      const why = failReason(err);
+      if (what) show(`${L("not_sent")}: ${what}${why ? ` · ${why}` : ""}`, "fail", 8000);
       throw err;
     } finally {
       const remaining = 450 - (Date.now() - startedAt);
@@ -2388,7 +2396,19 @@ export class VolvoCarCard extends LitElement {
     const text = this.confirmText();
     if (text) return html`<div class="confirm-hint">${text}</div>`;
     const f = this.feedback;
-    return f ? html`<div class="confirm-hint ${f.tone}">${f.text}</div>` : nothing;
+    if (!f) return nothing;
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    // "Sent" becomes "Done" once the integration's Last command sensor says the car carried out this command.
+    const done = f.tone === "ok" && f.what && f.since !== undefined && this.commandDone(f.since);
+    return html`<div class="confirm-hint ${f.tone}">${done ? `${L("command_done")}: ${f.what}` : f.text}</div>`;
+  }
+
+  /** The Last command sensor (Polestar C3) reports success for a command sent since ``since`` (ms). */
+  private commandDone(since: number): boolean {
+    const st = this.hass.states[this.ents.last_command ?? ""];
+    if (!st || st.state !== "success") return false;
+    const at = Date.parse(String(st.attributes?.at ?? ""));
+    return !Number.isNaN(at) && at >= since - 2000;
   }
 
   /** "Tap again to confirm: Unlock" for whatever is waiting for its second tap, else "". */
