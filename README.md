@@ -85,7 +85,8 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   schedule is on).
 - **AC or DC.** While charging, the status line reads "Charging · DC 48.2 kW" (`charging_type`).
 - **Climate time left.** While climate is running, the Climate tile says "Running · 12 min left"
-  (`climate_time_left`).
+  (`climate_time_left`). While only air purification runs, it says "Purifying" and lights up, as in the
+  Polestar app (the Volvo app shows purification separately).
 - **Starting climate.** After you start climate, the tile says "Starting…" and the fan button spins until the car
   says it's running (`climate_active`, the Climate active sensor), then "Running". It keeps saying "Starting…" for up
   to 90 seconds after the command comes back, while the car catches up. A start the car never reports running (or
@@ -527,7 +528,8 @@ labels:
   - **Charge:** a block filled to the charge level, − and + for the charge limit and charge current, and the charge
     schedule switch with its times.
   - **Climate:** the cabin (`interior_1`), and Climate and Air quality tabs. Climate has Start/Stop; Air quality shows PM2.5 as a rating ("Good", "Moderate" and so on, by the US AQI bands), the
-    reading and when it was taken, with Start/Stop for the air purifier.
+    reading and when it was taken, with Start/Stop for the air purifier. While only air purification runs, the Climate tile and the
+    status line under the name say "Purifying", the tile lights up, and the page opens on Air quality.
   - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
     Flash lights bar whose ^ opens Lights and horn, and Horn. With the car's location entities turned off it says
     "Location off" and keeps the lights and horn.
