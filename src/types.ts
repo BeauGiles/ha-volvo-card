@@ -299,6 +299,14 @@ export interface VolvoCardLabels {
   done?: string;
   unlock_boot?: string;
   purify_air?: string;
+  sending?: string;
+  sent?: string;
+  not_sent?: string;
+  start_climate?: string;
+  stop_climate?: string;
+  stop_purifying?: string;
+  on?: string;
+  off?: string;
   /** "Starts 11:00" while waiting for the charge schedule. */
   starts_at?: string;
   /** Badge text for more than one warning: "2 warnings". */
