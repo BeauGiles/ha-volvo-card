@@ -106,6 +106,9 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   (the bonnet and flaps have no picture of their own). A Polestar 2 has no such layers, so the card draws the open
   doors, windows, boot and bonnet over Polestar's own overhead picture instead, as the Polestar layout does.
   `images.show_openings: false` keeps the usual picture.
+- **In use.** While the car is in use (Polestar C3's In use sensor), a Polestar 2 drives up a road, nose first, with
+  the lane markings sliding past, like the Polestar app; the status line says "In use". Setting `views.driving` to
+  a picture other than `exterior_top…` shows that picture instead.
 - **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
   (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
 - **Which light.** The light warning names the failed bulbs: "Light warning · Brake light left, Turn indicator front
