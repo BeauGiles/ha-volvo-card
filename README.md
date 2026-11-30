@@ -176,7 +176,9 @@ The Polestar C3 integration (domain `polestar`) talks to the same backend, so th
   attributes are the side and rear views on a clear background, so `images.car_images` is all the card needs.
   Set `model: Polestar 2` and the cable and glow line up with the charge port on the left rear wing. To show a
   different picture, name its attribute under `images.views` (see [Picking the pictures](#picking-the-pictures)).
-- **No paint colour.** Polestar doesn't report one, so `accentColor: car` has no effect; set a colour instead.
+- **Polestar orange by default.** With `model` set to any Polestar (`Polestar 2`, `Polestar 3`, `Polestar 4`,
+  `Polestar 5`, or `P2` and so on), the accent is Polestar's orange `#fe7c0c` without setting `accentColor`.
+  Polestar doesn't report a paint colour, so `accentColor: car` has no effect.
 - **Charging states.** Polestar's detailed charging status is understood: paused or scheduled sessions show
   **Scheduled**, "Charge level good to go" shows **Done**, and discharging to a home or devices (V2H, V2L)
   doesn't count as charging.
@@ -212,7 +214,6 @@ name: Polestar 2
 model: Polestar 2
 header: app
 controls: true
-accentColor: "#fe7c0c"
 entities:
   battery: sensor.polestar_2_abc123_battery_level
   distance_to_empty_battery: sensor.polestar_2_abc123_range
@@ -533,6 +534,10 @@ entities:
 ```
 
 `background` and `accentColor` are independent — set either, both, or neither.
+
+Without `accentColor`, a Polestar `model` (`Polestar 2`, `Polestar 3`, `Polestar 4`, `Polestar 5`, `P2` and so on)
+uses Polestar's orange `#fe7c0c`, and every other model uses the card's teal. Setting `accentColor` always wins,
+so to keep the teal on a Polestar, set it to `'#38f2e9'` or any colour you like.
 
 With Volvo C3, `accentColor: car` uses the car's own paint colour from `images.car_images`.
 

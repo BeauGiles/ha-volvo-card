@@ -25,7 +25,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { label, minutesWord } from "./labels";
-import { resolveOverlay } from "./overlays";
+import { resolveOverlay, modelAccent } from "./overlays";
 import { entitiesFromDevice, warningActive, warningName, DeviceSetup } from "./device";
 
 interface HeaderMain {
@@ -285,7 +285,8 @@ export class VolvoCarCard extends LitElement {
 
   /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor; Polestar C3 has none). */
   private accentColor(): string | undefined {
-    const accent = this.config.accentColor;
+    // Set in the YAML wins; otherwise the model's own accent (Polestar orange), else the card's teal.
+    const accent = this.config.accentColor ?? modelAccent(this.config.model);
     if (accent !== "car") return accent;
     const paint = getAttr(this.hass, this.carImagesEntity, "paint_colour");
     return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;

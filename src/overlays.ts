@@ -79,3 +79,16 @@ export function resolveOverlay(
   const preset = presetFor(model) || {};
   return { ...DEFAULT_OVERLAY, ...preset, ...override };
 }
+
+/** Polestar's brand orange, the accent its own app uses. */
+export const POLESTAR_ORANGE = "#fe7c0c";
+
+/**
+ * The accent colour a `model` brings with it when `accentColor` isn't set: Polestar's orange for any
+ * Polestar ("Polestar 2", "polestar_4", "P3", ...). Other models keep the card's own teal.
+ */
+export function modelAccent(model: string | undefined): string | undefined {
+  if (!model) return undefined;
+  const key = normaliseModel(model);
+  return key.startsWith("polestar") || /^p\d$/.test(key) ? POLESTAR_ORANGE : undefined;
+}
