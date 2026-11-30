@@ -27,6 +27,7 @@ export const DEFAULT_LABELS: TextLabels = {
   charge_not_plugged_in: "Unplugged",
   climate_running: "Running",
   climate_not_running: "Not running",
+  purifying: "Purifying",
   climate_starting: "Starting…",
   climate_stopping: "Stopping…",
   climate_failed: "Didn't start",

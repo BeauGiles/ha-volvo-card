@@ -1293,6 +1293,7 @@ export class VolvoCarCard extends LitElement {
     const climateStarting = climatePhase === "starting";
     // Tapping while it's starting cancels the start, the same as stopping it.
     const climateAsked = climateOn || climateStarting;
+    const purifying = this.isPurifying(e);
     const hasEngine = !!(e.start_engine || e.stop_engine);
     const engineOn = engineIsOn(getState(this.hass, e.engine_status));
     const isPending = (...ids: (string | undefined)[]) => ids.some((id) => id && this.pendingIds.has(id));
@@ -1393,8 +1394,8 @@ export class VolvoCarCard extends LitElement {
             </div>`
           : nothing}
         ${hasFan
-          ? html`<div class="tile ${climateOn ? "on" : ""}" @click=${() => this.onClimateControl(climateAsked)}>
-              ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
+          ? html`<div class="tile ${climateOn || purifying ? "on" : ""}" @click=${() => this.onClimateControl(climateAsked)}>
+              ${this.renderIcon(FAN_ICON, climateOn || purifying ? "spin" : "", climateOn || purifying)}
               <div class="tile-title">${L("climate")}</div>
               <div class="tile-sub">
                 ${climateOn
@@ -1405,7 +1406,9 @@ export class VolvoCarCard extends LitElement {
                     ? L("climate_starting")
                     : climatePhase === "failed"
                       ? L("climate_failed")
-                      : L("climate_not_running")}
+                      : purifying
+                        ? L("purifying")
+                        : L("climate_not_running")}
               </div>
             </div>`
           : nothing}
@@ -1526,6 +1529,7 @@ export class VolvoCarCard extends LitElement {
       const unit = getAttr(this.hass, e.climate_target_temperature, "unit_of_measurement") ?? "°C";
       return `${outside !== undefined && outside < target ? L("heating_to") : L("cooling_to")} ${round(target)}${unit}`;
     }
+    if (this.isPurifying(e)) return L("purifying");
     if (chargeState === "charging") {
       const at = this.chargeDoneAt();
       return at ? `${L("charging")} · ${L("charge_done_at").toLowerCase()} ${at}` : L("charging");
@@ -1563,7 +1567,17 @@ export class VolvoCarCard extends LitElement {
     return `${round(t)}${getAttr(this.hass, e.exterior_temperature, "unit_of_measurement") ?? "°C"}`;
   }
 
+  /** Air purification is running (it shares the Climate tile with the climate, like the Polestar app). */
+  private isPurifying(e: VolvoCardEntities): boolean {
+    return !!e.air_purification && getState(this.hass, e.air_purification) === "on";
+  }
+
   private psOpen(page: "exterior" | "climate" | "charge" | "location" | "car"): void {
+    if (page === "climate") {
+      const e = this.ents;
+      // Only purifying: open on Air quality, where its Stop is.
+      this.psTab = this.isPurifying(e) && this.climatePhase(e) === "off" ? "air" : "climate";
+    }
     this.disarm();
     this.psMenu = null;
     this.psWindows = false;
@@ -1637,7 +1651,9 @@ export class VolvoCarCard extends LitElement {
             ? L("climate_starting").replace("…", "")
             : phase === "failed"
               ? L("climate_failed")
-              : L("climate_not_running");
+              : this.isPurifying(e)
+                ? L("purifying")
+                : L("climate_not_running");
     let chargeValue: string;
     if (charging) {
       const at = this.chargeDoneAt();
@@ -1712,7 +1728,7 @@ export class VolvoCarCard extends LitElement {
               "climate",
               L("climate"),
               climateValue,
-              phase === "on" || initializing,
+              phase === "on" || initializing || (phase === "off" && this.isPurifying(e)),
               phase === "starting" && !initializing ? html`<div class="ps-spinner"></div>` : this.renderIcon(FAN_ICON),
             )
           : nothing}
@@ -2034,7 +2050,9 @@ export class VolvoCarCard extends LitElement {
             : L("climate_starting")
           : phase === "failed"
             ? L("climate_failed")
-            : L("climate_not_running");
+            : this.isPurifying(e)
+              ? L("purifying")
+              : L("climate_not_running");
     const outside = this.psOutside(e);
     const place = this.psPlace(e);
     const pm = numState(this.hass, e.air_quality);
@@ -2060,6 +2078,7 @@ export class VolvoCarCard extends LitElement {
         ${this.renderPsBar(asked ? "" : "climate", asked ? L("stop") : L("start"), () => this.onClimateControl(asked), this.climateSending(e), [], "bar", "climate")}
       </div>`;
     const airBody = html`<div class="ps-page-body">
+        ${purifying ? html`<div class="ps-headline">${L("purifying")}</div>` : nothing}
         <div class="ps-kv big">
           <div>${L("pm25")}</div>
           <div>

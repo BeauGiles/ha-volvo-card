@@ -220,6 +220,7 @@ export interface VolvoCardLabels {
   charge_not_plugged_in?: string;
   climate_running?: string;
   climate_not_running?: string;
+  purifying?: string;
   climate_starting?: string;
   climate_stopping?: string;
   /** The Climate tile after a start gave up without the car reporting climate running. */
