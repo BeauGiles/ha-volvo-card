@@ -86,6 +86,9 @@ interface HeaderSub {
   label: string;
 }
 
+/** An open door, window or flap becomes a warning after this long (unless the car is locked: then at once). */
+const OPEN_WARN_MS = 10 * 60 * 1000;
+
 /** Why a service call failed, short: "Horn command failed (car offline)" gives "car offline". */
 function failReason(err: unknown): string {
   const message = typeof err === "object" && err && "message" in err ? String((err as { message: unknown }).message ?? "") : "";
@@ -645,6 +648,7 @@ export class VolvoCarCard extends LitElement {
     const sub2 = this.headerSub2(kind, chargeState);
     const sKey = statusKey(this.hass, e, chargeState, kind);
     const status = sKey ? label(this.config.labels, sKey) : "";
+    const openings = this.openingsText(e, 2);
     const timeLeft =
       chargeState === "charging" ? this.chargingTimeLeft() : chargeState === "scheduled" ? this.scheduleStartText() : null;
     const powerText =
@@ -740,9 +744,10 @@ export class VolvoCarCard extends LitElement {
               : nothing}
           </div>
           ${this.renderTopChips(e, warnings)}
-          ${status
+          ${status || openings
             ? html`<div class="status ${overlayClass}">
-                <span @click=${this.moreInfoStop(statusEntity)}>${status}</span>
+                ${openings ? html`<div class="status-open">${openings}</div>` : nothing}
+                ${status ? html`<span @click=${this.moreInfoStop(statusEntity)}>${status}</span>` : nothing}
                 ${powerText
                   ? html`<span @click=${this.moreInfoStop(e.charging_power)}> · ${powerText}</span>`
                   : nothing}
@@ -797,9 +802,35 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
+  /** An opening is a warning only when it looks like a mistake: open while the car is locked, or open for
+   *  OPEN_WARN_MS (from when Home Assistant saw it change). Otherwise it is just how the car is, shown on the
+   *  status line (Volvo layout) or the Exterior tile (Polestar layout). */
+  private openingWarns(e: VolvoCardEntities, id: string): boolean {
+    if (getState(this.hass, e.lock) === "locked") return true;
+    const changed = Date.parse(this.hass.states[id]?.last_changed ?? "");
+    return Number.isFinite(changed) && Date.now() - changed >= OPEN_WARN_MS;
+  }
+
+  /** What's open, naming up to ``names`` of them: "Front right door open", "Front left door, front right door
+   *  open", and the rest as a count: "Front left door, front right door open +1". "" when all are shut. */
+  private openingsText(e: VolvoCardEntities, names = 1): string {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const open = this.psOpenRoles(e);
+    if (!open.length) return "";
+    const shown = open.slice(0, names);
+    const text = shown
+      .map((role, i) => {
+        const name = L(OPENING_ROLES.find(([r]) => r === role)![1]);
+        return i ? name.charAt(0).toLocaleLowerCase(this.locale) + name.slice(1) : name;
+      })
+      .join(", ");
+    const more = open.length - shown.length;
+    return `${text} ${L("open")}${more ? ` +${more}` : ""}`;
+  }
+
   /** Everything to warn about: the raised warning sensors (the tyre one naming the wheel, the service one
-   *  with days and distance to go), each open door, window, boot, bonnet, flap and sunroof (in place of the
-   *  combined "Any door open"), and a charging change that failed in the last 24 hours. */
+   *  with days and distance to go), each door, window, boot, bonnet, flap and sunroof left open (in place of
+   *  the combined "Any door open"; see openingWarns), and a charging change that failed in the last 24 hours. */
   private warningItems(e: VolvoCardEntities): WarningItem[] {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const isOpen = (id?: string) => !!id && getState(this.hass, id) === "on";
@@ -809,7 +840,8 @@ export class VolvoCarCard extends LitElement {
       if (!warningActive(this.hass, id)) continue;
       const key = this.hass.entities?.[id]?.translation_key;
       // Shown one by one below when the car has its own sensor for each opening.
-      if (openings.length && (key === "any_door_open" || id === e.hood || id === e.tailgate)) continue;
+      const opening = key === "any_door_open" || id === e.hood || id === e.tailgate;
+      if (opening && (openings.length || !this.openingWarns(e, id))) continue;
       let text = warningName(this.hass, id);
       if (id === e.tyre_warning || key === "tyre_warning") text += this.tyreDetail(e, id);
       if (key === "service_warning" || key === "service_required") text += this.serviceDetail(e);
@@ -818,7 +850,7 @@ export class VolvoCarCard extends LitElement {
     }
     for (const [role, name] of openings) {
       const id = e[role] as string;
-      if (isOpen(id)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
+      if (isOpen(id) && this.openingWarns(e, id)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
     }
     if (this.climateFailedAt !== null) {
       items.push({ text: L("climate_failed_warning"), entity: e.climatisation ?? e.climate_active });
@@ -1681,12 +1713,7 @@ export class VolvoCarCard extends LitElement {
     const charging = chargeState === "charging";
     const isLocked = getState(this.hass, e.lock) === "locked";
     const open = this.psOpenRoles(e);
-    const openName = open.length
-      ? (() => {
-          const name = OPENING_ROLES.find(([r]) => r === open[0])![1];
-          return `${L(name)} ${L("open")}${open.length > 1 ? ` +${open.length - 1}` : ""}`;
-        })()
-      : "";
+    const openName = this.openingsText(e);
     const phase = this.climatePhase(e);
     const initializing = phase === "starting" && this.climateStarting(e);
     const climateValue =
@@ -3175,6 +3202,12 @@ export class VolvoCarCard extends LitElement {
       font-weight: 300;
       color: #aaa;
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+    }
+
+    /* What's open, on a small line above the lock or charge status (not a warning unless left open). */
+    .status-open {
+      font-size: 15px;
+      margin-bottom: 2px;
     }
 
     /* No photo, or light theme: fall back to plain black/dark-grey text
