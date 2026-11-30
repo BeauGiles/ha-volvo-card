@@ -91,6 +91,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
               </div>`:P}
           ${p?L`<div class="status-right ${y}" @click=${this.moreInfoStop(t.charging_time_left)}>${p}</div>`:P}
           ${this.actionsOpen?this.renderActionsDialog(t,v):P}
+          ${this.renderConfirmHint()}
         </div>
         ${this.warningsOpen&&s.length>1?this.renderWarningList(s):P}
         ${this.config.controls?this.renderControls(t,i,n,o):P}
@@ -115,7 +116,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
         />
         <div class="ctl-slider-value">${At(n.value)}${i}</div>
       </div>
-    `:P}onLockControl(t){if(t&&!this.arm("unlock"))return;this.disarm();const e=this.ents.lock;e&&this.withPending(e,()=>this.hass.callService("lock",t?"unlock":"lock",{entity_id:e}))}onEngineControl(t){const{start_engine:e,stop_engine:i}=this.ents;if(t)return this.disarm(),void this.pressButton(i);this.arm("start")&&this.pressButton(e)}renderControls(t,e,i,n){const s=t=>zt(this.config.labels,t),o="locked"===xt(this.hass,t.lock),r=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),a=this.climateIsOn(t),l=!(!t.start_engine&&!t.stop_engine),c="on"===(h=xt(this.hass,t.engine_status))||"running"===h||"starting"===h;var h;const d=(...t)=>t.some(t=>t&&this.pendingIds.has(t)),p=d(t.lock),u=d(t.climatisation,t.start_climatisation,t.stop_climatisation),g=d(t.start_engine,t.stop_engine),f=[{id:t.flash,text:s("flash"),kind:"press"},{id:t.honk,text:s("honk"),kind:"press"},{id:t.honk_flash,text:s("honk_flash"),kind:"press"},{id:t.unlock_boot,text:s("unlock_boot"),kind:"unlock"},{id:t.air_purification,text:s("purify_air"),kind:"switch"}].filter(t=>!!t.id),m=!(!t.target_soc&&!t.charge_current_limit),v=a?this.timeLeftText(t.climate_time_left):null,b=v?`${s("climate_running")} · ${v}`:s("climate_running");let y="";if("ice"!==e)if("charging"===i){const t=this.chargeDoneAt();y=t?`${s("charge_done_at")} ${t}`:zt(this.config.labels,"charging")}else y="done"===i?s("done"):"scheduled"===i&&this.scheduleStartText()?this.scheduleStartText():s(n?"charge_plugged_in":"charge_not_plugged_in");const x="unlock"===this.armed?`${s("confirm")}: ${s("unlock")}`:"start"===this.armed?`${s("confirm")}: ${s("start_car")}`:"climate"===this.armed?`${s("confirm")}: ${s("climate")}`:"";return L`
+    `:P}onLockControl(t){if(t&&!this.arm("unlock"))return;this.disarm();const e=this.ents.lock;e&&this.withPending(e,()=>this.hass.callService("lock",t?"unlock":"lock",{entity_id:e}))}onEngineControl(t){const{start_engine:e,stop_engine:i}=this.ents;if(t)return this.disarm(),void this.pressButton(i);this.arm("start")&&this.pressButton(e)}renderControls(t,e,i,n){const s=t=>zt(this.config.labels,t),o="locked"===xt(this.hass,t.lock),r=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),a=this.climateIsOn(t),l=!(!t.start_engine&&!t.stop_engine),c="on"===(h=xt(this.hass,t.engine_status))||"running"===h||"starting"===h;var h;const d=(...t)=>t.some(t=>t&&this.pendingIds.has(t)),p=d(t.lock),u=d(t.climatisation,t.start_climatisation,t.stop_climatisation),g=d(t.start_engine,t.stop_engine),f=[{id:t.flash,text:s("flash"),kind:"press"},{id:t.honk,text:s("honk"),kind:"press"},{id:t.honk_flash,text:s("honk_flash"),kind:"press"},{id:t.unlock_boot,text:s("unlock_boot"),kind:"unlock"},{id:t.air_purification,text:s("purify_air"),kind:"switch"}].filter(t=>!!t.id),m=!(!t.target_soc&&!t.charge_current_limit),v=a?this.timeLeftText(t.climate_time_left):null,b=v?`${s("climate_running")} · ${v}`:s("climate_running");let y="";if("ice"!==e)if("charging"===i){const t=this.chargeDoneAt();y=t?`${s("charge_done_at")} ${t}`:zt(this.config.labels,"charging")}else y="done"===i?s("done"):"scheduled"===i&&this.scheduleStartText()?this.scheduleStartText():s(n?"charge_plugged_in":"charge_not_plugged_in");return L`
       <div class="controls">
         ${t.lock?L`<button
               class="ctl ${"unlock"===this.armed?"armed":""} ${p?"pending":""} ${o?"":"unlocked-glow"}"
@@ -150,7 +151,6 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
               ${this.renderStrokeIcon('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}
             </button>`:P}
       </div>
-      ${x?L`<div class="ctl-hint">${x}</div>`:P}
       ${this.moreOpen&&f.length?L`<div class="ctl-more">
             ${f.map(t=>L`<button class="chip ${this.pendingIds.has(t.id)?"pending":""}" @click=${()=>this.runExtra(t)}>
                   ${t.text}
@@ -181,7 +181,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
         <div class="address-title">${i}</div>
         ${n?L`<div class="address-sub">${n}</div>`:P}
       </div>
-    </div>`}renderActionsDialog(t,e){const i="locked"===xt(this.hass,t.lock),n=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),s=this.climateIsOn(t),o=e?"dark":"light";return L`
+    </div>`}renderConfirmHint(){const t=t=>zt(this.config.labels,t),e="unlock"===this.armed?t("unlock"):"start"===this.armed?t("start_car"):"climate"===this.armed?t("climate"):"";return e?L`<div class="confirm-hint" role="status">${t("confirm")}: ${e}</div>`:P}renderActionsDialog(t,e){const i="locked"===xt(this.hass,t.lock),n=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),s=this.climateIsOn(t),o=e?"dark":"light";return L`
       <div
         class="actions-backdrop"
         @click=${t=>{t.stopPropagation(),this.closeActions()}}
@@ -543,11 +543,26 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
         filter: drop-shadow(0 0 7px rgba(46, 204, 113, 0.95));
       }
     }
-    .ctl-hint {
-      text-align: center;
-      font-size: 13px;
-      padding: 6px 0 0;
+    .confirm-hint {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9;
+      max-width: calc(100% - 32px);
+      box-sizing: border-box;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       color: #ffb020;
+      font-size: 15px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
       font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .ctl-more {

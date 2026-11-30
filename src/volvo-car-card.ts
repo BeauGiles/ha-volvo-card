@@ -539,6 +539,7 @@ export class VolvoCarCard extends LitElement {
             ? html`<div class="status-right ${overlayClass}" @click=${this.moreInfoStop(e.charging_time_left)}>${timeLeft}</div>`
             : nothing}
           ${this.actionsOpen ? this.renderActionsDialog(e, isDark) : nothing}
+          ${this.renderConfirmHint()}
         </div>
         ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
         ${this.config.controls ? this.renderControls(e, kind, chargeState, connected) : nothing}
@@ -807,15 +808,6 @@ export class VolvoCarCard extends LitElement {
       }
     }
 
-    const hint =
-      this.armed === "unlock"
-        ? `${L("confirm")}: ${L("unlock")}`
-        : this.armed === "start"
-          ? `${L("confirm")}: ${L("start_car")}`
-          : this.armed === "climate"
-            ? `${L("confirm")}: ${L("climate")}`
-            : "";
-
     return html`
       <div class="controls">
         ${e.lock
@@ -859,7 +851,6 @@ export class VolvoCarCard extends LitElement {
             </button>`
           : nothing}
       </div>
-      ${hint ? html`<div class="ctl-hint">${hint}</div>` : nothing}
       ${this.moreOpen && extras.length
         ? html`<div class="ctl-more">
             ${extras.map(
@@ -944,6 +935,16 @@ export class VolvoCarCard extends LitElement {
         ${sub ? html`<div class="address-sub">${sub}</div>` : nothing}
       </div>
     </div>`;
+  }
+
+  /** "Tap again to confirm: Unlock" — over the middle of the car picture, wherever the first tap was
+   *  (the buttons under the car or the Climate tile), so it never moves the buttons. */
+  private renderConfirmHint(): TemplateResult | typeof nothing {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const what =
+      this.armed === "unlock" ? L("unlock") : this.armed === "start" ? L("start_car") : this.armed === "climate" ? L("climate") : "";
+    if (!what) return nothing;
+    return html`<div class="confirm-hint" role="status">${L("confirm")}: ${what}</div>`;
   }
 
   private renderActionsDialog(e: VolvoCardEntities, isDark: boolean): TemplateResult {
@@ -1360,11 +1361,26 @@ export class VolvoCarCard extends LitElement {
         filter: drop-shadow(0 0 7px rgba(46, 204, 113, 0.95));
       }
     }
-    .ctl-hint {
-      text-align: center;
-      font-size: 13px;
-      padding: 6px 0 0;
+    .confirm-hint {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9;
+      max-width: calc(100% - 32px);
+      box-sizing: border-box;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       color: #ffb020;
+      font-size: 15px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
       font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .ctl-more {
