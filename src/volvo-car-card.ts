@@ -358,10 +358,10 @@ export class VolvoCarCard extends LitElement {
     return `${kw.toFixed(1)} kW`;
   }
 
-  /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor; Polestar C3 has none). */
+  /** The accent: `accentColor` when set; else the model's own (Polestar orange); else the car's paint colour from the
+   *  Car images sensor (Volvo C3; Polestar C3 reports none); else the card's teal. */
   private accentColor(): string | undefined {
-    // Set in the YAML wins; otherwise the model's own accent (Polestar orange), else the card's teal.
-    const accent = this.config.accentColor ?? modelAccent(this.model);
+    const accent = this.config.accentColor ?? modelAccent(this.model) ?? "car";
     if (accent !== "car") return accent;
     const paint = getAttr(this.hass, this.carImagesEntity, "paint_colour");
     return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;

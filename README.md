@@ -116,7 +116,7 @@ differently, and better:
   load in the browser straight from Volvo, so there's no template sensor and no `volvo.get_image_url` call.
   To show a different picture, name its attribute under `images.views` (see
   [Picking the pictures](#picking-the-pictures)).
-- **The car's own colour.** `accentColor: car` uses the paint colour the Car images sensor reports.
+- **The car's own colour.** The accent is the paint colour the Car images sensor reports, unless `accentColor` is set.
 - **Climate control is a switch, not two buttons.** Point `entities.climatisation` at `switch.<car>_climatization`
   and the card reads and toggles its real state.
 - **Fuel level is a sensor.** Cars with an engine have `sensor.<car>_fuel_level` in %; set `entities.fuel_level`
@@ -163,7 +163,6 @@ type: custom:volvo-car-card
 name: XC40
 header: app
 controls: true
-accentColor: car
 entities:
   battery: sensor.xc40_abc123_battery
   distance_to_empty_battery: sensor.xc40_abc123_range
@@ -598,10 +597,12 @@ entities:
 `background` and `accentColor` are independent — set either, both, or neither.
 
 Without `accentColor`, a Polestar `model` (`Polestar 2`, `Polestar 3`, `Polestar 4`, `Polestar 5`, `P2` and so on)
-uses Polestar's orange `#fe7c0c`, and every other model uses the card's teal. Setting `accentColor` always wins,
+uses Polestar's orange `#fe7c0c`. Every other car uses its own paint colour from the Car images sensor (Volvo C3),
+or the card's teal (`#38f2e9`) without one. Setting `accentColor` always wins,
 so to keep the teal on a Polestar, set it to `'#38f2e9'` or any colour you like.
 
-With Volvo C3, `accentColor: car` uses the car's own paint colour from `images.car_images`.
+With Volvo C3 that paint colour is the default; `accentColor: car` asks for it explicitly (on a Polestar too, where it
+falls back to teal).
 
 ## Card font (optional) — added in this fork
 
