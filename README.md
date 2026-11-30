@@ -268,7 +268,8 @@ Two more states have their own picture when you set them:
 
 - **`driving`** while the car is in use. The card reads the car's **In use** sensor, or a usage mode of
   `driving` when there isn't one; both come from `device:`, or set `entities.in_use` / `entities.usage_mode`.
-- **`climate`** while climate runs and the car isn't plugged in.
+- **`climate`** while climate runs and the car isn't plugged in. `climate: app` is the animated overhead view
+  described below.
 
 Driving comes first, then plugged in, then climate, then parked. Without `driving` or `climate`, those states
 show the parked or plugged-in picture as before.
@@ -288,6 +289,23 @@ backdrop. Front and three-quarter pictures (Volvo C3's `exterior_studio_front`,
 `exterior_front`, `exterior_front_three_quarters` and `exterior_rear_three_quarters`, with or without
 `_transparent`) show the whole car, centred between the header and the status line. Every other picture uses the
 wide crop the side view uses.
+
+### Climate like the Volvo app
+
+`climate: app` shows the overhead view while climate runs, with the Volvo app's animation on the cabin: red
+heating, blue cooling, or air cleaning while only air purification runs. It works plugged in too (the cable
+isn't drawn over the overhead view). It needs Volvo C3's Car images sensor, which has the animation frames
+(`top_view_component_heating`, `…_cooling` and `…_aircleaning`); without them the card shows its usual picture.
+
+The card picks heating below 18 °C outside and cooling above, from the car's outside temperature sensor
+(`device:` finds it, or set `entities.exterior_temperature`). Set `climate_effect: heating` or `cooling` to fix it.
+
+```yaml
+images:
+  views:
+    climate: app
+  climate_effect: auto    # auto (default), heating or cooling
+```
 
 ## Screenshots
 
