@@ -770,10 +770,14 @@ export class VolvoCarCard extends LitElement {
     return parts.length ? ` · ${parts.join(", ")}` : "";
   }
 
-  /** " · 12 days · 800 km" to the next service, from whichever of the two the car reports. */
+  /** " · 12 days · 800 km" to the next service, from whichever of the two the car reports; " · due now" once
+   *  either has run out (then the other no longer matters). */
   private serviceDetail(e: VolvoCardEntities): string {
     const days = numState(this.hass, e.days_to_service);
     const dist = numState(this.hass, e.distance_to_service);
+    if ((days !== undefined && Math.round(days) <= 0) || (dist !== undefined && Math.round(dist) <= 0)) {
+      return ` · ${label(this.config.labels, "due_now")}`;
+    }
     const parts: string[] = [];
     if (days !== undefined) parts.push(`${Math.round(days)} ${label(this.config.labels, "days")}`);
     if (dist !== undefined) parts.push(`${Math.round(dist)} ${distanceUnit(this.hass, e.distance_to_service)}`);

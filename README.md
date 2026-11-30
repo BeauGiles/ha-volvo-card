@@ -97,7 +97,7 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
   (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
 - **When the service is due.** The service warning adds "· 12 days · 800 km" (`days_to_service`,
-  `distance_to_service`).
+  `distance_to_service`), or "· due now" once either has run out.
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
   hours, the badge says "Charging change failed" (`charging_error`).
 - **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken

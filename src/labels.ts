@@ -60,6 +60,7 @@ export const DEFAULT_LABELS: TextLabels = {
   tyre_very_low: "very low",
   tyre_high: "high",
   days: "days",
+  due_now: "due now",
   charging_error: "Charging change failed",
   offline: "Car offline",
   last_seen: "seen",

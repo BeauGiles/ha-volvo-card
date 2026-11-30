@@ -239,6 +239,7 @@ export interface VolvoCardLabels {
   tyre_very_low?: string;
   tyre_high?: string;
   days?: string;
+  due_now?: string;
   charging_error?: string;
   offline?: string;
   last_seen?: string;
