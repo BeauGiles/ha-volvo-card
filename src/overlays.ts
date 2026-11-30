@@ -85,7 +85,7 @@ export const POLESTAR_ORANGE = "#fe7c0c";
 
 /**
  * The accent colour a `model` brings with it when `accentColor` isn't set: Polestar's orange for any
- * Polestar ("Polestar 2", "polestar_4", "P3", ...). Other models keep the card's own teal.
+ * Polestar ("Polestar 2", "polestar_4", "P3", ...). Other models keep the card's own blue.
  */
 export function modelAccent(model: string | undefined): string | undefined {
   if (!model) return undefined;
