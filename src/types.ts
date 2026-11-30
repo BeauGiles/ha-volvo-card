@@ -15,7 +15,7 @@ export interface HomeAssistant {
       platform?: string;
     };
   };
-  devices?: { [deviceId: string]: { name?: string | null; name_by_user?: string | null } };
+  devices?: { [deviceId: string]: { name?: string | null; name_by_user?: string | null; model?: string | null } };
   locale?: { language?: string; time_format?: string };
   config?: { unit_system?: { length?: string } };
   themes?: {
@@ -92,6 +92,49 @@ export interface VolvoCardEntities {
   usage_mode?: string;
   /** Outside temperature, for `images.views.climate: app` (heating or cooling animation). */
   exterior_temperature?: string;
+  /** Doors, windows and other openings (`binary_sensor.*`, "on" = open). Each open one is its own
+   *  warning ("Rear left window open") and, with Volvo C3's Car images sensor, shows on the overhead view. */
+  door_fl?: string;
+  door_fr?: string;
+  door_rl?: string;
+  door_rr?: string;
+  window_fl?: string;
+  window_fr?: string;
+  window_rl?: string;
+  window_rr?: string;
+  sunroof?: string;
+  tailgate?: string;
+  hood?: string;
+  fuel_flap?: string;
+  charge_port?: string;
+  /** Tyre warning (`binary_sensor.*`) with per-wheel `<wheel>_warning` (and Volvo C3's `<wheel>_pressure_kpa`)
+   *  attributes, and Polestar C3's per-wheel pressure sensors. The warning chip names the wheel. */
+  tyre_warning?: string;
+  tyre_pressure_fl?: string;
+  tyre_pressure_fr?: string;
+  tyre_pressure_rl?: string;
+  tyre_pressure_rr?: string;
+  /** Days and distance to the next service, added to the service warning: "Service required · 12 days · 800 km". */
+  days_to_service?: string;
+  distance_to_service?: string;
+  /** When the car last failed to apply a charging or climate timer change (a timestamp). A warning for 24 hours. */
+  charging_error?: string;
+  /** The car's connection: Volvo C3 / Polestar C3's Connection sensor (its `offline_since` attribute), and the
+   *  Online / Available sensor. While the car is offline the card says so and since when. */
+  connection?: string;
+  online?: string;
+  /** Air quality (PM2.5) inside the car, shown as a chip while air purification runs. */
+  air_quality?: string;
+  /** Vehicle info sensor (disabled by default in both integrations): its tank size and powertrain fill in
+   *  `fuel_tank_capacity_l` and the car type when they aren't set. */
+  vehicle_info?: string;
+  /** Window, boot and sunroof buttons for the "…" menu. Each asks for a second tap to confirm. */
+  open_windows?: string;
+  close_windows?: string;
+  open_boot?: string;
+  close_boot?: string;
+  open_sunroof?: string;
+  close_sunroof?: string;
 }
 
 export interface VolvoCardImages {
@@ -113,6 +156,9 @@ export interface VolvoCardImages {
   /** For `climate: app`: which animation to play. `auto` (default) picks heating below 18 °C outside
    *  (from `exterior_temperature`) and cooling above; without a reading it plays heating. */
   climate_effect?: "auto" | "heating" | "cooling";
+  /** Show the overhead view with the open doors, windows, boot and sunroof drawn (Volvo C3's Car images sensor
+   *  has the pictures). Defaults to true; set false to keep the usual picture. */
+  show_openings?: boolean;
 }
 
 export interface VolvoCardOverlay {
@@ -166,6 +212,40 @@ export interface VolvoCardLabels {
   starts_at?: string;
   /** Badge text for more than one warning: "2 warnings". */
   warnings?: string;
+  /** Openings, tyres, service, connection and the window/boot buttons. */
+  door_fl?: string;
+  door_fr?: string;
+  door_rl?: string;
+  door_rr?: string;
+  window_fl?: string;
+  window_fr?: string;
+  window_rl?: string;
+  window_rr?: string;
+  sunroof?: string;
+  tailgate?: string;
+  hood?: string;
+  fuel_flap?: string;
+  charge_port?: string;
+  open?: string;
+  tyre_fl?: string;
+  tyre_fr?: string;
+  tyre_rl?: string;
+  tyre_rr?: string;
+  tyre_low?: string;
+  tyre_very_low?: string;
+  tyre_high?: string;
+  days?: string;
+  charging_error?: string;
+  offline?: string;
+  last_seen?: string;
+  ago?: string;
+  open_windows?: string;
+  close_windows?: string;
+  open_boot?: string;
+  close_boot?: string;
+  open_sunroof?: string;
+  close_sunroof?: string;
+  air_quality?: string;
 }
 
 export interface VolvoCardConfig {

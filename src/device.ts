@@ -36,6 +36,37 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   usage_mode: ["sensor:usage_mode", "sensor:availability_usage_mode"],
   exterior_temperature: ["sensor:exterior_temperature", "sensor:outside_temperature"],
   charge_current_limit: ["number:charge_current_limit", "number:amp_limit"],
+  door_fl: ["binary_sensor:door_fl", "binary_sensor:door_front_left"],
+  door_fr: ["binary_sensor:door_fr", "binary_sensor:door_front_right"],
+  door_rl: ["binary_sensor:door_rl", "binary_sensor:door_rear_left"],
+  door_rr: ["binary_sensor:door_rr", "binary_sensor:door_rear_right"],
+  window_fl: ["binary_sensor:window_fl", "binary_sensor:window_front_left"],
+  window_fr: ["binary_sensor:window_fr", "binary_sensor:window_front_right"],
+  window_rl: ["binary_sensor:window_rl", "binary_sensor:window_rear_left"],
+  window_rr: ["binary_sensor:window_rr", "binary_sensor:window_rear_right"],
+  sunroof: ["binary_sensor:sunroof"],
+  tailgate: ["binary_sensor:tailgate"],
+  hood: ["binary_sensor:hood"],
+  fuel_flap: ["binary_sensor:fuel_filler_flap", "binary_sensor:tank_lid"],
+  charge_port: ["binary_sensor:charge_port"],
+  tyre_warning: ["binary_sensor:tyre_warning"],
+  tyre_pressure_fl: ["sensor:fl_tyre_pressure"],
+  tyre_pressure_fr: ["sensor:fr_tyre_pressure"],
+  tyre_pressure_rl: ["sensor:rl_tyre_pressure"],
+  tyre_pressure_rr: ["sensor:rr_tyre_pressure"],
+  days_to_service: ["sensor:days_to_service"],
+  distance_to_service: ["sensor:distance_to_service"],
+  charging_error: ["sensor:charging_error"],
+  connection: ["sensor:connection"],
+  online: ["binary_sensor:online", "binary_sensor:available"],
+  air_quality: ["sensor:air_quality_index"],
+  vehicle_info: ["sensor:vehicle_info"],
+  open_windows: ["button:window_open", "button:open_windows"],
+  close_windows: ["button:window_close", "button:close_windows"],
+  open_boot: ["button:tailgate_control", "button:open_tailgate"],
+  close_boot: ["button:tailgate_close", "button:close_tailgate"],
+  open_sunroof: ["button:sunroof_open"],
+  close_sunroof: ["button:sunroof_close"],
 };
 
 /** Entities that count as a warning when "on", in the order the badge lists them. */
@@ -83,6 +114,8 @@ function keyedEntities(hass: HomeAssistant, deviceId: string): Map<string, strin
 export interface DeviceSetup {
   entities: VolvoCardEntities;
   carImages?: string;
+  /** The car's device id, for its model in the device registry. */
+  deviceId?: string;
 }
 
 /** Every card setting the device has an entity for (see ROLE_KEYS), the warnings and the Car images sensor. */
@@ -96,7 +129,7 @@ export function entitiesFromDevice(hass: HomeAssistant, device: string | undefin
     if (id) (entities as Record<string, unknown>)[role] = id;
   }
   entities.warnings = WARNING_KEYS.map((k) => keyed.get(k)).filter((id): id is string => !!id);
-  return { entities, carImages: keyed.get("sensor:car_images") };
+  return { entities, carImages: keyed.get("sensor:car_images"), deviceId };
 }
 
 /** A warning's own name: its friendly name without the car's name in front ("XC40 Tyre warning" -> "Tyre warning"). */

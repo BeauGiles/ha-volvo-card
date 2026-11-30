@@ -41,6 +41,37 @@ interface HeaderMain {
 
 type SubIcon = "lightning" | "mdi:gas-station" | "none";
 
+/** One "…" menu chip: the entity, its text, how it runs, and whether it asks for a second tap first. */
+interface Extra {
+  id: string;
+  text: string;
+  kind: "press" | "switch" | "unlock";
+  confirm?: boolean;
+}
+
+/** One thing the warning chip lists: its text, and the entity tapping it opens. */
+interface WarningItem {
+  text: string;
+  entity?: string;
+}
+
+/** The openings the card names one by one, with their label. */
+const OPENING_ROLES: [keyof VolvoCardEntities, "door_fl" | "door_fr" | "door_rl" | "door_rr" | "window_fl" | "window_fr" | "window_rl" | "window_rr" | "sunroof" | "tailgate" | "hood" | "fuel_flap" | "charge_port"][] = [
+  ["door_fl", "door_fl"],
+  ["door_fr", "door_fr"],
+  ["door_rl", "door_rl"],
+  ["door_rr", "door_rr"],
+  ["tailgate", "tailgate"],
+  ["hood", "hood"],
+  ["window_fl", "window_fl"],
+  ["window_fr", "window_fr"],
+  ["window_rl", "window_rl"],
+  ["window_rr", "window_rr"],
+  ["sunroof", "sunroof"],
+  ["fuel_flap", "fuel_flap"],
+  ["charge_port", "charge_port"],
+];
+
 interface HeaderSub {
   icon: SubIcon;
   value: string;
@@ -67,6 +98,10 @@ export class VolvoCarCard extends LitElement {
   private armTimer?: number;
 
   @state() private warningsOpen = false;
+  /** What the "…" menu action waiting for its second tap is called ("Open windows"). */
+  private armedLabel = "";
+  /** Read out by screen readers (a hidden aria-live region): the tap-again prompt, and each command as it's sent. */
+  @state() private announcement = "";
   private deviceCache?: { entities: unknown; device?: string; setup: DeviceSetup };
 
   public setConfig(config: VolvoCardConfig): void {
@@ -86,9 +121,43 @@ export class VolvoCarCard extends LitElement {
     return setup;
   }
 
-  /** The entities in use: the device's, with anything set under `entities` on top. */
+  /** The entities in use: the device's, with anything set under `entities` on top. The tank size comes
+   *  from the Vehicle info sensor when it isn't set. */
   private get ents(): VolvoCardEntities {
-    return { ...this.deviceSetup.entities, ...(this.config.entities ?? {}) };
+    const e: VolvoCardEntities = { ...this.deviceSetup.entities, ...(this.config.entities ?? {}) };
+    if (e.fuel_tank_capacity_l === undefined) {
+      const a = this.vehicleInfo(e);
+      const tank = [a.tank_size_l, a.fuel_tank_volume, a.propulsion_fuel_tank_volume].map(Number).find((n) => n > 0);
+      if (tank) e.fuel_tank_capacity_l = tank;
+    }
+    return e;
+  }
+
+  /** The Vehicle info sensor's attributes (empty while it's disabled, as it is by default). */
+  private vehicleInfo(e: VolvoCardEntities): Record<string, any> {
+    return (e.vehicle_info && this.hass.states[e.vehicle_info]?.attributes) || {};
+  }
+
+  /** `model:`, else the car's model from the device registry ("XC40 (2023)" -> "XC40"). */
+  private get model(): string | undefined {
+    if (this.config.model) return this.config.model;
+    const id = this.deviceSetup.deviceId;
+    const model = id ? this.hass.devices?.[id]?.model : undefined;
+    return model ? model.replace(/\s*\(\d{4}\)\s*$/, "") : undefined;
+  }
+
+  /** The car type from its entities; the Vehicle info sensor's powertrain settles electric vs hybrid
+   *  vs petrol/diesel when the entities for it are there. */
+  private vehicleKind(e: VolvoCardEntities): VehicleKind {
+    const kind = deriveVehicleKind(e);
+    const power = String(this.vehicleInfo(e).powertrain ?? "").toLowerCase();
+    if (!power || kind === "unknown") return kind;
+    const hasBattery = !!(e.battery && e.distance_to_empty_battery);
+    const hasFuel = !!e.distance_to_empty_tank;
+    if (power.includes("hybrid")) return hasBattery && hasFuel ? "hybrid" : kind;
+    if (power.includes("electric")) return hasBattery ? "bev" : kind;
+    if (power.includes("petrol") || power.includes("diesel")) return hasFuel ? "ice" : kind;
+    return kind;
   }
 
   /** The Car images sensor in use: `images.car_images`, else the device's. */
@@ -292,7 +361,7 @@ export class VolvoCarCard extends LitElement {
   /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor; Polestar C3 has none). */
   private accentColor(): string | undefined {
     // Set in the YAML wins; otherwise the model's own accent (Polestar orange), else the card's teal.
-    const accent = this.config.accentColor ?? modelAccent(this.config.model);
+    const accent = this.config.accentColor ?? modelAccent(this.model);
     if (accent !== "car") return accent;
     const paint = getAttr(this.hass, this.carImagesEntity, "paint_colour");
     return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;
@@ -325,11 +394,64 @@ export class VolvoCarCard extends LitElement {
     return urls.length ? urls : undefined;
   }
 
-  private carImageStyle(connected: boolean): { style: Record<string, string>; hasImage: boolean; frames?: string[] } {
+  /** One overhead layer from the Car images sensor (a list's first frame). */
+  private topLayer(name: string): string | undefined {
+    const v = getAttr(this.hass, this.carImagesEntity, `top_view_component_${name}`);
+    const url = Array.isArray(v) ? v[0] : v;
+    return typeof url === "string" && url ? url : undefined;
+  }
+
+  /** While a door, window, the boot or the sunroof is open: the overhead car built from Volvo C3's layers
+   *  (the bare car, the roof, each door open or shut, the boot, and the open windows marked), top layer first.
+   *  Undefined when nothing drawable is open, `show_openings: false`, or there are no layers (Polestar). */
+  private openingLayers(): string[] | undefined {
+    if (this.config.images?.show_openings === false) return undefined;
+    const e = this.ents;
+    const isOpen = (id?: string) => !!id && getState(this.hass, id) === "on";
+    const sides = [
+      ["lf", e.door_fl, e.window_fl],
+      ["rf", e.door_fr, e.window_fr],
+      ["lb", e.door_rl, e.window_rl],
+      ["rb", e.door_rr, e.window_rr],
+    ] as const;
+    const anyOpen =
+      sides.some(([, door, win]) => isOpen(door) || isOpen(win)) || isOpen(e.tailgate) || isOpen(e.sunroof);
+    if (!anyOpen) return undefined;
+    const base = this.topLayer("basecar");
+    if (!base) return undefined;
+    const layers: (string | undefined)[] = [];
+    for (const [side, door, win] of sides) {
+      if (isOpen(win)) layers.push(this.topLayer(`window_window${side}d${isOpen(door) ? "o" : "c"}`));
+    }
+    if (isOpen(e.sunroof)) layers.push(this.topLayer("window_windowroof"));
+    layers.push(this.topLayer(isOpen(e.tailgate) ? "bdo" : "bdc"));
+    for (const [side, door] of sides) layers.push(this.topLayer(`${side}d${isOpen(door) ? "o" : "c"}`));
+    layers.push(this.topLayer("roof"), base);
+    return layers.filter((u): u is string => !!u);
+  }
+
+  private carImageStyle(connected: boolean): {
+    style: Record<string, string>;
+    hasImage: boolean;
+    frames?: string[];
+    overhead?: boolean;
+  } {
     const images = this.config.images ?? {};
     const views = images.views ?? {};
+    const driving = !!views.driving && this.isDriving();
     // The app-style climate view: the overhead car with the app's animation frames laid over it.
-    const frames = this.isDriving() && views.driving ? undefined : this.appClimateFrames();
+    const frames = driving ? undefined : this.appClimateFrames();
+    // Something open: the overhead car with it drawn open (and the climate animation on top, if running).
+    const openings = driving ? undefined : this.openingLayers();
+    if (openings) {
+      const bg = openings.map((u) => `url('${u}') ${TOP_VIEW_FIT} no-repeat`).join(", ");
+      return {
+        style: { background: `${bg} transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+        hasImage: true,
+        frames,
+        overhead: true,
+      };
+    }
     if (frames) {
       const top = resolveImage(this.hass, this.carImagesEntity, "top_view_complete_default");
       if (top) {
@@ -337,6 +459,7 @@ export class VolvoCarCard extends LitElement {
           style: { background: `url('${top}') ${TOP_VIEW_FIT} no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
           hasImage: true,
           frames,
+          overhead: true,
         };
       }
     }
@@ -424,7 +547,7 @@ export class VolvoCarCard extends LitElement {
 
     const e = this.ents;
     const { name } = this.config;
-    const kind = deriveVehicleKind(e);
+    const kind = this.vehicleKind(e);
 
     if (kind === "unknown") {
       return html`
@@ -437,7 +560,8 @@ export class VolvoCarCard extends LitElement {
     }
 
     const chargeState = deriveChargeState(this.hass, e, kind);
-    const warnings = (e.warnings ?? []).filter((id) => warningActive(this.hass, id));
+    const warnings = this.warningItems(e);
+    const offline = this.offlineText(e);
     const connected = kind !== "ice" && isConnected(this.hass, e);
     const charging = kind !== "ice" && isCharging(this.hass, e);
     const main = this.headerMain(kind, chargeState);
@@ -450,7 +574,7 @@ export class VolvoCarCard extends LitElement {
     const powerText =
       chargeState === "charging" ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
     const target = main.unit === "%" ? this.chargeTarget(connected, kind) : null;
-    const { style: imgStyle, frames: climateFrames } = this.carImageStyle(connected);
+    const { style: imgStyle, frames: climateFrames, overhead } = this.carImageStyle(connected);
     const isDark = this.hass.themes?.darkMode ?? true;
     const cardBackground = this.effectiveBackground(isDark);
     // The car photo itself is mostly transparent outside the vehicle's silhouette (see
@@ -498,7 +622,8 @@ export class VolvoCarCard extends LitElement {
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
           ></div>
-          ${climateFrames ? this.renderClimateFrames(climateFrames) : connected ? this.renderCable() : nothing}
+          ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
+          ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
             <div class="row main-row" @click=${this.moreInfoStop(mainEntity)}>
@@ -525,8 +650,13 @@ export class VolvoCarCard extends LitElement {
             ${sub2
               ? html`<div class="row sub-row-2" @click=${this.moreInfoStop(e.distance_to_empty_tank)}>${sub2}</div>`
               : nothing}
+            ${offline
+              ? html`<div class="row offline-row" @click=${this.moreInfoStop(e.connection ?? e.online)}>
+                  <ha-icon icon="mdi:cloud-off-outline"></ha-icon><span>${offline}</span>
+                </div>`
+              : nothing}
           </div>
-          ${warnings.length ? this.renderWarningChip(warnings) : nothing}
+          ${this.renderTopChips(e, warnings)}
           ${status
             ? html`<div class="status ${overlayClass}">
                 <span @click=${this.moreInfoStop(statusEntity)}>${status}</span>
@@ -541,6 +671,7 @@ export class VolvoCarCard extends LitElement {
           ${this.actionsOpen ? this.renderActionsDialog(e, isDark) : nothing}
           ${this.renderConfirmHint()}
         </div>
+        <div class="sr-only" aria-live="polite">${this.announcement}</div>
         ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
         ${this.config.controls ? this.renderControls(e, kind, chargeState, connected) : nothing}
         ${e.location_address ? this.renderAddress(e) : nothing}
@@ -548,13 +679,113 @@ export class VolvoCarCard extends LitElement {
     `;
   }
 
-  /** Top-right of the photo: the one warning's name, or "2 warnings". Tapping opens the one, or lists them. */
-  private renderWarningChip(warnings: string[]): TemplateResult {
-    const text =
-      warnings.length === 1 ? warningName(this.hass, warnings[0]) : `${warnings.length} ${label(this.config.labels, "warnings")}`;
+  /** "Car offline · seen 2 h ago" while the car is offline (its Online/Available sensor is off, or the
+   *  Connection sensor says since when), so old readings aren't taken for live ones. Null while online. */
+  private offlineText(e: VolvoCardEntities): string | null {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const since = getAttr(this.hass, e.connection, "offline_since") ?? getAttr(this.hass, e.online, "last_seen");
+    const offline = getState(this.hass, e.online) === "off" || !!getAttr(this.hass, e.connection, "offline_since");
+    if (!offline) return null;
+    const t = Date.parse(typeof since === "string" ? since : "");
+    if (!Number.isFinite(t)) return L("offline");
+    const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+    const ago =
+      mins < 60
+        ? `${mins} ${minutesWord(this.config.labels, mins, this.hass.locale?.language ?? "en")} ${L("ago")}`
+        : mins < 48 * 60
+          ? `${Math.round(mins / 60)} h ${L("ago")}`
+          : new Date(t).toLocaleDateString(this.hass.locale?.language, { day: "numeric", month: "short" });
+    return `${L("offline")} · ${L("last_seen")} ${ago}`;
+  }
+
+  /** Top right of the picture: the warning chip, and the cabin air quality while air purification runs. */
+  private renderTopChips(e: VolvoCardEntities, warnings: WarningItem[]): TemplateResult | typeof nothing {
+    const purifying = !!e.air_purification && getState(this.hass, e.air_purification) === "on";
+    const aqi = purifying ? numState(this.hass, e.air_quality) : undefined;
+    if (!warnings.length && aqi === undefined) return nothing;
+    const unit = getAttr(this.hass, e.air_quality, "unit_of_measurement") ?? "";
+    return html`<div class="top-chips">
+      ${warnings.length ? this.renderWarningChip(warnings) : nothing}
+      ${aqi !== undefined
+        ? html`<button class="info-chip" @click=${this.moreInfoStop(e.air_quality)}>
+            <ha-icon icon="mdi:air-filter"></ha-icon><span>${label(this.config.labels, "air_quality")} ${Math.round(aqi)} ${unit}</span>
+          </button>`
+        : nothing}
+    </div>`;
+  }
+
+  /** Everything to warn about: the raised warning sensors (the tyre one naming the wheel, the service one
+   *  with days and distance to go), each open door, window, boot, bonnet, flap and sunroof (in place of the
+   *  combined "Any door open"), and a charging change that failed in the last 24 hours. */
+  private warningItems(e: VolvoCardEntities): WarningItem[] {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const isOpen = (id?: string) => !!id && getState(this.hass, id) === "on";
+    const openings = OPENING_ROLES.filter(([role]) => e[role]);
+    const items: WarningItem[] = [];
+    for (const id of e.warnings ?? []) {
+      if (!warningActive(this.hass, id)) continue;
+      const key = this.hass.entities?.[id]?.translation_key;
+      // Shown one by one below when the car has its own sensor for each opening.
+      if (openings.length && (key === "any_door_open" || id === e.hood || id === e.tailgate)) continue;
+      let text = warningName(this.hass, id);
+      if (id === e.tyre_warning || key === "tyre_warning") text += this.tyreDetail(e, id);
+      if (key === "service_warning" || key === "service_required") text += this.serviceDetail(e);
+      items.push({ text, entity: id });
+    }
+    for (const [role, name] of openings) {
+      const id = e[role] as string;
+      if (isOpen(id)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
+    }
+    const failedAt = Date.parse(getState(this.hass, e.charging_error) ?? "");
+    if (Number.isFinite(failedAt) && Date.now() - failedAt < 24 * 3600 * 1000) {
+      items.push({ text: L("charging_error"), entity: e.charging_error });
+    }
+    return items;
+  }
+
+  /** " · Front left low (210 kPa)" for each wheel the tyre warning flags. */
+  private tyreDetail(e: VolvoCardEntities, warningId: string): string {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const a = this.hass.states[warningId]?.attributes ?? {};
+    const wheels = [
+      ["front_left", "fl"],
+      ["front_right", "fr"],
+      ["rear_left", "rl"],
+      ["rear_right", "rr"],
+    ] as const;
+    const parts = wheels.flatMap(([wheel, short]) => {
+      const grade = a[`${wheel}_warning`] as string;
+      if (grade !== "low" && grade !== "very_low" && grade !== "high") return [];
+      const sensor = e[`tyre_pressure_${short}` as keyof VolvoCardEntities] as string | undefined;
+      const kpa = Number(a[`${wheel}_pressure_kpa`]);
+      const value = numState(this.hass, sensor);
+      const pressure =
+        value !== undefined
+          ? `${Math.round(value)} ${getAttr(this.hass, sensor, "unit_of_measurement") ?? ""}`.trim()
+          : Number.isFinite(kpa) && kpa > 0
+            ? `${Math.round(kpa)} kPa`
+            : "";
+      return [`${L(`tyre_${short}`)} ${L(`tyre_${grade}`)}${pressure ? ` (${pressure})` : ""}`];
+    });
+    return parts.length ? ` · ${parts.join(", ")}` : "";
+  }
+
+  /** " · 12 days · 800 km" to the next service, from whichever of the two the car reports. */
+  private serviceDetail(e: VolvoCardEntities): string {
+    const days = numState(this.hass, e.days_to_service);
+    const dist = numState(this.hass, e.distance_to_service);
+    const parts: string[] = [];
+    if (days !== undefined) parts.push(`${Math.round(days)} ${label(this.config.labels, "days")}`);
+    if (dist !== undefined) parts.push(`${Math.round(dist)} ${distanceUnit(this.hass, e.distance_to_service)}`);
+    return parts.length ? ` · ${parts.join(" · ")}` : "";
+  }
+
+  /** Top-right of the photo: the one warning, or "2 warnings". Tapping opens the one, or lists them. */
+  private renderWarningChip(warnings: WarningItem[]): TemplateResult {
+    const text = warnings.length === 1 ? warnings[0].text : `${warnings.length} ${label(this.config.labels, "warnings")}`;
     const onClick = (ev: Event) => {
       ev.stopPropagation();
-      if (warnings.length === 1) this.moreInfo(warnings[0]);
+      if (warnings.length === 1) this.moreInfo(warnings[0].entity);
       else this.warningsOpen = !this.warningsOpen;
     };
     return html`<button class="warning-chip" title=${text} @click=${onClick}>
@@ -562,11 +793,9 @@ export class VolvoCarCard extends LitElement {
     </button>`;
   }
 
-  private renderWarningList(warnings: string[]): TemplateResult {
+  private renderWarningList(warnings: WarningItem[]): TemplateResult {
     return html`<div class="warning-list">
-      ${warnings.map(
-        (id) => html`<button class="chip warning" @click=${() => this.moreInfo(id)}>${warningName(this.hass, id)}</button>`
-      )}
+      ${warnings.map((w) => html`<button class="chip warning" @click=${() => this.moreInfo(w.entity)}>${w.text}</button>`)}
     </div>`;
   }
 
@@ -597,6 +826,7 @@ export class VolvoCarCard extends LitElement {
    *  "sent", not "done". Padded to a minimum visible duration so a near-instant call (or one
    *  fired locally with no promise) doesn't just flicker. */
   private async withPending(key: string, fn: () => unknown): Promise<void> {
+    if (this.hass.states[key]) this.announcement = `${warningName(this.hass, key)}…`;
     const start = new Set(this.pendingIds);
     start.add(key);
     this.pendingIds = start;
@@ -627,7 +857,8 @@ export class VolvoCarCard extends LitElement {
   /** Dispatches a "…" menu chip by its kind: a momentary press, a switch toggle
    *  (reads real state), or an unlock — which some integrations expose as a `lock.*`
    *  entity (call lock.unlock) and others as a momentary `button.*` (press it). */
-  private runExtra(x: { id: string; kind: "press" | "switch" | "unlock" }): void {
+  private runExtra(x: Extra): void {
+    if (x.confirm && !this.arm(`extra:${x.id}`, x.text)) return;
     if (x.kind === "press") {
       this.pressButton(x.id);
       return;
@@ -681,13 +912,15 @@ export class VolvoCarCard extends LitElement {
     return e.climatisation ? getState(this.hass, e.climatisation) === "on" : this.climateOn;
   }
 
-  private arm(key: string): boolean {
+  private arm(key: string, what = ""): boolean {
     // true = already armed, go ahead; false = armed now, wait for the second tap
     if (this.armed === key) {
       this.disarm();
       return true;
     }
     this.armed = key;
+    this.armedLabel = what;
+    this.announcement = this.confirmText();
     window.clearTimeout(this.armTimer);
     this.armTimer = window.setTimeout(() => this.disarm(), 4000);
     return false;
@@ -783,13 +1016,25 @@ export class VolvoCarCard extends LitElement {
     const lockPending = isPending(e.lock);
     const climatePending = isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);
     const enginePending = isPending(e.start_engine, e.stop_engine);
-    const extras: { id: string; text: string; kind: "press" | "switch" | "unlock" }[] = [
-      { id: e.flash, text: L("flash"), kind: "press" },
-      { id: e.honk, text: L("honk"), kind: "press" },
-      { id: e.honk_flash, text: L("honk_flash"), kind: "press" },
-      { id: e.unlock_boot, text: L("unlock_boot"), kind: "unlock" },
-      { id: e.air_purification, text: L("purify_air"), kind: "switch" },
-    ].filter((x): x is { id: string; text: string; kind: "press" | "switch" | "unlock" } => !!x.id);
+    // Window, boot and sunroof commands ask for a second tap; chips whose entity is unavailable are left out.
+    const extras = (
+      [
+        { id: e.flash, text: L("flash"), kind: "press" },
+        { id: e.honk, text: L("honk"), kind: "press" },
+        { id: e.honk_flash, text: L("honk_flash"), kind: "press" },
+        { id: e.unlock_boot, text: L("unlock_boot"), kind: "unlock" },
+        { id: e.open_boot, text: L("open_boot"), kind: "press", confirm: true },
+        { id: e.close_boot, text: L("close_boot"), kind: "press", confirm: true },
+        { id: e.open_windows, text: L("open_windows"), kind: "press", confirm: true },
+        { id: e.close_windows, text: L("close_windows"), kind: "press", confirm: true },
+        { id: e.open_sunroof, text: L("open_sunroof"), kind: "press", confirm: true },
+        { id: e.close_sunroof, text: L("close_sunroof"), kind: "press", confirm: true },
+        { id: e.air_purification, text: L("purify_air"), kind: "switch" },
+      ] as (Omit<Extra, "id"> & { id?: string })[]
+    ).filter((x): x is Extra => {
+      const st = x.id ? this.hass.states[x.id]?.state : undefined;
+      return st !== undefined && st !== "unavailable";
+    });
     const hasChargeSettings = !!(e.target_soc || e.charge_current_limit);
     const climateLeft = climateOn ? this.timeLeftText(e.climate_time_left) : null;
     const climateRunning = climateLeft ? `${L("climate_running")} · ${climateLeft}` : L("climate_running");
@@ -855,7 +1100,10 @@ export class VolvoCarCard extends LitElement {
         ? html`<div class="ctl-more">
             ${extras.map(
               (x) =>
-                html`<button class="chip ${this.pendingIds.has(x.id) ? "pending" : ""}" @click=${() => this.runExtra(x)}>
+                html`<button
+                  class="chip ${this.pendingIds.has(x.id) ? "pending" : ""} ${this.armed === `extra:${x.id}` ? "armed" : ""}"
+                  @click=${() => this.runExtra(x)}
+                >
                   ${x.text}
                 </button>`
             )}
@@ -940,11 +1188,24 @@ export class VolvoCarCard extends LitElement {
   /** "Tap again to confirm: Unlock" — over the middle of the car picture, wherever the first tap was
    *  (the buttons under the car or the Climate tile), so it never moves the buttons. */
   private renderConfirmHint(): TemplateResult | typeof nothing {
+    const text = this.confirmText();
+    return text ? html`<div class="confirm-hint">${text}</div>` : nothing;
+  }
+
+  /** "Tap again to confirm: Unlock" for whatever is waiting for its second tap, else "". */
+  private confirmText(): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const what =
-      this.armed === "unlock" ? L("unlock") : this.armed === "start" ? L("start_car") : this.armed === "climate" ? L("climate") : "";
-    if (!what) return nothing;
-    return html`<div class="confirm-hint" role="status">${L("confirm")}: ${what}</div>`;
+      this.armed === "unlock"
+        ? L("unlock")
+        : this.armed === "start"
+          ? L("start_car")
+          : this.armed === "climate"
+            ? L("climate")
+            : this.armed
+              ? this.armedLabel
+              : "";
+    return what ? `${L("confirm")}: ${what}` : "";
   }
 
   private renderActionsDialog(e: VolvoCardEntities, isDark: boolean): TemplateResult {
@@ -1033,7 +1294,7 @@ export class VolvoCarCard extends LitElement {
   }
 
   private renderCable(): TemplateResult {
-    const overlay = resolveOverlay(this.config.model, this.config.overlay);
+    const overlay = resolveOverlay(this.model, this.config.overlay);
     return html`<img
       class="cable"
       src=${CABLE_IMAGE_PNG}
@@ -1042,7 +1303,7 @@ export class VolvoCarCard extends LitElement {
   }
 
   private renderPulse(): TemplateResult {
-    const overlay = resolveOverlay(this.config.model, this.config.overlay);
+    const overlay = resolveOverlay(this.model, this.config.overlay);
     return html`
       <div class="pulse-container" style="left: ${overlay.pulse_left}; top: ${overlay.pulse_top};">
         <span class="pulse" style="animation-delay: 0s"></span>
@@ -1400,6 +1661,10 @@ export class VolvoCarCard extends LitElement {
       font-size: 13px;
       cursor: pointer;
     }
+    .chip.armed {
+      border-color: #ffb020;
+      color: #ffb020;
+    }
     .chip.pending {
       pointer-events: none;
       animation: chipPulse 0.8s ease-in-out infinite;
@@ -1518,15 +1783,65 @@ export class VolvoCarCard extends LitElement {
       margin-top: 2px;
     }
 
-    .warning-chip {
+    .top-chips {
       position: absolute;
       top: 13px;
       right: 13px;
       z-index: 3;
+      max-width: 55%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .info-chip {
       display: flex;
       align-items: center;
       gap: 5px;
-      max-width: 55%;
+      max-width: 100%;
+      padding: 5px 10px 5px 7px;
+      border: none;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .info-chip ha-icon {
+      --mdc-icon-size: 16px;
+      flex-shrink: 0;
+      color: var(--volvo-accent-color, #38f2e9);
+    }
+    .offline-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 6px;
+      margin-left: 3px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+    }
+    .theme-text .offline-row {
+      color: var(--secondary-text-color);
+    }
+    .offline-row ha-icon {
+      --mdc-icon-size: 16px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .warning-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
       padding: 5px 10px 5px 7px;
       border: none;
       border-radius: 14px;
