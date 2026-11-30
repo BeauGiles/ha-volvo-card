@@ -25,7 +25,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent } from "./overlays";
+import { resolveOverlay, modelAccent, fittedPicture } from "./overlays";
 import { entitiesFromDevice, warningActive, warningName, DeviceSetup } from "./device";
 
 interface HeaderMain {
@@ -316,6 +316,14 @@ export class VolvoCarCard extends LitElement {
     if (chosen?.startsWith("top_view")) {
       return {
         style: { background: `${bg} 88% center / auto 108% no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+        hasImage: !!src,
+      };
+    }
+    // Front and three-quarter pictures: the whole car, centred between the header and the status line.
+    const fitted = fittedPicture(chosen);
+    if (fitted) {
+      return {
+        style: { background: `${bg} ${fitted.position} / ${fitted.size} no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
         hasImage: !!src,
       };
     }
