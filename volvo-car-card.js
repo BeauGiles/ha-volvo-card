@@ -1178,7 +1178,7 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
     }
 
     :host {
-      --volvo-accent-color: #38f2e9;
+      --volvo-accent-color: #2a6fdb;
     }
 
     ha-card {
@@ -1722,7 +1722,7 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
     .info-chip ha-icon {
       --mdc-icon-size: 16px;
       flex-shrink: 0;
-      color: var(--volvo-accent-color, #38f2e9);
+      color: var(--volvo-accent-color, #2a6fdb);
     }
     .offline-row {
       display: flex;

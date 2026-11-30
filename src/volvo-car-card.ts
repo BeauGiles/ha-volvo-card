@@ -421,7 +421,7 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** The accent: `accentColor` when set; else the model's own (Polestar orange); else the car's paint colour from the
-   *  Car images sensor (Volvo C3; Polestar C3 reports none); else the card's teal. */
+   *  Car images sensor (Volvo C3; Polestar C3 reports none); else the card's blue. */
   private accentColor(): string | undefined {
     const accent = this.config.accentColor ?? modelAccent(this.model) ?? "car";
     if (accent !== "car") return accent;
@@ -2578,7 +2578,7 @@ export class VolvoCarCard extends LitElement {
     }
 
     :host {
-      --volvo-accent-color: #38f2e9;
+      --volvo-accent-color: #2a6fdb;
     }
 
     ha-card {
@@ -3122,7 +3122,7 @@ export class VolvoCarCard extends LitElement {
     .info-chip ha-icon {
       --mdc-icon-size: 16px;
       flex-shrink: 0;
-      color: var(--volvo-accent-color, #38f2e9);
+      color: var(--volvo-accent-color, #2a6fdb);
     }
     .offline-row {
       display: flex;

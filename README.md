@@ -656,7 +656,7 @@ the same as leaving `background` unset entirely.
 
 For a manufacturer's own bright accent color (e.g. Polestar's `#fe7c0c`), use `accentColor`
 instead of `background` — that's how their own apps actually use it: as a highlight on an
-otherwise normal dark card, not a full-bleed wash. It overrides the card's default teal
+otherwise normal dark card, not a full-bleed wash. It overrides the card's default Volvo blue
 everywhere that color is already used — the climate/engine "on" state, the Charge/Climate tile
 "on" highlight, and the charge-settings slider thumbs:
 
@@ -675,11 +675,12 @@ faint tint of it. In light mode the warning and air quality chips are light, wit
 
 Without `accentColor`, a Polestar `model` (`Polestar 2`, `Polestar 3`, `Polestar 4`, `Polestar 5`, `P2` and so on)
 uses Polestar's orange `#fe7c0c`. Every other car uses its own paint colour from the Car images sensor (Volvo C3),
-or the card's teal (`#38f2e9`) without one. Setting `accentColor` always wins,
-so to keep the teal on a Polestar, set it to `'#38f2e9'` or any colour you like.
+or the card's Volvo blue (`#2a6fdb`) without one. Setting `accentColor` always wins,
+so for the blue on a Polestar, set it to `'#2a6fdb'` or any colour you like. The card used teal (`#38f2e9`)
+before; set that to keep it.
 
 With Volvo C3 that paint colour is the default; `accentColor: car` asks for it explicitly (on a Polestar too, where it
-falls back to teal).
+falls back to blue).
 
 ## Card font (optional) — added in this fork
 
