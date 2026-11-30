@@ -543,6 +543,10 @@ a manufacturer's own) a dashboard CSS resource declaring `@font-face` rules that
 files you've placed under `config/www/` yourself. Always include a fallback in `fontFamily`, in
 case that resource isn't loaded for some reason.
 
+The setting applies to the whole card: header, tiles, chips, buttons and warnings. Hedvig Letters
+Sans is built into the card, so it's always there as a fallback; a device without your font shows
+Hedvig instead.
+
 ## Controls and tiles (optional) — added in this fork
 
 `controls: true` adds the row of buttons from the Volvo Cars app under the car photo, plus two tiles:

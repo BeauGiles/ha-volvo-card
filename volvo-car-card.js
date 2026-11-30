@@ -254,7 +254,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
     }
     .warning {
       padding: 16px;
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
       color: var(--primary-text-color);
     }
 
@@ -417,7 +417,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       align-items: center;
       padding: 14px 8px;
       background: var(--volvo-controls-background, rgba(127, 127, 127, 0.18));
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .ctl {
       position: relative;
@@ -508,7 +508,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       font-size: 13px;
       padding: 6px 0 0;
       color: #ffb020;
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .ctl-more {
       display: flex;
@@ -523,7 +523,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       padding: 6px 12px;
       background: transparent;
       color: var(--primary-text-color);
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
       font-size: 13px;
       cursor: pointer;
     }
@@ -545,7 +545,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       grid-template-columns: 1fr 1fr;
       gap: 1px;
       background: var(--divider-color, rgba(127, 127, 127, 0.25));
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .tile {
       background: var(--ha-card-background, var(--card-background-color));
@@ -575,7 +575,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       padding: 14px 16px 16px;
       background: var(--ha-card-background, var(--card-background-color));
       border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .ctl-slider-row {
       display: grid;
@@ -629,7 +629,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
       cursor: pointer;
       color: var(--primary-text-color);
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .address .icon-svg-stroke {
       width: 26px;
@@ -764,7 +764,7 @@ class mt extends ft{}mt.directiveName="unsafeSVG",mt.resultType=2;const bt=(t=>(
       border-radius: 20px;
       background: var(--card-background-color, var(--ha-card-background, white));
       color: var(--primary-text-color);
-      font-family: "Hedvig Letters Sans", sans-serif;
+      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
