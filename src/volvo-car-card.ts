@@ -715,6 +715,8 @@ export class VolvoCarCard extends LitElement {
       chargeState === "charging" ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
     const target = main.unit === "%" ? this.chargeTarget(connected, kind) : null;
     const { style: imgStyle, frames: climateFrames, overhead, drawn, road } = this.carImageStyle(connected);
+    // The charging glow goes with the charging picture (the car from behind, plugged in). The overhead view, shown
+    // instead while a door or window is open, has none.
     const isDark = this.hass.themes?.darkMode ?? true;
     const cardBackground = this.effectiveBackground(isDark);
     // The car photo itself is mostly transparent outside the vehicle's silhouette (see
@@ -764,7 +766,7 @@ export class VolvoCarCard extends LitElement {
     return html`
       <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
-          ${charging ? this.renderPulse() : nothing}
+          ${charging && !overhead ? this.renderPulse() : nothing}
           <div
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
