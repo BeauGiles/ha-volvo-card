@@ -1223,6 +1223,53 @@ export class VolvoCarCard extends LitElement {
     this.pressButton(start_engine);
   }
 
+  /** Turns charging on or off: the car's Charging switch. */
+  private setCharging(id: string, start: boolean, what?: string): void {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    if (!this.confirm(`charging:${start ? "on" : "off"}`, what ?? (start ? L("start_charging") : L("stop_charging")))) return;
+    void this.withPending(id, () => this.hass.callService("switch", start ? "turn_on" : "turn_off", { entity_id: id }));
+  }
+
+  private setSchedule(id: string, on: boolean): void {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    if (!this.confirm("schedule", `${L("charge_schedule")} ${on ? L("on") : L("off")}`)) return;
+    void this.withPending(id, () => this.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: id }));
+  }
+
+  /** Charge schedule: its times and an on/off switch, under the sliders. */
+  private renderScheduleRow(e: VolvoCardEntities, id: string): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const on = getState(this.hass, id) === "on";
+    const times = this.psScheduleText(e);
+    return html`<div class="ctl-row">
+      <div class="ctl-row-label">
+        <div>${L("charge_schedule")}</div>
+        ${times ? html`<div class="ctl-row-sub">${times}</div>` : nothing}
+      </div>
+      <button
+        class="ctl-switch ${on ? "on" : ""} ${this.armed === "schedule" ? "armed" : ""} ${this.pendingIds.has(id) ? "pending" : ""}"
+        role="switch"
+        aria-checked=${on ? "true" : "false"}
+        aria-label=${L("charge_schedule")}
+        @click=${() => this.setSchedule(id, !on)}
+      ></button>
+    </div>`;
+  }
+
+  /** While the cable is in: Stop charging, and Override charge schedule (charge now) when the schedule is on. */
+  private renderChargingButtons(id: string, scheduleOn: boolean): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const btn = (start: boolean, text: string) => html`<button
+      class="chip ${this.armed === `charging:${start ? "on" : "off"}` ? "armed" : ""} ${this.pendingIds.has(id) ? "pending" : ""}"
+      @click=${() => this.setCharging(id, start, text)}
+    >
+      ${text}
+    </button>`;
+    return html`<div class="ctl-more charge-buttons">
+      ${scheduleOn ? btn(true, L("override_schedule")) : nothing} ${btn(false, L("stop_charging"))}
+    </div>`;
+  }
+
   private renderControls(
     e: VolvoCardEntities,
     kind: VehicleKind,
@@ -1245,7 +1292,10 @@ export class VolvoCarCard extends LitElement {
     const climatePending = climateStarting || climateSending;
     const enginePending = isPending(e.start_engine, e.stop_engine);
     const extras = this.extraActions(e);
-    const hasChargeSettings = !!(e.target_soc || e.charge_current_limit);
+    const usable = (id?: string) => !!id && !!this.hass.states[id] && this.hass.states[id].state !== "unavailable";
+    const chargeSwitch = usable(e.charging_switch) && connected ? e.charging_switch : undefined;
+    const schedule = usable(e.charge_schedule) ? e.charge_schedule : undefined;
+    const hasChargeSettings = !!(e.target_soc || e.charge_current_limit || chargeSwitch || schedule);
     const climateLeft = climateOn ? this.timeLeftText(e.climate_time_left) : null;
     const climateRunning = climateLeft ? `${L("climate_running")} · ${climateLeft}` : L("climate_running");
 
@@ -1355,6 +1405,8 @@ export class VolvoCarCard extends LitElement {
         ? html`<div class="charge-settings">
             ${this.renderSliderRow(e.target_soc, L("target_soc"), "%")}
             ${this.renderSliderRow(e.charge_current_limit, L("charge_current_limit"), "A")}
+            ${schedule ? this.renderScheduleRow(e, schedule) : nothing}
+            ${chargeSwitch ? this.renderChargingButtons(chargeSwitch, !!schedule && getState(this.hass, schedule) === "on") : nothing}
           </div>`
         : nothing}
     `;
@@ -1369,6 +1421,7 @@ export class VolvoCarCard extends LitElement {
         { id: e.flash, text: L("flash"), kind: "press" },
         { id: e.honk, text: L("honk"), kind: "press" },
         { id: e.honk_flash, text: L("honk_flash"), kind: "press" },
+        { id: e.lock_reduced, text: L("lock_reduced"), kind: "press" },
         { id: e.unlock_boot, text: L("unlock_boot"), kind: "unlock" },
         { id: e.open_boot, text: L("open_boot"), kind: "press", confirm: true },
         { id: e.close_boot, text: L("close_boot"), kind: "press", confirm: true },
@@ -1760,9 +1813,31 @@ export class VolvoCarCard extends LitElement {
                   this.hass.callService("switch", scheduleOn ? "turn_off" : "turn_on", { entity_id: e.charge_schedule }),
                 )}
             ></button>
-          </div>
-          ${this.renderConfirmHint()}`
+          </div>`
         : nothing}
+      ${e.charging_switch && connected && this.hass.states[e.charging_switch] && this.hass.states[e.charging_switch].state !== "unavailable"
+        ? html`<div class="ps-bottom">
+            ${this.renderPsBar(
+              "",
+              L("stop_charging"),
+              () => this.setCharging(e.charging_switch!, false),
+              this.pendingIds.has(e.charging_switch),
+              scheduleOn
+                ? [
+                    {
+                      text: L("override_schedule"),
+                      run: () => this.setCharging(e.charging_switch!, true, L("override_schedule")),
+                      pending: this.pendingIds.has(e.charging_switch),
+                      armKey: "charging:on",
+                    },
+                  ]
+                : [],
+              "bar",
+              "charging:off",
+            )}
+          </div>`
+        : nothing}
+      ${this.renderConfirmHint()}
     </div>`;
   }
 
@@ -1856,7 +1931,10 @@ export class VolvoCarCard extends LitElement {
         : []),
     ];
     const rest = all.filter(
-      (x) => ![e.flash, e.honk, e.honk_flash, e.air_purification, e.open_windows, e.close_windows, e.unlock_boot].includes(x.id),
+      (x) =>
+        ![e.flash, e.honk, e.honk_flash, e.air_purification, e.open_windows, e.close_windows, e.unlock_boot, e.lock_reduced].includes(
+          x.id,
+        ),
     );
     return html`<div class="ps-page">
       ${this.renderPsHead(L("exterior"))}
@@ -2788,6 +2866,63 @@ export class VolvoCarCard extends LitElement {
       background: var(--ha-card-background, var(--card-background-color));
       border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
       font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+    }
+    .ctl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0 6px;
+      color: var(--primary-text-color);
+    }
+    .ctl-row-label {
+      font-size: 14px;
+    }
+    .ctl-row-sub {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+      margin-top: 2px;
+    }
+    .ctl-switch {
+      position: relative;
+      flex: none;
+      width: 44px;
+      height: 26px;
+      border-radius: 13px;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      background: var(--divider-color, rgba(127, 127, 127, 0.35));
+      transition: background 0.2s;
+    }
+    .ctl-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s;
+    }
+    .ctl-switch.on {
+      background: var(--volvo-accent-color);
+    }
+    .ctl-switch.on::after {
+      transform: translateX(18px);
+    }
+    .ctl-switch.armed {
+      outline: 2px solid #ffb020;
+      outline-offset: 2px;
+    }
+    .ctl-switch.pending {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    .charge-buttons {
+      padding: 10px 0 0;
     }
     .ctl-slider-row {
       display: grid;

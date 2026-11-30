@@ -708,7 +708,8 @@ change straight away.
   on/off itself, the same way the existing tap dialog does; with `climatisation` it reads the
   switch's real state instead.
 - **Remote start** (`start_engine` / `stop_engine`, with state from `engine_status`).
-- **"…" menu** (`flash`, `honk`, `honk_flash`, `unlock_boot`, `air_purification`).
+- **"…" menu** (`flash`, `honk`, `honk_flash`, `lock_reduced`, `unlock_boot`, `air_purification`).
+  `lock_reduced` is the car's Lock with reduced alarm button.
   `unlock_boot` works with either an integration's `lock.*` tailgate entity (calls
   `lock.unlock`) or a momentary `button.*` "unlock trunk" entity — whichever domain you
   point it at. `air_purification` is a `switch.*` toggle, read and toggled the same way
@@ -718,8 +719,11 @@ change straight away.
   buttons, Polestar C3's Open/Close windows and Open/Close tailgate). A chip whose
   entity is unavailable is left out.
 - **Charge tile**: "Done at 19:58" while charging (needs `charging_time_left`), otherwise
-  "Plugged in" / "Unplugged". Tapping it opens sliders for `target_soc` /
-  `charge_current_limit` when either is configured, otherwise the charging status history.
+  "Plugged in" / "Unplugged". Tapping it opens a panel with sliders for `target_soc` /
+  `charge_current_limit`, the charge schedule (`charge_schedule`, with its times from `charge_schedule_start` /
+  `charge_schedule_end`) as a switch, and while the cable is in, Stop charging and, when the schedule is on, Override
+  charge schedule to charge now (`charging_switch`, the car's Charging switch). With none of these it opens the charging status history. In the Polestar layout,
+  Stop charging is a bar at the bottom of the Charge page, with Override charge schedule under its ^.
 - **Climate tile**: running / not running, with the icon and title in the accent color while
   running — matching the fan button's own "on" highlight, not just the text.
 
