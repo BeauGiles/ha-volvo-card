@@ -726,8 +726,10 @@ change straight away.
   `charge_schedule_end`) as a switch, and while the cable is in, Stop charging and, when the schedule is on, Override
   charge schedule to charge now (`charging_switch`, the car's Charging switch). With none of these it opens the charging status history. In the Polestar layout,
   Stop charging is a bar at the bottom of the Charge page, with Override charge schedule under its ^.
-- **Climate tile**: running / not running, with the icon and title in the accent color while
-  running — matching the fan button's own "on" highlight, not just the text.
+- **Climate tile**: running / not running / purifying, with the icon and title in the accent color while
+  running — matching the fan button's own "on" highlight, not just the text. With `air_purification`, tapping it
+  opens a panel with Start/Stop climate and Purify air/Stop purifying, and Purify air leaves the "…" menu. Without
+  it, tapping the tile starts or stops the climate. The fan button in the bar only ever starts or stops the climate.
 
 A button only appears when its entity is configured.
 
