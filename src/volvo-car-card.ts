@@ -609,13 +609,20 @@ export class VolvoCarCard extends LitElement {
     // theme's normal gray on purpose, like the official app's Charge/Climate tiles do. The
     // ".controls" bar tints itself automatically: it's a translucent overlay, so it picks up
     // whatever color sits behind it here.
+    const light = bgIsLight ?? !isDark;
+    // With a card colour set, the button bar is a shade of it (darker in light mode, lighter in dark) rather than a
+    // neutral grey, and in light mode the tiles carry a faint tint of it so the card reads as one piece.
     const cardStyle =
       (cardBackground ? `background:${cardBackground};` : "") +
+      (cardBackground
+        ? `--volvo-controls-auto:color-mix(in srgb, ${cardBackground} 90%, ${light ? "black" : "white"});`
+        : "") +
+      (cardBackground && light ? `--volvo-tile-auto:color-mix(in srgb, ${cardBackground} 30%, white);` : "") +
       (this.accentColor() ? `--volvo-accent-color:${this.accentColor()};` : "") +
       (this.config.fontFamily ? `--volvo-font-family:${this.config.fontFamily};` : "");
 
     return html`
-      <ha-card style=${cardStyle}>
+      <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
           ${charging ? this.renderPulse() : nothing}
           <div
@@ -1559,7 +1566,7 @@ export class VolvoCarCard extends LitElement {
       justify-content: space-around;
       align-items: center;
       padding: 14px 8px;
-      background: var(--volvo-controls-background, rgba(127, 127, 127, 0.18));
+      background: var(--volvo-controls-background, var(--volvo-controls-auto, rgba(127, 127, 127, 0.18)));
       font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .ctl {
@@ -1714,7 +1721,7 @@ export class VolvoCarCard extends LitElement {
       font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .tile {
-      background: var(--ha-card-background, var(--card-background-color));
+      background: var(--volvo-tile-auto, var(--ha-card-background, var(--card-background-color)));
       padding: 14px 14px 16px;
       cursor: pointer;
       color: var(--primary-text-color);
@@ -1850,6 +1857,18 @@ export class VolvoCarCard extends LitElement {
       font-size: 13px;
       color: rgba(255, 255, 255, 0.6);
       cursor: pointer;
+    }
+    /* Light mode: light chips with darker amber, instead of dark pills that turn muddy grey on a pale card. */
+    .light .warning-chip,
+    .light .info-chip {
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .light .warning-chip {
+      color: #9a5800;
+    }
+    .light .info-chip {
+      color: #141414;
     }
     .theme-text .offline-row {
       color: var(--secondary-text-color);

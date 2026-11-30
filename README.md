@@ -597,6 +597,10 @@ entities:
   ...
 ```
 
+With `background` set, the button bar under the car is a shade of that colour (a little darker in light mode,
+a little lighter in dark mode) instead of a neutral grey, and in light mode the Charge and Climate tiles carry a
+faint tint of it. In light mode the warning and air quality chips are light, with darker amber text.
+
 `background` and `accentColor` are independent — set either, both, or neither.
 
 Without `accentColor`, a Polestar `model` (`Polestar 2`, `Polestar 3`, `Polestar 4`, `Polestar 5`, `P2` and so on)
