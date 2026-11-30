@@ -698,9 +698,10 @@ It applies to the whole card: header, tiles, chips, buttons and warnings.
 Every command the card sends (lock, unlock, climate on and off, remote start and stop, each "…" chip, and on the
 Polestar layout the bars, their ^ choices, the purifier and the charge schedule switch) asks for a second tap within 4
 seconds: "Tap again to confirm: Unlock". After the second tap the same spot says "Sending: Unlock", then "Sent: Unlock"
-once Home Assistant has taken the command, or "Didn't send: Unlock" if it refused it. "Sent" means the integration
-accepted it, not that the car has done it: a car that later rejects a command (busy, or too many requests) is
-reported by the integration, not by the card. Sliders and the charge limit steppers are settings, not commands, and
+once Home Assistant has taken the command, or "Didn't send: Unlock · car offline" if it refused it, with the reason
+when the integration gives one. "Sent" means the integration accepted it, not that the car has done it. With Polestar
+C3's Last command sensor (`last_command`, found by `device:`), "Sent" turns into "Done: Unlock" once the car reports
+it carried the command out. Sliders and the charge limit steppers are settings, not commands, and
 change straight away.
 
 - **Lock / unlock** (`lock`).

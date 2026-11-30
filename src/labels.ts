@@ -111,6 +111,7 @@ export const DEFAULT_LABELS: TextLabels = {
   sending: "Sending",
   sent: "Sent",
   not_sent: "Didn't send",
+  command_done: "Done",
   start_climate: "Start climate",
   stop_climate: "Stop climate",
   stop_purifying: "Stop purifying",

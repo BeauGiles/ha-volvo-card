@@ -140,6 +140,8 @@ export interface VolvoCardEntities {
   days_to_service?: string;
   distance_to_service?: string;
   /** When the car last failed to apply a charging or climate timer change (a timestamp). A warning for 24 hours. */
+  /** Polestar C3's Last command sensor: lets the card say "Done" once the car confirms a command. */
+  last_command?: string;
   charging_error?: string;
   /** The car's connection: Volvo C3 / Polestar C3's Connection sensor (its `offline_since` attribute), and the
    *  Online / Available sensor. While the car is offline the card says so and since when. */
@@ -309,6 +311,7 @@ export interface VolvoCardLabels {
   sending?: string;
   sent?: string;
   not_sent?: string;
+  command_done?: string;
   start_climate?: string;
   stop_climate?: string;
   stop_purifying?: string;
