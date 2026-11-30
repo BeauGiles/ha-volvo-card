@@ -1,4 +1,4 @@
-import { LitElement, html, css, unsafeCSS, nothing, TemplateResult } from "lit";
+import { LitElement, html, svg, css, unsafeCSS, nothing, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { HomeAssistant, VolvoCardConfig, VolvoCardEntities, VehicleKind, ChargeState } from "./types";
@@ -14,19 +14,16 @@ import {
   isConnected,
   isCharging,
   statusKey,
+  distanceUnit,
 } from "./state";
 import {
   HEDVIG_FONT_WOFF2,
-  LIGHTNING_ICON_PATH,
-  LOCK_ICON_INNER,
-  LOCK_OPEN_ICON_INNER,
-  FAN_ICON_INNER,
   CABLE_IMAGE_PNG,
   POWER_ICON_INNER,
   MORE_ICON_INNER,
-  BOLT_ICON_INNER,
   PIN_ICON_INNER,
 } from "./assets";
+import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { label, minutesWord } from "./labels";
 import { resolveOverlay } from "./overlays";
 import { entitiesFromDevice, warningActive, warningName, DeviceSetup } from "./device";
@@ -135,17 +132,19 @@ export class VolvoCarCard extends LitElement {
     const dteTank = numState(this.hass, e.distance_to_empty_tank) ?? 0;
     const battery = numState(this.hass, e.battery) ?? 0;
 
+    const tankUnit = distanceUnit(this.hass, e.distance_to_empty_tank);
+    const batteryUnit = distanceUnit(this.hass, e.distance_to_empty_battery);
     if (kind === "ice") {
-      return { value: round(dteTank), unit: "km" };
+      return { value: round(dteTank), unit: tankUnit };
     }
     if (this.rangeFirst && kind !== "hybrid") {
-      return { value: round(dteBattery + dteTank), unit: "km" };
+      return { value: round(dteBattery + dteTank), unit: batteryUnit };
     }
     if (chargeState === "scheduled" || this.appHeader) {
       return { value: round(battery), unit: "%" };
     }
     // idle or charging: total range (battery-only vehicles simply have dteTank = 0)
-    return { value: round(dteBattery + dteTank), unit: "km" };
+    return { value: round(dteBattery + dteTank), unit: batteryUnit };
   }
 
   private headerSub1(kind: VehicleKind, chargeState: ChargeState): HeaderSub | null {
@@ -155,6 +154,7 @@ export class VolvoCarCard extends LitElement {
     const fuelAmount = numState(this.hass, e.fuel_amount);
     const tankCapacity = e.fuel_tank_capacity_l;
     const fuelLevel = numState(this.hass, e.fuel_level);
+    const batteryUnit = distanceUnit(this.hass, e.distance_to_empty_battery);
 
     const fuelSub = (): HeaderSub | null => {
       let pct: number;
@@ -168,7 +168,7 @@ export class VolvoCarCard extends LitElement {
 
     if (kind === "hybrid") {
       if (chargeState === "charging" && !this.appHeader) return fuelSub();
-      return { icon: "lightning", value: `${round(dteBattery)} km`, label: label(this.config.labels, "electric") };
+      return { icon: "lightning", value: `${round(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
     }
 
     // bev
@@ -176,7 +176,7 @@ export class VolvoCarCard extends LitElement {
       return { icon: "none", value: `${round(battery)}%`, label: "" };
     }
     if (chargeState === "scheduled" || this.appHeader) {
-      return { icon: "lightning", value: `${round(dteBattery)} km`, label: label(this.config.labels, "electric") };
+      return { icon: "lightning", value: `${round(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
     }
     return null;
   }
@@ -184,7 +184,8 @@ export class VolvoCarCard extends LitElement {
   private headerSub2(kind: VehicleKind, chargeState: ChargeState): string | null {
     if (kind !== "hybrid" || (chargeState === "charging" && !this.appHeader)) return null;
     const dteTank = numState(this.hass, this.ents.distance_to_empty_tank) ?? 0;
-    return `${round(dteTank)} km ${label(this.config.labels, "fuel")}`;
+    const unit = distanceUnit(this.hass, this.ents.distance_to_empty_tank);
+    return `${round(dteTank)} ${unit} ${label(this.config.labels, "fuel")}`;
   }
 
   private get locale(): string {
@@ -415,7 +416,7 @@ export class VolvoCarCard extends LitElement {
 
     return html`
       <ha-card style=${cardStyle}>
-        <div class="volvo-card" @click=${this.openActions}>
+        <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
           ${charging ? this.renderPulse() : nothing}
           <div
             class="car-image"
@@ -461,12 +462,12 @@ export class VolvoCarCard extends LitElement {
           ${timeLeft
             ? html`<div class="status-right ${overlayClass}" @click=${this.moreInfoStop(e.charging_time_left)}>${timeLeft}</div>`
             : nothing}
+          ${this.actionsOpen ? this.renderActionsDialog(e, isDark) : nothing}
         </div>
         ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
         ${this.config.controls ? this.renderControls(e, kind, chargeState, connected) : nothing}
         ${e.location_address ? this.renderAddress(e) : nothing}
       </ha-card>
-      ${this.actionsOpen ? this.renderActionsDialog(e, isDark) : nothing}
     `;
   }
 
@@ -494,6 +495,7 @@ export class VolvoCarCard extends LitElement {
 
   private openActions(ev: Event): void {
     ev.stopPropagation();
+    if (this.config.show_actions === false) return;
     this.actionsOpen = true;
   }
 
@@ -739,7 +741,7 @@ export class VolvoCarCard extends LitElement {
               aria-label=${isLocked ? L("unlock") : L("lock")}
               @click=${() => this.onLockControl(isLocked)}
             >
-              ${this.renderStrokeIcon(isLocked ? LOCK_ICON_INNER : LOCK_OPEN_ICON_INNER)}
+              ${this.renderIcon(isLocked ? LOCK_ICON : LOCK_OPEN_ICON)}
             </button>`
           : nothing}
         ${hasFan
@@ -749,7 +751,7 @@ export class VolvoCarCard extends LitElement {
               aria-label=${L("climate")}
               @click=${() => this.onClimateControl(climateOn)}
             >
-              ${this.renderStrokeIcon(FAN_ICON_INNER, climateOn ? "spin" : "")}
+              ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
             </button>`
           : nothing}
         ${hasEngine
@@ -793,14 +795,14 @@ export class VolvoCarCard extends LitElement {
                   ? (this.chargeSettingsOpen = !this.chargeSettingsOpen)
                   : this.moreInfo(e.charging_status || e.battery)}
             >
-              ${this.renderStrokeIcon(BOLT_ICON_INNER)}
+              ${this.renderIcon(BOLT_ICON)}
               <div class="tile-title">${L("charge")}</div>
               <div class="tile-sub">${chargeSub}</div>
             </div>`
           : nothing}
         ${hasFan
           ? html`<div class="tile ${climateOn ? "on" : ""}" @click=${() => this.onClimateControl(climateOn)}>
-              ${this.renderStrokeIcon(FAN_ICON_INNER, climateOn ? "spin" : "")}
+              ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
               <div class="tile-title">${L("climate")}</div>
               <div class="tile-sub">${climateOn ? climateRunning : L("climate_not_running")}</div>
             </div>`
@@ -867,7 +869,14 @@ export class VolvoCarCard extends LitElement {
     const themeClass = isDark ? "dark" : "light";
 
     return html`
-      <div class="actions-backdrop" @click=${this.closeActions}>
+      <div
+        class="actions-backdrop"
+        @click=${(ev: Event) => {
+          // The pop-up sits inside the card, so stop the click reaching the card and reopening it.
+          ev.stopPropagation();
+          this.closeActions();
+        }}
+      >
         <div class="actions-panel" @click=${(ev: Event) => ev.stopPropagation()}>
           ${e.lock
             ? html`
@@ -876,7 +885,7 @@ export class VolvoCarCard extends LitElement {
                   aria-label=${isLocked ? label(this.config.labels, "unlock") : label(this.config.labels, "lock")}
                   @click=${() => this.callLock(!isLocked)}
                 >
-                  ${this.renderStrokeIcon(isLocked ? LOCK_ICON_INNER : LOCK_OPEN_ICON_INNER)}
+                  ${this.renderIcon(isLocked ? LOCK_ICON : LOCK_OPEN_ICON)}
                   <span>${isLocked ? label(this.config.labels, "unlock") : label(this.config.labels, "lock")}</span>
                 </button>
               `
@@ -888,7 +897,7 @@ export class VolvoCarCard extends LitElement {
                   aria-label=${label(this.config.labels, "climate")}
                   @click=${() => this.doToggleClimate()}
                 >
-                  ${this.renderStrokeIcon(FAN_ICON_INNER)}
+                  ${this.renderIcon(FAN_ICON, "", climateOn)}
                   <span>${label(this.config.labels, "climate")}</span>
                 </button>
               `
@@ -899,8 +908,15 @@ export class VolvoCarCard extends LitElement {
   }
 
   private renderLightningIcon(): TemplateResult {
-    return html`<svg class="icon-svg" viewBox="0 0 24 24">
-      <path fill="currentColor" d=${LIGHTNING_ICON_PATH}></path>
+    return this.renderIcon(BOLT_ICON, "", true, "icon-svg");
+  }
+
+  /** An icon from the Volvo Cars design system (see icons.ts): the outline, or the filled one when `filled`. */
+  private renderIcon(icon: VolvoIcon, extraClass = "", filled = false, baseClass = "icon-svg-stroke"): TemplateResult {
+    return html`<svg class="${baseClass} ${extraClass}" viewBox="0 0 24 24" fill="currentColor">
+      ${(filled ? icon.filled : icon.outline).map(
+        (d) => svg`<path fill-rule="evenodd" clip-rule="evenodd" d=${d}></path>`
+      )}
     </svg>`;
   }
 
@@ -1444,14 +1460,14 @@ export class VolvoCarCard extends LitElement {
       text-shadow: none;
     }
 
-    .volvo-card {
+    .volvo-card.clickable {
       cursor: pointer;
     }
 
     .actions-backdrop {
-      position: fixed;
+      position: absolute;
       inset: 0;
-      z-index: 1000;
+      z-index: 10;
       background: rgba(0, 0, 0, 0.5);
       display: flex;
       align-items: center;

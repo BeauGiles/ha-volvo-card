@@ -17,6 +17,7 @@ export interface HomeAssistant {
   };
   devices?: { [deviceId: string]: { name?: string | null; name_by_user?: string | null } };
   locale?: { language?: string; time_format?: string };
+  config?: { unit_system?: { length?: string } };
   themes?: {
     darkMode: boolean;
   };
@@ -207,6 +208,8 @@ export interface VolvoCardConfig {
    *  menu (flash / honk), plus Charge and Climate tiles. Unlock and remote start ask for a
    *  second tap to confirm. */
   controls?: boolean;
+  /** Show the lock/climate pop-up when the car picture is tapped. Defaults to true. */
+  show_actions?: boolean;
   /** Locale for plural forms and the clock in the Charge tile. Defaults to the HA user language. */
   locale?: string;
 }

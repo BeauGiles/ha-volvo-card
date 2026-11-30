@@ -95,6 +95,26 @@ export function deriveChargeState(
   return "scheduled";
 }
 
+/**
+ * Distance unit for a range sensor: the entity's own unit (Home Assistant converts it to the
+ * user's unit system), else the Home Assistant unit system, else km.
+ */
+export function distanceUnit(hass: HomeAssistant, entityId?: string): string {
+  const fromEntity = getAttr(hass, entityId, "unit_of_measurement");
+  if (fromEntity) return fromEntity;
+  return hass.config?.unit_system?.length === "mi" ? "mi" : "km";
+}
+
+/**
+ * Whether the car counts as home for the "Unlocked" warning. Without a location entity, or when
+ * it has no usable state (unavailable, unknown), the card can't tell, so it warns anyway.
+ */
+function isHome(hass: HomeAssistant, entities: VolvoCardEntities): boolean {
+  const where = getState(hass, entities.location);
+  if (!where || where === "unavailable" || where === "unknown") return true;
+  return where === "home";
+}
+
 export function statusKey(
   hass: HomeAssistant,
   entities: VolvoCardEntities,
@@ -102,18 +122,16 @@ export function statusKey(
   kind: VehicleKind
 ): StatusKey {
   if (kind === "ice") {
-    const isHome = getState(hass, entities.location) === "home";
     const isLocked = getState(hass, entities.lock) === "locked";
-    if (isHome && !isLocked) return "unlocked";
-    return "";
+    if (entities.lock && isHome(hass, entities) && !isLocked) return "unlocked";
+    return isLocked ? "locked" : "";
   }
 
-  const isHome = getState(hass, entities.location) === "home";
   const isLocked = getState(hass, entities.lock) === "locked";
   const battery = numState(hass, entities.battery) ?? 0;
   const isFullyCharged = battery >= 100;
 
-  if (isHome && !isLocked) return "unlocked";
+  if (entities.lock && isHome(hass, entities) && !isLocked) return "unlocked";
   // "Done" only shows on the Charge tile, not up here — repeating it over the car photo
   // is redundant, so a finished session just falls through to the plain locked/unlocked
   // text below, the same way idle does.
