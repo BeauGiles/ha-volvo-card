@@ -60,7 +60,6 @@ With the [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) or
 type: custom:volvo-car-card
 name: XC40
 device: lock.xc40_abc123_lock   # any entity of the car, or its device id
-model: XC40
 header: app
 controls: true
 ```
@@ -87,6 +86,23 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **AC or DC.** While charging, the status line reads "Charging · DC 48.2 kW" (`charging_type`).
 - **Climate time left.** While climate is running, the Climate tile says "Running · 12 min left"
   (`climate_time_left`).
+- **Each open door, window and flap.** With the car's own sensor for each (`door_fl` … `door_rr`, `window_fl` …
+  `window_rr`, `sunroof`, `tailgate`, `hood`, `fuel_flap`, `charge_port`), the badge names each open one ("Rear left
+  window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
+  overhead view with the open doors, boot and sunroof drawn open and the open windows marked, as in the Volvo app
+  (the bonnet and flaps have no picture of their own). `images.show_openings: false` keeps the usual picture.
+- **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
+  (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
+- **When the service is due.** The service warning adds "· 12 days · 800 km" (`days_to_service`,
+  `distance_to_service`).
+- **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
+  hours, the badge says "Charging change failed" (`charging_error`).
+- **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken
+  for live ones (`online`, Volvo C3's Online or Polestar C3's Available sensor, and `connection` for since when).
+- **Cabin air.** While air purification runs, a chip shows the cabin's PM2.5: "Air 7 µg/m³" (`air_quality`).
+- **The car's model** comes from its device (Volvo C3 shows "XC40 (2023)", read as "XC40"), so `model:` is only needed
+  to override it. With the Vehicle info sensor turned on (both integrations leave it off), the card also reads the
+  tank size (for the fuel %) and the powertrain from it.
 
 ## Using [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) instead of the official Volvo integration
 
@@ -629,6 +645,10 @@ Hedvig instead.
   `lock.unlock`) or a momentary `button.*` "unlock trunk" entity — whichever domain you
   point it at. `air_purification` is a `switch.*` toggle, read and toggled the same way
   as `climatisation`.
+  Window, boot and sunroof buttons join it when the car has them (`open_windows`, `close_windows`, `open_boot`,
+  `close_boot`, `open_sunroof`, `close_sunroof`: Volvo C3's Open/Close windows, Open/Close boot and sunroof
+  buttons, Polestar C3's Open/Close windows and Open/Close tailgate). Each asks for a second tap. A chip whose
+  entity is unavailable is left out.
 - **Charge tile**: "Done at 19:58" while charging (needs `charging_time_left`), otherwise
   "Plugged in" / "Unplugged". Tapping it opens sliders for `target_soc` /
   `charge_current_limit` when either is configured, otherwise the charging status history.
@@ -636,6 +656,9 @@ Hedvig instead.
   running — matching the fan button's own "on" highlight, not just the text.
 
 A button only appears when its entity is configured.
+
+"Tap again to confirm" shows over the middle of the car picture, and screen readers hear it, and each command
+as it's sent, through a hidden live region.
 
 Every control shows a brief spinner while its service call is in flight, confirming the tap
 actually sent something (HA's `callService` resolves once the call reaches the backend, not once
