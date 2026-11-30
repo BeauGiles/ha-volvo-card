@@ -94,6 +94,7 @@ export class VolvoCarCard extends LitElement {
   @state() private climateOn = false;
   @state() private moreOpen = false;
   @state() private chargeSettingsOpen = false;
+  @state() private climatePanelOpen = false;
   /** Live slider positions while dragging, keyed by entity_id — kept separate from hass
    *  state so the thumb doesn't jump back to the last-known value between input events
    *  and the service call actually landing. */
@@ -1265,6 +1266,33 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
+  /** The Climate tile's panel: start or stop the climate, and start or stop air purification. Each asks for a
+   *  second tap, like everything else. */
+  private renderClimatePanel(e: VolvoCardEntities, climateAsked: boolean, climatePending: boolean, purifying: boolean): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const air = e.air_purification!;
+    return html`<div class="charge-settings climate-panel">
+      <div class="ctl-more charge-buttons">
+        <button
+          class="chip ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""}"
+          @click=${() => this.onClimateControl(climateAsked)}
+        >
+          ${climateAsked ? L("stop_climate") : L("start_climate")}
+        </button>
+        <button
+          class="chip ${this.armed === "purify" ? "armed" : ""} ${this.pendingIds.has(air) ? "pending" : ""}"
+          @click=${() =>
+            this.confirm("purify", purifying ? L("stop_purifying") : L("purify_air")) &&
+            void this.withPending(air, () =>
+              this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: air }),
+            )}
+        >
+          ${purifying ? L("stop_purifying") : L("purify_air")}
+        </button>
+      </div>
+    </div>`;
+  }
+
   /** While the cable is in: Stop charging, and Override charge schedule (charge now) when the schedule is on. */
   private renderChargingButtons(id: string, scheduleOn: boolean): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
@@ -1301,11 +1329,13 @@ export class VolvoCarCard extends LitElement {
     const climateSending = this.climateSending(e);
     const climatePending = climateStarting || climateSending;
     const enginePending = isPending(e.start_engine, e.stop_engine);
-    const extras = this.extraActions(e);
     const usable = (id?: string) => !!id && !!this.hass.states[id] && this.hass.states[id].state !== "unavailable";
     const chargeSwitch = usable(e.charging_switch) && connected ? e.charging_switch : undefined;
     const schedule = usable(e.charge_schedule) ? e.charge_schedule : undefined;
     const hasChargeSettings = !!(e.target_soc || e.charge_current_limit || chargeSwitch || schedule);
+    // With an air purifier the Climate tile opens a panel with both; Purify air then lives there, not in "…".
+    const hasClimatePanel = hasFan && usable(e.air_purification);
+    const extras = this.extraActions(e).filter((x) => !(hasClimatePanel && x.id === e.air_purification));
     const climateLeft = climateOn ? this.timeLeftText(e.climate_time_left) : null;
     const climateRunning = climateLeft ? `${L("climate_running")} · ${climateLeft}` : L("climate_running");
 
@@ -1383,10 +1413,11 @@ export class VolvoCarCard extends LitElement {
         ${kind !== "ice"
           ? html`<div
               class="tile"
-              @click=${() =>
-                hasChargeSettings
-                  ? (this.chargeSettingsOpen = !this.chargeSettingsOpen)
-                  : this.moreInfo(e.charging_status || e.battery)}
+              @click=${() => {
+                if (!hasChargeSettings) return this.moreInfo(e.charging_status || e.battery);
+                this.chargeSettingsOpen = !this.chargeSettingsOpen;
+                if (this.chargeSettingsOpen) this.climatePanelOpen = false;
+              }}
             >
               ${this.renderIcon(BOLT_ICON)}
               <div class="tile-title">${L("charge")}</div>
@@ -1394,7 +1425,14 @@ export class VolvoCarCard extends LitElement {
             </div>`
           : nothing}
         ${hasFan
-          ? html`<div class="tile ${climateOn || purifying ? "on" : ""}" @click=${() => this.onClimateControl(climateAsked)}>
+          ? html`<div
+              class="tile ${climateOn || purifying ? "on" : ""}"
+              @click=${() => {
+                if (!hasClimatePanel) return this.onClimateControl(climateAsked);
+                this.climatePanelOpen = !this.climatePanelOpen;
+                if (this.climatePanelOpen) this.chargeSettingsOpen = false;
+              }}
+            >
               ${this.renderIcon(FAN_ICON, climateOn || purifying ? "spin" : "", climateOn || purifying)}
               <div class="tile-title">${L("climate")}</div>
               <div class="tile-sub">
@@ -1421,6 +1459,7 @@ export class VolvoCarCard extends LitElement {
             ${chargeSwitch ? this.renderChargingButtons(chargeSwitch, !!schedule && getState(this.hass, schedule) === "on") : nothing}
           </div>`
         : nothing}
+      ${this.climatePanelOpen && hasClimatePanel ? this.renderClimatePanel(e, climateAsked, climatePending, purifying) : nothing}
     `;
   }
 
@@ -2921,6 +2960,9 @@ export class VolvoCarCard extends LitElement {
     }
     .charge-buttons {
       padding: 10px 0 0;
+    }
+    .climate-panel .charge-buttons {
+      padding-top: 0;
     }
     .ctl-slider-row {
       display: grid;
