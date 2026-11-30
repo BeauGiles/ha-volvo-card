@@ -993,17 +993,18 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
           <div class="ps-subline">${this.openingsText(t,3)||e("doors_closed")}</div>
         </div>
         ${n||r?F`<div class="ps-pill ${this.psWindows?"open":""}">
-              ${this.psWindows?F`${n?F`<button
-                          class="ps-pill-btn ${this.armed===`extra:${n.id}`?"armed":""}"
-                          aria-label=${e("open_windows")}
-                          @click=${()=>this.runExtra(n)}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
-                        </button>`:G}
+              ${this.psWindows?F`<!-- Like a car's window switch: up closes, down opens. -->
                     ${r?F`<button
                           class="ps-pill-btn ${this.armed===`extra:${r.id}`?"armed":""}"
                           aria-label=${e("close_windows")}
                           @click=${()=>this.runExtra(r)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
+                        </button>`:G}
+                    ${n?F`<button
+                          class="ps-pill-btn ${this.armed===`extra:${n.id}`?"armed":""}"
+                          aria-label=${e("open_windows")}
+                          @click=${()=>this.runExtra(n)}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
                         </button>`:G}`:G}

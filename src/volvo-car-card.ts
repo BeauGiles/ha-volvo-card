@@ -2060,20 +2060,21 @@ export class VolvoCarCard extends LitElement {
         ${winOpen || winClose
           ? html`<div class="ps-pill ${this.psWindows ? "open" : ""}">
               ${this.psWindows
-                ? html`${winOpen
-                      ? html`<button
-                          class="ps-pill-btn ${this.armed === `extra:${winOpen.id}` ? "armed" : ""}"
-                          aria-label=${L("open_windows")}
-                          @click=${() => this.runExtra(winOpen)}
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
-                        </button>`
-                      : nothing}
+                ? html`<!-- Like a car's window switch: up closes, down opens. -->
                     ${winClose
                       ? html`<button
                           class="ps-pill-btn ${this.armed === `extra:${winClose.id}` ? "armed" : ""}"
                           aria-label=${L("close_windows")}
                           @click=${() => this.runExtra(winClose)}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" /></svg>
+                        </button>`
+                      : nothing}
+                    ${winOpen
+                      ? html`<button
+                          class="ps-pill-btn ${this.armed === `extra:${winOpen.id}` ? "armed" : ""}"
+                          aria-label=${L("open_windows")}
+                          @click=${() => this.runExtra(winOpen)}
                         >
                           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
                         </button>`
