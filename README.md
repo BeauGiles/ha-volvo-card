@@ -104,7 +104,9 @@ differently, and better:
 - **Climate control is a switch, not two buttons.** Point `entities.climatisation` at `switch.<car>_climatization`
   and the card reads and toggles its real state.
 - **Fuel level is a sensor.** Cars with an engine have `sensor.<car>_fuel_level` in %; set `entities.fuel_level`
-  to it instead of `fuel_amount` + `fuel_tank_capacity_l`.
+  to it instead of `fuel_amount` + `fuel_tank_capacity_l`. Volvo C3 only makes Fuel level when it knows the
+  tank size; `device:` also picks up Fuel amount, so the car is still recognised as petrol, diesel or plug-in
+  hybrid without it (the fuel % then needs `fuel_tank_capacity_l`).
 - **Engine remote start** (cars with an engine that support it): `button.<car>_engine_remote_start` and
   `_engine_remote_stop`, with `sensor.<car>_engine_remote_start` as `engine_status` (the card treats "starting"
   and "running" as on).
@@ -119,6 +121,7 @@ Entity names come from the car's name in Home Assistant (for example `sensor.xc4
 | `distance_to_empty_battery` | `sensor.<car>_range` |
 | `distance_to_empty_tank` | `sensor.<car>_fuel_range` (cars with an engine) |
 | `fuel_level` | `sensor.<car>_fuel_level` (cars with an engine) |
+| `fuel_amount` | `sensor.<car>_fuel_amount` (cars with an engine; litres) |
 | `charging_connection_status` | `sensor.<car>_charger_connection` |
 | `charging_status` | `sensor.<car>_charging_status` |
 | `charging_time_left` | `sensor.<car>_time_to_full` |

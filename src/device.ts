@@ -10,6 +10,7 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   distance_to_empty_battery: ["sensor:range_km", "sensor:range"],
   distance_to_empty_tank: ["sensor:fuel_range"],
   fuel_level: ["sensor:fuel_level"],
+  fuel_amount: ["sensor:fuel_amount"],
   charging_connection_status: ["sensor:charger_connection"],
   charging_status: ["sensor:charging_status"],
   charging_time_left: ["sensor:time_to_full"],
