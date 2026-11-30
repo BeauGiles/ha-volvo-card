@@ -513,6 +513,8 @@ export class VolvoCarCard extends LitElement {
     hasImage: boolean;
     frames?: string[];
     overhead?: boolean;
+    /** The card draws the overhead car itself (a Polestar 2, which has no Volvo C3 layers). */
+    drawn?: boolean;
   } {
     const images = this.config.images ?? {};
     const views = images.views ?? {};
@@ -528,6 +530,15 @@ export class VolvoCarCard extends LitElement {
         hasImage: true,
         frames,
         overhead: true,
+      };
+    }
+    // A Polestar 2 has no layers, so the card draws what's open over Polestar's own overhead picture instead.
+    if (!driving && this.drawsOpenings()) {
+      return {
+        style: { background: "none", marginLeft: "0", marginTop: "0", marginBottom: "0" },
+        hasImage: true,
+        overhead: true,
+        drawn: true,
       };
     }
     if (frames) {
@@ -678,7 +689,7 @@ export class VolvoCarCard extends LitElement {
     const powerText =
       chargeState === "charging" ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
     const target = main.unit === "%" ? this.chargeTarget(connected, kind) : null;
-    const { style: imgStyle, frames: climateFrames, overhead } = this.carImageStyle(connected);
+    const { style: imgStyle, frames: climateFrames, overhead, drawn } = this.carImageStyle(connected);
     const isDark = this.hass.themes?.darkMode ?? true;
     const cardBackground = this.effectiveBackground(isDark);
     // The car photo itself is mostly transparent outside the vehicle's silhouette (see
@@ -734,6 +745,7 @@ export class VolvoCarCard extends LitElement {
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
           ></div>
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
+          ${drawn ? html`<div class="drawn-top">${this.renderPsCar(e, true, true)}</div>` : nothing}
           ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
@@ -1625,18 +1637,32 @@ export class VolvoCarCard extends LitElement {
     return OPENING_ROLES.filter(([role]) => getState(this.hass, e[role] as string | undefined) === "on").map(([role]) => role);
   }
 
+  /** Volvo layout: something is open on a Polestar 2 with Polestar's overhead picture, so the card shows that picture
+   *  with the openings drawn on it (see renderPsCar), as it shows Volvo C3's layers for a Volvo. */
+  private drawsOpenings(): boolean {
+    if (this.config.images?.show_openings === false || !/polestar\s*2\b/i.test(this.model ?? "")) return false;
+    if (!this.topPicture()) return false;
+    return this.psOpenRoles(this.ents).length > 0;
+  }
+
+  /** Polestar's overhead picture of the car (nose left), from the Car images sensor. */
+  private topPicture(): string | undefined {
+    const url = getAttr(this.hass, this.carImagesEntity, "exterior_top_transparent");
+    return typeof url === "string" ? url : undefined;
+  }
+
   /** The Polestar 2's overhead picture turned nose-up, with whatever is open drawn over it in the accent colour:
    *  doors swung out from their hinges, open windows as a line along the glass, the boot and bonnet as a bar
    *  across their end. The positions fit Polestar's own `exterior_top_transparent` picture of the Polestar 2
    *  (nose left, 4898 × 2756, drawn here at 800 × 450); other cars get the picture without the drawing. */
-  private renderPsCar(e: VolvoCardEntities, page = false): TemplateResult {
-    const url = this.psPicture();
+  private renderPsCar(e: VolvoCardEntities, page = false, top = false): TemplateResult {
+    const url = top ? this.topPicture() : this.psPicture();
     const numeral = this.psNumeral();
     const loaded = !!url && this.psLoaded === url;
     const placeholder = !loaded && numeral ? html`<div class="ps-numeral">${numeral}</div>` : nothing;
     if (!url) return html`${placeholder}`;
     const onLoad = () => (this.psLoaded = url);
-    const topView = /exterior_top/.test(this.config.images?.views?.parked ?? "exterior_top_transparent");
+    const topView = top || /exterior_top/.test(this.config.images?.views?.parked ?? "exterior_top_transparent");
     if (!topView) return html`${placeholder}<img class=${loaded ? "" : "hidden"} src=${url} alt="" @load=${onLoad} />`;
     const open = new Set(this.psOpenRoles(e));
     const drawOpen = /polestar\s*2\b/i.test(this.model ?? "") && this.config.images?.show_openings !== false;
@@ -2705,6 +2731,25 @@ export class VolvoCarCard extends LitElement {
       position: absolute;
       inset: 0;
       z-index: 1;
+    }
+    /* A Polestar 2 from above with what's open drawn on it: upright on the right, where Volvo's overhead car goes. */
+    .drawn-top {
+      position: absolute;
+      z-index: 1;
+      top: 10%;
+      height: 72%;
+      right: 5%;
+      aspect-ratio: 2 / 3;
+      pointer-events: none;
+    }
+    .drawn-top svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .drawn-top .hidden,
+    .drawn-top .ps-numeral {
+      visibility: hidden;
     }
 
     /* One frame of the app's climate animation. Each fades in for its share of the cycle

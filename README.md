@@ -103,7 +103,9 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   doesn't warn). Never while the car is being driven, and never the charge port while the cable is in. The badge
   then names it ("Rear left window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
   overhead view with the open doors, boot and sunroof drawn open and the open windows marked, as in the Volvo app
-  (the bonnet and flaps have no picture of their own). `images.show_openings: false` keeps the usual picture.
+  (the bonnet and flaps have no picture of their own). A Polestar 2 has no such layers, so the card draws the open
+  doors, windows, boot and bonnet over Polestar's own overhead picture instead, as the Polestar layout does.
+  `images.show_openings: false` keeps the usual picture.
 - **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
   (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
 - **Which light.** The light warning names the failed bulbs: "Light warning · Brake light left, Turn indicator front
