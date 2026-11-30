@@ -347,6 +347,19 @@ toggle (shown when either `start_climatisation` or `stop_climatisation` is set �
 integration exposes these as momentary `button.*` entities, not a single on/off switch, so the card
 tracks the on/off state itself and presses whichever button matches).
 
+The dialog opens over the card itself. To turn it off (for example if you use `controls: true` or
+your own buttons), set `show_actions: false` at the top level of the card config.
+
+Range units follow your distance sensors: when Home Assistant shows them in miles, the card says
+`mi`. The `Unlocked` status needs the `lock` entity. `location` is optional: when it's set and
+working, `Unlocked` only shows while the car is at `home`; when it isn't set, or is unavailable or
+unknown, `Unlocked` shows wherever the car is.
+
+The lock, climate fan and lightning bolt icons come from the
+[Volvo Cars design system](https://designsystem.volvocars.com/web/components/icon/library/) icon
+library, via [ruudmens' fork](https://github.com/ruudmens/ha-volvo-card). The XC90 cable preset
+and the range-unit, `Unlocked` and dialog fixes come from that fork too.
+
 ## Cable & pulse overlay (per-model tuning)
 
 The charge cable image and the charging-pulse glow are both positioned as an overlay on top of the
@@ -362,7 +375,7 @@ both:
    entities:
      ...
    ```
-   Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, `polestar 2`, plus
+   Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, `xc90`, `polestar 2`, plus
    the default the card was originally tuned against) — if you measure a model that isn't in there,
    a PR adding it helps the next person with the same car.
 
@@ -660,7 +673,8 @@ template:
           lon: "{{ state_attr('device_tracker.volvo_xc60_location', 'longitude') | float(0) }}"
           plat: "{{ state_attr('sensor.volvo_xc60_address', 'latitude') | float(0) }}"
           plon: "{{ state_attr('sensor.volvo_xc60_address', 'longitude') | float(0) }}"
-          moved: "{{ plat == 0 or distance(lat, lon, plat, plon) > 0.15 }}"
+          # lat == 0: the integration is briefly unavailable (no position) — not a move
+          moved: "{{ lat != 0 and (plat == 0 or distance(lat, lon, plat, plon) > 0.15) }}"
       - action: rest_command.nominatim_reverse
         data: { lat: "{{ lat }}", lon: "{{ lon }}" }
         response_variable: geo
