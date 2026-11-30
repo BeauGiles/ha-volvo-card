@@ -86,6 +86,9 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **AC or DC.** While charging, the status line reads "Charging · DC 48.2 kW" (`charging_type`).
 - **Climate time left.** While climate is running, the Climate tile says "Running · 12 min left"
   (`climate_time_left`).
+- **Starting climate.** After you start climate, the tile says "Starting…" and the fan button spins until the car
+  says it's running (`climate_active`, the Climate active sensor), then "Running". A start the car doesn't take goes
+  back to "Not running". Tapping while it's starting cancels the start.
 - **Each open door, window and flap.** With the car's own sensor for each (`door_fl` … `door_rr`, `window_fl` …
   `window_rr`, `sunroof`, `tailgate`, `hood`, `fuel_flap`, `charge_port`), the badge names each open one ("Rear left
   window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
@@ -94,7 +97,7 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
   (`tyre_warning`'s per-wheel attributes; Polestar C3's pressure sensors as `tyre_pressure_fl` … `_rr`).
 - **When the service is due.** The service warning adds "· 12 days · 800 km" (`days_to_service`,
-  `distance_to_service`).
+  `distance_to_service`), or "· due now" once either has run out.
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
   hours, the badge says "Charging change failed" (`charging_error`).
 - **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken
