@@ -18,7 +18,7 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   charging_type: ["sensor:charging_type"],
   charge_schedule_start: ["time:charge_schedule_start", "time:charge_timer_start"],
   charge_schedule: ["switch:charging_schedule", "switch:charge_timer"],
-  charge_schedule_end: ["time:charge_schedule_end", "time:charge_timer_stop"],
+  charge_schedule_end: ["time:charge_schedule_end", "time:charge_schedule_stop", "time:charge_timer_stop"],
   climate_target_temperature: ["number:climate_target_temperature"],
   lock_reduced: ["button:lock_reduced_alarm", "button:lock_reduced_guard", "button:reduced_alarm"],
   charging_switch: ["switch:charging"],
