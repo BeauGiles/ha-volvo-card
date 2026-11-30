@@ -108,6 +108,11 @@ export class VolvoCarCard extends LitElement {
   @state() private warningsOpen = false;
   /** What the "…" menu action waiting for its second tap is called ("Open windows"). */
   private armedLabel = "";
+  /** What the second tap just confirmed, picked up by the next withPending so it can say "Sending…" and "Sent". */
+  private confirmedLabel = "";
+  /** After a confirmed command: "Sending: Unlock", then "Sent: Unlock" or "Didn't send: Unlock". */
+  @state() private feedback: { text: string; tone: "sending" | "ok" | "fail" } | null = null;
+  private feedbackTimer?: number;
   /** Read out by screen readers (a hidden aria-live region): the tap-again prompt, and each command as it's sent. */
   @state() private announcement = "";
   /** `layout: polestar`: which tile's page is open (null: the home screen), and the picture that has loaded. */
@@ -279,7 +284,7 @@ export class VolvoCarCard extends LitElement {
 
     if (kind === "hybrid") {
       if (chargeState === "charging" && !this.appHeader) return fuelSub();
-      return { icon: "lightning", value: `${round(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
+      return { icon: "lightning", value: `${this.int(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
     }
 
     // bev
@@ -287,7 +292,7 @@ export class VolvoCarCard extends LitElement {
       return { icon: "none", value: `${round(battery)}%`, label: "" };
     }
     if (chargeState === "scheduled" || this.appHeader) {
-      return { icon: "lightning", value: `${round(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
+      return { icon: "lightning", value: `${this.int(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
     }
     return null;
   }
@@ -296,11 +301,16 @@ export class VolvoCarCard extends LitElement {
     if (kind !== "hybrid" || (chargeState === "charging" && !this.appHeader)) return null;
     const dteTank = numState(this.hass, this.ents.distance_to_empty_tank) ?? 0;
     const unit = distanceUnit(this.hass, this.ents.distance_to_empty_tank);
-    return `${round(dteTank)} ${unit} ${label(this.config.labels, "fuel")}`;
+    return `${this.int(dteTank)} ${unit} ${label(this.config.labels, "fuel")}`;
   }
 
   private get locale(): string {
     return this.config.locale || this.hass.locale?.language || "en";
+  }
+
+  /** A whole number with the locale's thousands separator: 21,430. */
+  private int(n: number | undefined): string {
+    return round(n).toLocaleString(this.locale);
   }
 
   /** Minutes left as a number, or null when unknown / not numeric. */
@@ -693,7 +703,7 @@ export class VolvoCarCard extends LitElement {
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
             <div class="row main-row" @click=${this.moreInfoStop(mainEntity)}>
               <span class="main-value"
-                >${main.value}<span class="main-unit"> ${main.unit}</span></span
+                >${main.value.toLocaleString(this.locale)}<span class="main-unit"> ${main.unit}</span></span
               >
               ${target !== null
                 ? html`<span class="main-target" @click=${this.moreInfoStop(e.target_soc)}>→ ${target}%</span>`
@@ -863,8 +873,8 @@ export class VolvoCarCard extends LitElement {
       return ` · ${label(this.config.labels, "due_now")}`;
     }
     const parts: string[] = [];
-    if (days !== undefined) parts.push(`${Math.round(days)} ${label(this.config.labels, "days")}`);
-    if (dist !== undefined) parts.push(`${Math.round(dist)} ${distanceUnit(this.hass, e.distance_to_service)}`);
+    if (days !== undefined) parts.push(`${this.int(days)} ${label(this.config.labels, "days")}`);
+    if (dist !== undefined) parts.push(`${this.int(dist)} ${distanceUnit(this.hass, e.distance_to_service)}`);
     return parts.length ? ` · ${parts.join(" · ")}` : "";
   }
 
@@ -915,12 +925,26 @@ export class VolvoCarCard extends LitElement {
    *  fired locally with no promise) doesn't just flicker. */
   private async withPending(key: string, fn: () => unknown): Promise<void> {
     if (this.hass.states[key]) this.announcement = `${warningName(this.hass, key)}…`;
+    const what = this.confirmedLabel;
+    this.confirmedLabel = "";
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const show = (text: string, tone: "sending" | "ok" | "fail", ms = 0) => {
+      window.clearTimeout(this.feedbackTimer);
+      this.feedback = { text, tone };
+      this.announcement = text;
+      if (ms) this.feedbackTimer = window.setTimeout(() => (this.feedback = null), ms);
+    };
+    if (what) show(`${L("sending")}: ${what}`, "sending");
     const start = new Set(this.pendingIds);
     start.add(key);
     this.pendingIds = start;
     const startedAt = Date.now();
     try {
       await fn();
+      if (what) show(`${L("sent")}: ${what}`, "ok", 3000);
+    } catch (err) {
+      if (what) show(`${L("not_sent")}: ${what}`, "fail", 6000);
+      throw err;
     } finally {
       const remaining = 450 - (Date.now() - startedAt);
       if (remaining > 0) await new Promise((r) => setTimeout(r, remaining));
@@ -933,6 +957,7 @@ export class VolvoCarCard extends LitElement {
   private callLock(lock: boolean): void {
     const entityId = this.ents.lock;
     if (!entityId) return;
+    if (!this.confirm(lock ? "lock" : "unlock", label(this.config.labels, lock ? "lock" : "unlock"))) return;
     void this.withPending(entityId, () => this.hass.callService("lock", lock ? "lock" : "unlock", { entity_id: entityId }));
     this.closeActions();
   }
@@ -946,7 +971,7 @@ export class VolvoCarCard extends LitElement {
    *  (reads real state), or an unlock — which some integrations expose as a `lock.*`
    *  entity (call lock.unlock) and others as a momentary `button.*` (press it). */
   private runExtra(x: Extra): void {
-    if (x.confirm && !this.arm(`extra:${x.id}`, x.text)) return;
+    if (!this.arm(`extra:${x.id}`, x.text)) return;
     if (x.kind === "press") {
       this.pressButton(x.id);
       return;
@@ -981,13 +1006,14 @@ export class VolvoCarCard extends LitElement {
   /** Starting climate (remotely running the AC/heater) asks for a confirming second tap,
    *  the same way unlock and remote start do; turning it off (or cancelling a start) needs no confirmation. */
   private onClimateControl(isOn: boolean): void {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (isOn) {
-      this.disarm();
+      if (!this.arm("climate", L("stop_climate"))) return;
       this.resetClimateStart();
       this.setClimate(false);
       return;
     }
-    if (!this.arm("climate")) return;
+    if (!this.arm("climate", L("start_climate"))) return;
     this.resetClimateStart();
     this.setClimate(true);
   }
@@ -1100,12 +1126,20 @@ export class VolvoCarCard extends LitElement {
     clearTimeout(this.climateTimer);
   }
 
+  /** Every command asks for a second tap. true = this is the second tap, go ahead. */
+  private confirm(key: string, what: string): boolean {
+    return this.arm(key, what);
+  }
+
   private arm(key: string, what = ""): boolean {
     // true = already armed, go ahead; false = armed now, wait for the second tap
     if (this.armed === key) {
+      this.confirmedLabel = this.armedLabel;
       this.disarm();
       return true;
     }
+    window.clearTimeout(this.feedbackTimer);
+    this.feedback = null;
     this.armed = key;
     this.armedLabel = what;
     this.announcement = this.confirmText();
@@ -1171,20 +1205,21 @@ export class VolvoCarCard extends LitElement {
   }
 
   private onLockControl(isLocked: boolean): void {
-    if (isLocked && !this.arm("unlock")) return; // unlocking needs a confirming tap
-    this.disarm();
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    if (!this.arm(isLocked ? "unlock" : "lock", isLocked ? L("unlock") : L("lock"))) return;
     const entityId = this.ents.lock;
     if (entityId) void this.withPending(entityId, () => this.hass.callService("lock", isLocked ? "unlock" : "lock", { entity_id: entityId }));
   }
 
   private onEngineControl(running: boolean): void {
     const { start_engine, stop_engine } = this.ents;
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (running) {
-      this.disarm();
+      if (!this.arm("stop", L("stop_car"))) return;
       this.pressButton(stop_engine);
       return;
     }
-    if (!this.arm("start")) return; // remote start needs a confirming tap
+    if (!this.arm("start", L("start_car"))) return;
     this.pressButton(start_engine);
   }
 
@@ -1232,7 +1267,7 @@ export class VolvoCarCard extends LitElement {
       <div class="controls">
         ${e.lock
           ? html`<button
-              class="ctl ${this.armed === "unlock" ? "armed" : ""} ${lockPending ? "pending" : ""} ${!isLocked ? "unlocked-glow" : ""}"
+              class="ctl ${this.armed === "unlock" || this.armed === "lock" ? "armed" : ""} ${lockPending ? "pending" : ""} ${!isLocked ? "unlocked-glow" : ""}"
               title=${isLocked ? L("unlock") : L("lock")}
               aria-label=${isLocked ? L("unlock") : L("lock")}
               @click=${() => this.onLockControl(isLocked)}
@@ -1252,7 +1287,7 @@ export class VolvoCarCard extends LitElement {
           : nothing}
         ${hasEngine
           ? html`<button
-              class="ctl ${engineOn ? "on" : ""} ${this.armed === "start" ? "armed" : ""} ${enginePending ? "pending" : ""}"
+              class="ctl ${engineOn ? "on" : ""} ${this.armed === "start" || this.armed === "stop" ? "armed" : ""} ${enginePending ? "pending" : ""}"
               title=${engineOn ? L("stop_car") : L("start_car")}
               aria-label=${engineOn ? L("stop_car") : L("start_car")}
               @click=${() => this.onEngineControl(engineOn)}
@@ -1325,7 +1360,7 @@ export class VolvoCarCard extends LitElement {
     `;
   }
 
-  /** The "…" menu's actions. Window, boot and sunroof commands ask for a second tap; chips whose entity is
+  /** The "…" menu's actions. Each asks for a second tap; chips whose entity is
    *  unavailable are left out. */
   private extraActions(e: VolvoCardEntities): Extra[] {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
@@ -1574,7 +1609,7 @@ export class VolvoCarCard extends LitElement {
         <div class="ps-stats" @click=${() => this.moreInfo(e.battery)}>
           ${soc !== undefined ? html`<div class="ps-big">${round(soc)}%</div>` : nothing}
           ${range !== undefined
-            ? html`<div class="ps-big">${round(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>`
+            ? html`<div class="ps-big">${this.int(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>`
             : nothing}
           ${soc !== undefined
             ? html`<div class="ps-bar">
@@ -1696,7 +1731,7 @@ export class VolvoCarCard extends LitElement {
         ${target !== undefined && target < 100 ? html`<div class="ps-limit" style=${`left:${target}%`}></div>` : nothing}
         <div class="ps-charge-text">
           ${soc !== undefined ? html`<div>${round(soc)}%</div>` : nothing}
-          ${range !== undefined ? html`<div>${round(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>` : nothing}
+          ${range !== undefined ? html`<div>${this.int(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>` : nothing}
         </div>
       </div>
       <div class="ps-page-body">
@@ -1720,11 +1755,13 @@ export class VolvoCarCard extends LitElement {
               aria-checked=${scheduleOn ? "true" : "false"}
               aria-label=${L("schedule")}
               @click=${() =>
+                this.confirm("schedule", `${L("schedule")} ${scheduleOn ? L("off") : L("on")}`) &&
                 void this.withPending(e.charge_schedule!, () =>
                   this.hass.callService("switch", scheduleOn ? "turn_off" : "turn_on", { entity_id: e.charge_schedule }),
                 )}
             ></button>
-          </div>`
+          </div>
+          ${this.renderConfirmHint()}`
         : nothing}
     </div>`;
   }
@@ -1736,23 +1773,25 @@ export class VolvoCarCard extends LitElement {
     text: string,
     onMain: () => void,
     pending: boolean,
-    options: { text: string; run: () => void; pending?: boolean }[],
+    options: { text: string; run: () => void; pending?: boolean; armKey?: string }[],
     tone: "accent" | "bar",
+    mainKey = "",
   ): TemplateResult {
     const open = this.psMenu === key && options.length > 0;
     return html`
       ${open
         ? html`<div class="ps-options ${tone}">
             ${options.map(
-              (o) => html`<button class="ps-option ${o.pending ? "pending" : ""}" @click=${() => {
-                this.psMenu = null;
+              (o) => html`<button class="ps-option ${o.pending ? "pending" : ""} ${o.armKey && this.armed === o.armKey ? "armed" : ""}" @click=${() => {
                 o.run();
+                // The first tap only asks to confirm, so the choices stay open for the second.
+                if (!o.armKey || this.armed !== o.armKey) this.psMenu = null;
               }}>${o.text}</button>`,
             )}
           </div>`
         : nothing}
       <div class="ps-action-wrap">
-        <button class="ps-action ${pending ? "pending" : ""}" @click=${onMain}>${text}</button>
+        <button class="ps-action ${pending ? "pending" : ""} ${mainKey && this.armed === mainKey ? "armed" : ""}" @click=${onMain}>${text}</button>
         ${options.length
           ? html`<button
               class="ps-chevron ${open ? "open" : ""}"
@@ -1774,6 +1813,8 @@ export class VolvoCarCard extends LitElement {
     const id = e.unlock_boot;
     const go = () => {
       this.psDialog = null;
+      // The dialog was the confirmation; say what happens next like a second tap would.
+      this.confirmedLabel = L("unlock_boot");
       void this.withPending(id, () =>
         id.startsWith("lock.")
           ? this.hass.callService("lock", "unlock", { entity_id: id })
@@ -1802,9 +1843,16 @@ export class VolvoCarCard extends LitElement {
     const winOpen = find(e.open_windows);
     const winClose = find(e.close_windows);
     const lockChoices = [
-      ...(e.lock ? [{ text: L("lock"), run: () => this.callLock(true), pending: this.pendingIds.has(e.lock) }] : []),
+      ...(e.lock ? [{ text: L("lock"), run: () => this.callLock(true), pending: this.pendingIds.has(e.lock), armKey: "lock" }] : []),
       ...(e.lock_reduced && this.hass.states[e.lock_reduced]?.state !== "unavailable"
-        ? [{ text: L("lock_reduced"), run: () => this.pressButton(e.lock_reduced), pending: this.pendingIds.has(e.lock_reduced) }]
+        ? [
+            {
+              text: L("lock_reduced"),
+              run: () => this.confirm("lock_reduced", L("lock_reduced")) && this.pressButton(e.lock_reduced),
+              pending: this.pendingIds.has(e.lock_reduced),
+              armKey: "lock_reduced",
+            },
+          ]
         : []),
     ];
     const rest = all.filter(
@@ -1872,6 +1920,7 @@ export class VolvoCarCard extends LitElement {
               this.pendingIds.has(e.lock),
               lockChoices,
               "accent",
+              isLocked ? "unlock" : "lock",
             )
           : nothing}
       </div>
@@ -1929,7 +1978,7 @@ export class VolvoCarCard extends LitElement {
         ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
       </div>
       <div class="ps-bottom">
-        ${this.renderPsBar(asked ? "" : "climate", asked ? L("stop") : L("start"), () => this.onClimateControl(asked), this.climateSending(e), [], "bar")}
+        ${this.renderPsBar(asked ? "" : "climate", asked ? L("stop") : L("start"), () => this.onClimateControl(asked), this.climateSending(e), [], "bar", "climate")}
       </div>`;
     const airBody = html`<div class="ps-page-body">
         <div class="ps-kv big">
@@ -1949,12 +1998,14 @@ export class VolvoCarCard extends LitElement {
               "",
               purifying ? L("stop") : L("start"),
               () =>
+                this.confirm("purify", purifying ? L("stop_purifying") : L("purify_air")) &&
                 void this.withPending(e.air_purification!, () =>
                   this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: e.air_purification }),
                 ),
               this.pendingIds.has(e.air_purification),
               [],
               "bar",
+              "purify",
             )}
           </div>`
         : nothing}`;
@@ -1985,8 +2036,26 @@ export class VolvoCarCard extends LitElement {
       .join(", ");
     const usable = (id?: string) => !!id && this.hass.states[id] !== undefined && this.hass.states[id].state !== "unavailable";
     const choices = [
-      ...(usable(e.honk_flash) ? [{ text: L("lights_and_horn"), run: () => this.pressButton(e.honk_flash), pending: this.pendingIds.has(e.honk_flash!) }] : []),
-      ...(usable(e.honk) ? [{ text: L("horn"), run: () => this.pressButton(e.honk), pending: this.pendingIds.has(e.honk!) }] : []),
+      ...(usable(e.honk_flash)
+        ? [
+            {
+              text: L("lights_and_horn"),
+              run: () => this.confirm("honk_flash", L("lights_and_horn")) && this.pressButton(e.honk_flash),
+              pending: this.pendingIds.has(e.honk_flash!),
+              armKey: "honk_flash",
+            },
+          ]
+        : []),
+      ...(usable(e.honk)
+        ? [
+            {
+              text: L("horn"),
+              run: () => this.confirm("honk", L("horn")) && this.pressButton(e.honk),
+              pending: this.pendingIds.has(e.honk!),
+              armKey: "honk",
+            },
+          ]
+        : []),
     ];
     return html`<div class="ps-page">
       ${this.renderPsHead(L("location"))}
@@ -2003,9 +2072,18 @@ export class VolvoCarCard extends LitElement {
         : nothing}
       <div class="ps-bottom">
         ${usable(e.flash)
-          ? this.renderPsBar("lights", L("flash"), () => this.pressButton(e.flash), this.pendingIds.has(e.flash!), choices, "bar")
+          ? this.renderPsBar(
+              "lights",
+              L("flash"),
+              () => this.confirm("flash", L("flash")) && this.pressButton(e.flash),
+              this.pendingIds.has(e.flash!),
+              choices,
+              "bar",
+              "flash",
+            )
           : nothing}
       </div>
+      ${this.renderConfirmHint()}
     </div>`;
   }
 
@@ -2055,8 +2133,8 @@ export class VolvoCarCard extends LitElement {
     const days = numState(this.hass, e.days_to_service);
     const dist = numState(this.hass, e.distance_to_service);
     const service = [
-      days !== undefined ? `${round(days)} ${L("days")}` : "",
-      dist !== undefined ? `${round(dist)} ${distanceUnit(this.hass, e.distance_to_service)}` : "",
+      days !== undefined ? `${this.int(days)} ${L("days")}` : "",
+      dist !== undefined ? `${this.int(dist)} ${distanceUnit(this.hass, e.distance_to_service)}` : "",
     ]
       .filter(Boolean)
       .join(" / ");
@@ -2171,23 +2249,15 @@ export class VolvoCarCard extends LitElement {
    *  (the buttons under the car or the Climate tile), so it never moves the buttons. */
   private renderConfirmHint(): TemplateResult | typeof nothing {
     const text = this.confirmText();
-    return text ? html`<div class="confirm-hint">${text}</div>` : nothing;
+    if (text) return html`<div class="confirm-hint">${text}</div>`;
+    const f = this.feedback;
+    return f ? html`<div class="confirm-hint ${f.tone}">${f.text}</div>` : nothing;
   }
 
   /** "Tap again to confirm: Unlock" for whatever is waiting for its second tap, else "". */
   private confirmText(): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    const what =
-      this.armed === "unlock"
-        ? L("unlock")
-        : this.armed === "start"
-          ? L("start_car")
-          : this.armed === "climate"
-            ? L("climate")
-            : this.armed
-              ? this.armedLabel
-              : "";
-    return what ? `${L("confirm")}: ${what}` : "";
+    return this.armed && this.armedLabel ? `${L("confirm")}: ${this.armedLabel}` : "";
   }
 
   private renderActionsDialog(e: VolvoCardEntities, isDark: boolean): TemplateResult {
@@ -2205,11 +2275,12 @@ export class VolvoCarCard extends LitElement {
           this.closeActions();
         }}
       >
+        ${this.renderConfirmHint()}
         <div class="actions-panel" @click=${(ev: Event) => ev.stopPropagation()}>
           ${e.lock
             ? html`
                 <button
-                  class="icon-button ${themeClass}"
+                  class="icon-button ${themeClass} ${this.armed === "lock" || this.armed === "unlock" ? "armed" : ""}"
                   aria-label=${isLocked ? label(this.config.labels, "unlock") : label(this.config.labels, "lock")}
                   @click=${() => this.callLock(!isLocked)}
                 >
@@ -2221,12 +2292,11 @@ export class VolvoCarCard extends LitElement {
           ${hasFan
             ? html`
                 <button
-                  class="icon-button ${themeClass} ${climateOn ? "active" : ""}"
+                  class="icon-button ${themeClass} ${climateOn ? "active" : ""} ${this.armed === "climate" ? "armed" : ""}"
                   aria-label=${label(this.config.labels, "climate")}
                   @click=${() => {
                     const phase = this.climatePhase(e);
-                    this.resetClimateStart();
-                    this.setClimate(phase !== "on" && phase !== "starting");
+                    this.onClimateControl(phase === "on" || phase === "starting");
                   }}
                 >
                   ${this.renderIcon(FAN_ICON, "", climateOn)}
@@ -2633,6 +2703,20 @@ export class VolvoCarCard extends LitElement {
       text-overflow: ellipsis;
       pointer-events: none;
       font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+    }
+    /* After the second tap: what's being sent, then whether HA took it. */
+    .confirm-hint.sending {
+      color: #fff;
+    }
+    .confirm-hint.ok {
+      color: #5fd38d;
+    }
+    .confirm-hint.fail {
+      color: #ff7a6b;
+    }
+    .icon-button.armed {
+      outline: 2px solid #ffb020;
+      outline-offset: 2px;
     }
     .ctl-more {
       display: flex;

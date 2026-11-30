@@ -32,7 +32,7 @@
 > | `header: app` | Battery-first header like the Volvo Cars app. A hybrid always shows battery %, electric range and fuel range, **also while charging** (upstream hides the battery and shows total range + fuel % while charging). |
 > | `entities.charging_time_left` | While charging, shows the remaining time on the right of the status line, e.g. `1 h 17 min left`. Point it at the integration's `estimated_charging_time` sensor. |
 > | `labels.electric` / `fuel` / `fuel_level` / `time_left` | Makes the header lines translatable, like the existing status labels. |
-> | `controls: true` | The Volvo Cars app controls under the car: lock/unlock, climate, remote start and a "…" menu (flash / honk). Also adds **Charge** ("Done at 19:58") and **Climate** tiles. Unlocking and remote start need a second tap to confirm. |
+> | `controls: true` | The Volvo Cars app controls under the car: lock/unlock, climate, remote start and a "…" menu (flash / honk). Also adds **Charge** ("Done at 19:58") and **Climate** tiles. Every command needs a second tap to confirm. |
 > | `entities.location_address` | An address row under the card like the app ("Ks. Budkiewicza 28A, Ząbki · Last parked today at 17:08"), from any sensor holding an address (+ optional `parked_since` attribute). |
 > | `labels.minutes` + `locale` | Proper plural forms for the minutes left, e.g. Polish "1 minuta / 2 minuty / 50 minut". |
 >
@@ -522,12 +522,11 @@ labels:
   car unlocked or open, climate starting up or running, charging.
 - Tapping a tile (or its "···") opens its page, with a back arrow:
   - **Exterior:** a larger car from above, "Locked / Doors closed" or what's open, and an Unlock bar at the bottom
-    (unlock asks for a second tap). Its ^ opens Lock and Lock with reduced alarm. The windows pill opens (▲) or
+    Its ^ opens Lock and Lock with reduced alarm. The windows pill opens (▲) or
     closes (▼) all windows, and the boot button on the car asks before it unlocks the boot.
   - **Charge:** a block filled to the charge level, − and + for the charge limit and charge current, and the charge
     schedule switch with its times.
-  - **Climate:** the cabin (`interior_1`), and Climate and Air quality tabs. Climate has Start/Stop (start asks for
-    a second tap); Air quality shows PM2.5 as a rating ("Good", "Moderate" and so on, by the US AQI bands), the
+  - **Climate:** the cabin (`interior_1`), and Climate and Air quality tabs. Climate has Start/Stop; Air quality shows PM2.5 as a rating ("Good", "Moderate" and so on, by the US AQI bands), the
     reading and when it was taken, with Start/Stop for the air purifier.
   - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
     Flash lights bar whose ^ opens Lights and horn, and Horn. With the car's location entities turned off it says
@@ -694,15 +693,21 @@ It applies to the whole card: header, tiles, chips, buttons and warnings.
 
 `controls: true` adds the row of buttons from the Volvo Cars app under the car photo, plus two tiles:
 
-- **Lock / unlock** (`lock`). Unlocking asks for a second tap within 4 seconds.
+Every command the card sends (lock, unlock, climate on and off, remote start and stop, each "…" chip, and on the
+Polestar layout the bars, their ^ choices, the purifier and the charge schedule switch) asks for a second tap within 4
+seconds: "Tap again to confirm: Unlock". After the second tap the same spot says "Sending: Unlock", then "Sent: Unlock"
+once Home Assistant has taken the command, or "Didn't send: Unlock" if it refused it. "Sent" means the integration
+accepted it, not that the car has done it: a car that later rejects a command (busy, or too many requests) is
+reported by the integration, not by the card. Sliders and the charge limit steppers are settings, not commands, and
+change straight away.
+
+- **Lock / unlock** (`lock`).
 - **Climate** (`start_climatisation` / `stop_climatisation`, or `climatisation` for integrations
   that expose it as a single switch — see [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration)).
   The official integration has no climate-status entity, so without `climatisation` the card tracks
   on/off itself, the same way the existing tap dialog does; with `climatisation` it reads the
-  switch's real state instead. Starting it (like unlock and remote start) asks for a second tap;
-  turning it off doesn't.
-- **Remote start** (`start_engine` / `stop_engine`, with state from `engine_status`). Starting asks for a
-  second tap.
+  switch's real state instead.
+- **Remote start** (`start_engine` / `stop_engine`, with state from `engine_status`).
 - **"…" menu** (`flash`, `honk`, `honk_flash`, `unlock_boot`, `air_purification`).
   `unlock_boot` works with either an integration's `lock.*` tailgate entity (calls
   `lock.unlock`) or a momentary `button.*` "unlock trunk" entity — whichever domain you
@@ -710,7 +715,7 @@ It applies to the whole card: header, tiles, chips, buttons and warnings.
   as `climatisation`.
   Window, boot and sunroof buttons join it when the car has them (`open_windows`, `close_windows`, `open_boot`,
   `close_boot`, `open_sunroof`, `close_sunroof`: Volvo C3's Open/Close windows, Open/Close boot and sunroof
-  buttons, Polestar C3's Open/Close windows and Open/Close tailgate). Each asks for a second tap. A chip whose
+  buttons, Polestar C3's Open/Close windows and Open/Close tailgate). A chip whose
   entity is unavailable is left out.
 - **Charge tile**: "Done at 19:58" while charging (needs `charging_time_left`), otherwise
   "Plugged in" / "Unplugged". Tapping it opens sliders for `target_soc` /

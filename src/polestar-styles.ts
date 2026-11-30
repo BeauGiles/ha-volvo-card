@@ -513,6 +513,10 @@ export const polestarExtraStyles = css`
   .ps-pill.open .ps-pill-btn + .ps-pill-btn {
     border-top: 1px solid var(--ps-track);
   }
+  .ps-action.armed,
+  .ps-option.armed {
+    box-shadow: inset 0 0 0 3px var(--volvo-accent-color);
+  }
   .ps-pill-btn.armed {
     color: var(--volvo-accent-color);
   }
