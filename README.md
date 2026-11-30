@@ -280,8 +280,10 @@ images:
     climate: exterior_studio_front
 ```
 
-An overhead picture (any name starting `top_view`, from Volvo C3's Car images sensor) stands upright on the
-right of the card, clear of the text. Every other picture uses the same wide crop as the side view, which
+Overhead pictures get their own fit, clear of the text. Volvo C3's (any name starting `top_view`, such as
+`top_view_complete_default`) stand upright on the right of the card. Polestar C3's `exterior_top_transparent`
+lies across the card between the header and the status line; use it rather than `exterior_top`, which has a white
+backdrop. Every other picture uses the same wide crop as the side view, which
 keeps the car large but can cut a front or three-quarter picture off at the right edge.
 
 ## Screenshots
