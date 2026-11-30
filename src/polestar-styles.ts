@@ -11,7 +11,8 @@ export const polestarStyles = css`
     --ps-bar: #fff;
     --ps-bar-text: #000;
     --ps-track: rgba(255, 255, 255, 0.18);
-    --ps-ghost: rgba(255, 255, 255, 0.1);
+    --ps-ghost: rgba(255, 255, 255, 0.16);
+    --ps-on-accent: #fff;
     background: var(--volvo-ps-background, #000);
     color: var(--ps-text);
     overflow: hidden;
@@ -25,6 +26,7 @@ export const polestarStyles = css`
     --ps-bar-text: #fff;
     --ps-track: rgba(0, 0, 0, 0.12);
     --ps-ghost: rgba(0, 0, 0, 0.07);
+    --ps-on-accent: #000;
     background: var(--volvo-ps-background, #fff);
   }
   .ps-top {
@@ -88,9 +90,12 @@ export const polestarStyles = css`
     white-space: normal;
     max-width: 100%;
   }
-  .ps-name {
+  .ps-namebox {
     margin-top: auto;
     padding-top: 12px;
+    cursor: pointer;
+  }
+  .ps-name {
     font-size: 13px;
     color: var(--ps-sub);
   }
@@ -239,6 +244,7 @@ export const polestarStyles = css`
   }
   /* A tile's page: takes the card over, with a back arrow. */
   .ps-page {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 420px;
@@ -302,8 +308,17 @@ export const polestarStyles = css`
     color: var(--ps-sub);
     margin-top: 4px;
   }
+  .ps-bottom {
+    margin-top: auto;
+    padding-bottom: 8px;
+  }
+  .ps-action-wrap {
+    position: relative;
+    margin: 4px 16px 4px;
+  }
   .ps-action {
-    margin: 12px 16px 4px;
+    width: 100%;
+    margin: 0;
     min-height: 56px;
     background: var(--ps-bar);
     color: var(--ps-bar-text);
@@ -356,7 +371,7 @@ export const polestarStyles = css`
     position: absolute;
     top: 12px;
     left: 16px;
-    color: #000;
+    color: var(--ps-on-accent);
     font-size: 34px;
     line-height: 1.1;
     font-weight: 500;
@@ -417,5 +432,213 @@ export const polestarStyles = css`
   }
   .ps-switch.on::after {
     left: 21px;
+  }
+`;
+
+export const polestarExtraStyles = css`
+  .ps-chevron {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 56px;
+    border: 0;
+    background: transparent;
+    color: var(--ps-bar-text);
+    cursor: pointer;
+  }
+  .ps-chevron svg,
+  .ps-pill-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ps-chevron.open svg {
+    transform: rotate(180deg);
+  }
+  .ps-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 8px 16px 4px;
+  }
+  .ps-option {
+    min-height: 36px;
+    border: 0;
+    text-align: left;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .ps-options.accent .ps-option {
+    background: var(--volvo-accent-color);
+    color: var(--ps-on-accent);
+  }
+  .ps-options.bar .ps-option {
+    background: var(--ps-bar);
+    color: var(--ps-bar-text);
+  }
+  .ps-option.pending {
+    opacity: 0.6;
+  }
+  .ps-split {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .ps-pill {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--ps-track);
+    border-radius: 22px;
+    background: var(--volvo-ps-background, transparent);
+  }
+  .ps-pill-btn {
+    width: 42px;
+    height: 42px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ps-pill.open .ps-pill-btn + .ps-pill-btn {
+    border-top: 1px solid var(--ps-track);
+  }
+  .ps-pill-btn.armed {
+    color: var(--volvo-accent-color);
+  }
+  .ps-boot {
+    position: absolute;
+    left: 50%;
+    bottom: 14%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 0;
+    background: #fff;
+    color: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  }
+  .ps-boot .icon-svg-stroke {
+    width: 20px;
+    height: 20px;
+  }
+  .ps-dialog-back {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+  }
+  .ps-dialog {
+    width: min(86%, 300px);
+    background: var(--volvo-ps-background, #fff);
+    color: var(--ps-text);
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  }
+  ha-card.ps:not(.light) .ps-dialog {
+    background: #1f1f1f;
+  }
+  .ps-dialog-title {
+    font-weight: 600;
+  }
+  .ps-dialog-text {
+    font-size: 13px;
+    color: var(--ps-sub);
+    margin-bottom: 4px;
+  }
+  .ps-dialog-btn {
+    min-height: 40px;
+    border-radius: 20px;
+    border: 0;
+    background: var(--ps-track);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .ps-dialog-btn.primary {
+    background: var(--volvo-accent-color);
+    color: var(--ps-on-accent);
+  }
+  .ps-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 12px 16px 0;
+    background: var(--ps-track);
+    padding: 3px;
+  }
+  .ps-tabs button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    padding: 8px;
+    cursor: pointer;
+  }
+  .ps-tabs button.on {
+    background: #fff;
+    color: #000;
+  }
+  .ps-kv {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ps-track);
+    font-size: 14px;
+  }
+  .ps-page-body .ps-kv {
+    padding: 0;
+    border: 0;
+  }
+  .ps-kv.big {
+    font-size: 20px;
+  }
+  .ps-kv > div:last-child {
+    text-align: right;
+  }
+  .ps-kv.big > div:last-child {
+    text-align: left;
+  }
+  .ps-section-title {
+    padding: 22px 16px 4px;
+    font-size: 20px;
+  }
+  .ps-meta {
+    text-align: right;
+    font-size: 14px;
+  }
+  .ps-check {
+    color: var(--ps-sub);
+  }
+  .ps-check.bad,
+  .ps-warn {
+    color: var(--volvo-accent-color);
+  }
+  .ps-hero.side img {
+    object-fit: contain;
+    height: 170px;
   }
 `;
