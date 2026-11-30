@@ -94,8 +94,10 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   "Climate didn't start" on the warning chip for 15 minutes or until the next tap. Tapping while it's starting
   cancels the start. The card keeps track of this itself, so reloading the page forgets it.
 - **Each open door, window and flap.** With the car's own sensor for each (`door_fl` … `door_rr`, `window_fl` …
-  `window_rr`, `sunroof`, `tailgate`, `hood`, `fuel_flap`, `charge_port`), the badge names each open one ("Rear left
-  window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
+  `window_rr`, `sunroof`, `tailgate`, `hood`, `fuel_flap`, `charge_port`), a small line above the lock status names
+  what's open ("Front left door, front right door open", and "+1" for any more); in the Polestar layout the Exterior
+  tile does. Something open is only a warning, on the warning badge, once it looks left open: while the car is
+  locked, or after 10 minutes open. The badge then names it ("Rear left window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
   overhead view with the open doors, boot and sunroof drawn open and the open windows marked, as in the Volvo app
   (the bonnet and flaps have no picture of their own). `images.show_openings: false` keeps the usual picture.
 - **Which tyre.** The tyre warning names the wheel and its pressure: "Tyre warning · Rear right low (205 kPa)"
