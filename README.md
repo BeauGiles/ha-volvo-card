@@ -721,8 +721,9 @@ change straight away.
 - **Charge tile**: "Done at 19:58" while charging (needs `charging_time_left`), otherwise
   "Plugged in" / "Unplugged". Tapping it opens a panel with sliders for `target_soc` /
   `charge_current_limit`, the charge schedule (`charge_schedule`, with its times from `charge_schedule_start` /
-  `charge_schedule_end`) as a switch, and Start charging / Stop charging (`charging_switch`, the car's Charging
-  switch) while the cable is in. With none of these it opens the charging status history. In the Polestar layout,
+  `charge_schedule_end`) as a switch, and while the cable is in, Start charging (Override charge schedule when the
+  schedule is on) and Stop charging (`charging_switch`, the car's Charging switch). Both stay offered, because the car's
+  charging status can lag a command. With none of these it opens the charging status history. In the Polestar layout,
   Start/Stop charging is a bar at the bottom of the Charge page.
 - **Climate tile**: running / not running, with the icon and title in the accent color while
   running — matching the fan button's own "on" highlight, not just the text.

@@ -302,6 +302,7 @@ export interface VolvoCardLabels {
   unlock_boot?: string;
   start_charging?: string;
   stop_charging?: string;
+  override_schedule?: string;
   charge_schedule?: string;
   purify_air?: string;
   sending?: string;

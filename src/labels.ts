@@ -105,6 +105,7 @@ export const DEFAULT_LABELS: TextLabels = {
   purify_air: "Purify air",
   start_charging: "Start charging",
   stop_charging: "Stop charging",
+  override_schedule: "Override charge schedule",
   charge_schedule: "Charge schedule",
   sending: "Sending",
   sent: "Sent",

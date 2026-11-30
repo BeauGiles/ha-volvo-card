@@ -1224,9 +1224,9 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** Turns charging on or off: the car's Charging switch. */
-  private setCharging(id: string, start: boolean): void {
+  private setCharging(id: string, start: boolean, what?: string): void {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    if (!this.confirm(`charging:${start ? "on" : "off"}`, start ? L("start_charging") : L("stop_charging"))) return;
+    if (!this.confirm(`charging:${start ? "on" : "off"}`, what ?? (start ? L("start_charging") : L("stop_charging")))) return;
     void this.withPending(id, () => this.hass.callService("switch", start ? "turn_on" : "turn_off", { entity_id: id }));
   }
 
@@ -1256,17 +1256,19 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
-  /** Start / Stop charging, while the cable is in. Both stay offered: the car's own status can lag a command. */
-  private renderChargingButtons(id: string, chargeState: ChargeState): TemplateResult {
+  /** While the cable is in: Start charging (or Override charge schedule when the schedule is on, which starts
+   *  charging now) and Stop charging. Both are always offered: the car's own charging status can lag a command. */
+  private renderChargingButtons(id: string, scheduleOn: boolean): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    const charging = chargeState === "charging" || getState(this.hass, id) === "on";
-    const btn = (start: boolean) => html`<button
+    const btn = (start: boolean, text: string) => html`<button
       class="chip ${this.armed === `charging:${start ? "on" : "off"}` ? "armed" : ""} ${this.pendingIds.has(id) ? "pending" : ""}"
-      @click=${() => this.setCharging(id, start)}
+      @click=${() => this.setCharging(id, start, text)}
     >
-      ${start ? L("start_charging") : L("stop_charging")}
+      ${text}
     </button>`;
-    return html`<div class="ctl-more charge-buttons">${charging ? btn(false) : btn(true)}</div>`;
+    return html`<div class="ctl-more charge-buttons">
+      ${btn(true, scheduleOn ? L("override_schedule") : L("start_charging"))} ${btn(false, L("stop_charging"))}
+    </div>`;
   }
 
   private renderControls(
@@ -1405,7 +1407,7 @@ export class VolvoCarCard extends LitElement {
             ${this.renderSliderRow(e.target_soc, L("target_soc"), "%")}
             ${this.renderSliderRow(e.charge_current_limit, L("charge_current_limit"), "A")}
             ${schedule ? this.renderScheduleRow(e, schedule) : nothing}
-            ${chargeSwitch ? this.renderChargingButtons(chargeSwitch, chargeState) : nothing}
+            ${chargeSwitch ? this.renderChargingButtons(chargeSwitch, !!schedule && getState(this.hass, schedule) === "on") : nothing}
           </div>`
         : nothing}
     `;
@@ -1818,8 +1820,8 @@ export class VolvoCarCard extends LitElement {
         ? html`<div class="ps-bottom">
             ${this.renderPsBar(
               "",
-              charging ? L("stop_charging") : L("start_charging"),
-              () => this.setCharging(e.charging_switch!, !charging),
+              charging ? L("stop_charging") : scheduleOn ? L("override_schedule") : L("start_charging"),
+              () => this.setCharging(e.charging_switch!, !charging, charging ? undefined : scheduleOn ? L("override_schedule") : undefined),
               this.pendingIds.has(e.charging_switch),
               [],
               "bar",
