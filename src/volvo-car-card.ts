@@ -358,10 +358,10 @@ export class VolvoCarCard extends LitElement {
     return `${kw.toFixed(1)} kW`;
   }
 
-  /** `accentColor: car` uses the paint colour from `images.car_images` (Volvo C3's Car images sensor; Polestar C3 has none). */
+  /** The accent: `accentColor` when set; else the model's own (Polestar orange); else the car's paint colour from the
+   *  Car images sensor (Volvo C3; Polestar C3 reports none); else the card's teal. */
   private accentColor(): string | undefined {
-    // Set in the YAML wins; otherwise the model's own accent (Polestar orange), else the card's teal.
-    const accent = this.config.accentColor ?? modelAccent(this.model);
+    const accent = this.config.accentColor ?? modelAccent(this.model) ?? "car";
     if (accent !== "car") return accent;
     const paint = getAttr(this.hass, this.carImagesEntity, "paint_colour");
     return typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint) ? paint : undefined;
@@ -1335,11 +1335,11 @@ export class VolvoCarCard extends LitElement {
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .warning {
       padding: 16px;
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
       color: var(--primary-text-color);
     }
 
@@ -1536,7 +1536,7 @@ export class VolvoCarCard extends LitElement {
       align-items: center;
       padding: 14px 8px;
       background: var(--volvo-controls-background, rgba(127, 127, 127, 0.18));
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .ctl {
       position: relative;
@@ -1642,7 +1642,7 @@ export class VolvoCarCard extends LitElement {
       overflow: hidden;
       text-overflow: ellipsis;
       pointer-events: none;
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .ctl-more {
       display: flex;
@@ -1657,7 +1657,7 @@ export class VolvoCarCard extends LitElement {
       padding: 6px 12px;
       background: transparent;
       color: var(--primary-text-color);
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
       font-size: 13px;
       cursor: pointer;
     }
@@ -1683,7 +1683,7 @@ export class VolvoCarCard extends LitElement {
       grid-template-columns: 1fr 1fr;
       gap: 1px;
       background: var(--divider-color, rgba(127, 127, 127, 0.25));
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .tile {
       background: var(--ha-card-background, var(--card-background-color));
@@ -1713,7 +1713,7 @@ export class VolvoCarCard extends LitElement {
       padding: 14px 16px 16px;
       background: var(--ha-card-background, var(--card-background-color));
       border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .ctl-slider-row {
       display: grid;
@@ -1767,7 +1767,7 @@ export class VolvoCarCard extends LitElement {
       border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
       cursor: pointer;
       color: var(--primary-text-color);
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
     .address .icon-svg-stroke {
       width: 26px;
@@ -1952,7 +1952,7 @@ export class VolvoCarCard extends LitElement {
       border-radius: 20px;
       background: var(--card-background-color, var(--ha-card-background, white));
       color: var(--primary-text-color);
-      font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
