@@ -33,6 +33,14 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     pulse_left: "61%",
     pulse_top: "49%",
   },
+  // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
+  // just below the door handle, beside the tail light.
+  "polestar 2": {
+    cable_bottom: "26.7%",
+    cable_width: "49%",
+    pulse_left: "50.5%",
+    pulse_top: "44.5%",
+  },
 };
 
 export function resolveOverlay(

@@ -131,7 +131,7 @@ The Polestar C3 integration (domain `polestar`) talks to the same backend, so th
 - **Pictures need no setup.** Its **Car images** sensor (`sensor.<car>_car_images`, from 0.6.11b1) holds the
   studio pictures the Polestar app shows, re-read once a day. Its `exterior_side_left` and `exterior_back`
   attributes are the side and rear views on a clear background, so `images.car_images` is all the card needs.
-  On a Polestar 2 the cable overlay lands on the left rear corner, where the charge port is. For a different
+  Set `model: Polestar 2` and the cable and glow line up with the charge port on the left rear wing. For a different
   view (for example `exterior_rear_three_quarters_transparent`), copy its link from the sensor's attributes in
   **Developer Tools → States** into `images.exterior_back` or `images.exterior_side_left`.
 - **No paint colour.** Polestar doesn't report one, so `accentColor: car` has no effect; set a colour instead.
@@ -163,6 +163,7 @@ Entity IDs depend on when the car was added, so check **Developer Tools → Stat
 ```yaml
 type: custom:volvo-car-card
 name: Polestar 2
+model: Polestar 2
 header: app
 controls: true
 accentColor: "#fe7c0c"
@@ -296,7 +297,7 @@ both:
    entities:
      ...
    ```
-   Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, plus
+   Presets live in [`src/overlays.ts`](src/overlays.ts). Right now that list is short (`v60`, `xc40`, `polestar 2`, plus
    the default the card was originally tuned against) — if you measure a model that isn't in there,
    a PR adding it helps the next person with the same car.
 2. **Manual override.** Set any of the four `overlay` values yourself — this takes precedence over
