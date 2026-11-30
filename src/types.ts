@@ -346,6 +346,9 @@ export interface VolvoCardLabels {
   tyre_high?: string;
   days?: string;
   due_now?: string;
+  maintenance_overdue?: string;
+  maintenance_due?: string;
+  dismiss?: string;
   charging_error?: string;
   offline?: string;
   last_seen?: string;
@@ -398,7 +401,8 @@ export interface VolvoCardConfig {
    *  `car` (for both modes, or as either mode's value) works the colours out from the paint colour the Car
    *  images sensor reports: a pale tint of it in light mode, a deep shade in dark mode. */
   background?: string | "car" | { dark?: string | "car"; light?: string | "car" };
-  /** Overrides the card's accent color (default Volvo blue) — used for the climate/engine "on"
+  /** Overrides the card's accent color (default: the Volvo app's orange, or Polestar's on a Polestar; `car` for
+   *  the paint colour) — used for the Lock button while unlocked, the engine "on"
    *  state, the Charge/Climate tile "on" highlight, and the charge-settings slider thumbs.
    *  Set this instead of `background` to brand a card with a manufacturer's accent color
    *  (e.g. Polestar's orange) the way their own app does — as a highlight on a normal dark

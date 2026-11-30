@@ -83,14 +83,18 @@ export function resolveOverlay(
 /** Polestar's brand orange, the accent its own app uses. */
 export const POLESTAR_ORANGE = "#fe7c0c";
 
+/** The orange the Volvo Cars app uses for what needs attention (the Lock button while unlocked, the maintenance
+ *  banner): the card's accent for every other car. */
+export const VOLVO_ORANGE = "#fb6608";
+
 /**
  * The accent colour a `model` brings with it when `accentColor` isn't set: Polestar's orange for any
- * Polestar ("Polestar 2", "polestar_4", "P3", ...). Other models keep the card's own blue.
+ * Polestar ("Polestar 2", "polestar_4", "P3", ...). Other models get the Volvo app's orange.
  */
 export function modelAccent(model: string | undefined): string | undefined {
   if (!model) return undefined;
   const key = normaliseModel(model);
-  return key.startsWith("polestar") || /^p\d$/.test(key) ? POLESTAR_ORANGE : undefined;
+  return key.startsWith("polestar") || /^p\d$/.test(key) ? POLESTAR_ORANGE : VOLVO_ORANGE;
 }
 
 /**
