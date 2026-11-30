@@ -264,6 +264,26 @@ The cable overlay and the `model` presets are tuned for the default rear view, s
 `plugged_in` picture you may need your own `overlay` values. `images.exterior_side_left` /
 `images.exterior_back` still win when set.
 
+Two more states have their own picture when you set them:
+
+- **`driving`** while the car is in use. The card reads the car's **In use** sensor, or a usage mode of
+  `driving` when there isn't one; both come from `device:`, or set `entities.in_use` / `entities.usage_mode`.
+- **`climate`** while climate runs and the car isn't plugged in.
+
+Driving comes first, then plugged in, then climate, then parked. Without `driving` or `climate`, those states
+show the parked or plugged-in picture as before.
+
+```yaml
+images:
+  views:
+    driving: top_view_complete_default    # the Volvo app's overhead view
+    climate: exterior_studio_front
+```
+
+An overhead picture (any name starting `top_view`, from Volvo C3's Car images sensor) stands upright on the
+right of the card, clear of the text. Every other picture uses the same wide crop as the side view, which
+keeps the car large but can cut a front or three-quarter picture off at the right edge.
+
 ## Screenshots
 
 ![All card states](assets/volvo-card-overview.jpg)

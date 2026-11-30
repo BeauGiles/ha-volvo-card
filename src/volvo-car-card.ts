@@ -294,17 +294,31 @@ export class VolvoCarCard extends LitElement {
 
   private carImageStyle(connected: boolean): { style: Record<string, string>; hasImage: boolean } {
     const images = this.config.images ?? {};
+    const views = images.views ?? {};
     const view = connected ? "exterior_back" : "exterior_side_left";
+    // Which picture the state asks for: driving, then plugged in, then climate running, then parked.
+    // `driving` and `climate` only apply when set, so without them the card behaves as before.
+    let chosen = connected ? views.plugged_in : views.parked;
+    if (views.driving && this.isDriving()) chosen = views.driving;
+    else if (!connected && views.climate && this.climateIsOn(this.ents)) chosen = views.climate;
     // A picture set for this view wins (an entity whose attribute of that name holds the link, or a link).
     // Otherwise the Car images sensor, reading the attribute `views` names for this state.
-    const chosen = connected ? images.views?.plugged_in : images.views?.parked;
+    const override = chosen === views.driving || chosen === views.climate ? undefined : images[view];
     const src =
-      (images[view] && resolveImage(this.hass, images[view], view)) ||
+      (override && resolveImage(this.hass, override, view)) ||
       resolveImage(this.hass, this.carImagesEntity, chosen || view) ||
       images.fallback ||
       "";
 
     const bg = src ? `url('${src}')` : "none";
+    // Overhead pictures (the Volvo app's top view) are tall and narrow: stand the car on the right,
+    // clear of the header and status text, instead of the wide crop the side and rear views use.
+    if (chosen?.startsWith("top_view")) {
+      return {
+        style: { background: `${bg} 88% center / auto 108% no-repeat transparent`, marginLeft: "0", marginTop: "0", marginBottom: "0" },
+        hasImage: !!src,
+      };
+    }
     const size = connected ? "185% 100%" : "182% 100%";
     const marginLeft = connected ? "-60px" : "-48px";
     const marginTop = connected ? "-34px" : "-10px";
@@ -593,6 +607,14 @@ export class VolvoCarCard extends LitElement {
 
   /** Real switch state when `climatisation` is configured; otherwise the card's own
    *  locally-tracked guess (button-pair integrations have no on/off state to read). */
+  /** Whether the car is being used: its In use sensor, or a usage mode of "driving". */
+  private isDriving(): boolean {
+    const e = this.ents;
+    const inUse = getState(this.hass, e.in_use);
+    if (inUse === "on" || inUse === "off") return inUse === "on";
+    return getState(this.hass, e.usage_mode) === "driving";
+  }
+
   private climateIsOn(e: VolvoCardEntities): boolean {
     return e.climatisation ? getState(this.hass, e.climatisation) === "on" : this.climateOn;
   }

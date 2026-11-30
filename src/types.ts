@@ -86,6 +86,10 @@ export interface VolvoCardEntities {
   charge_schedule?: string;
   /** Climate time remaining (minutes). The Climate tile says "Running · 12 min left". */
   climate_time_left?: string;
+  /** "on" while the car is being used (Volvo C3 and Polestar C3's In use sensor). */
+  in_use?: string;
+  /** The car's usage mode; "driving" counts as in use when there's no `in_use` sensor. */
+  usage_mode?: string;
 }
 
 export interface VolvoCardImages {
@@ -99,7 +103,9 @@ export interface VolvoCardImages {
   /** Which of the `car_images` sensor's pictures to show (attribute names, see the sensor in
    *  Developer Tools → States). `parked` defaults to `exterior_side_left`, `plugged_in` to
    *  `exterior_back`. The cable overlay is tuned for the default rear view. */
-  views?: { parked?: string; plugged_in?: string };
+  /** Which Car images picture to show in each state (an attribute name of the Car images sensor). `driving`
+   *  is used while the car is in use and `climate` while climate runs unplugged; both fall back to `parked`. */
+  views?: { parked?: string; plugged_in?: string; driving?: string; climate?: string };
 }
 
 export interface VolvoCardOverlay {

@@ -31,6 +31,8 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   stop_engine: ["button:engine_remote_stop"],
   engine_status: ["sensor:engine_remote_start_status"],
   target_soc: ["number:target_soc"],
+  in_use: ["binary_sensor:in_use"],
+  usage_mode: ["sensor:usage_mode", "sensor:availability_usage_mode"],
   charge_current_limit: ["number:charge_current_limit", "number:amp_limit"],
 };
 
