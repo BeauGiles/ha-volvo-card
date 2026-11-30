@@ -369,6 +369,12 @@ in the same place.
 
 ### Add the card to a dashboard
 
+The card has a visual editor. Add it from the card picker ("Volvo Car Card") and it starts set up for the first
+Volvo C3, Polestar C3 or Volvo integration car it finds, in the app layout. The editor covers the car, name, header,
+button bar, background (theme, paint colour or your own), accent, font, and which picture to show when parked,
+plugged in, driving or running climate (picked from the car's own pictures). Everything else, such as `entities:`,
+`labels:` and overlay tuning, stays in YAML, and the editor keeps what's already there.
+
 Once installed (via either option above), edit any dashboard, click **Add Card**, choose
 **Manual**, and paste in a config like the one below — or add it as `type: custom:volvo-car-card`
 directly (see config below).
