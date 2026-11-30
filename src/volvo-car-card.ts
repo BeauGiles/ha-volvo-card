@@ -1043,7 +1043,8 @@ export class VolvoCarCard extends LitElement {
     const engineOn = engineIsOn(getState(this.hass, e.engine_status));
     const isPending = (...ids: (string | undefined)[]) => ids.some((id) => id && this.pendingIds.has(id));
     const lockPending = isPending(e.lock);
-    const climatePending = climateStarting || isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);
+    const climateSending = isPending(e.climatisation, e.start_climatisation, e.stop_climatisation);
+    const climatePending = climateStarting || climateSending;
     const enginePending = isPending(e.start_engine, e.stop_engine);
     // Window, boot and sunroof commands ask for a second tap; chips whose entity is unavailable are left out.
     const extras = (
@@ -1157,7 +1158,13 @@ export class VolvoCarCard extends LitElement {
               ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
               <div class="tile-title">${L("climate")}</div>
               <div class="tile-sub">
-                ${climateOn ? climateRunning : climateStarting ? L("climate_starting") : L("climate_not_running")}
+                ${climateOn
+                  ? climateSending
+                    ? L("climate_stopping")
+                    : climateRunning
+                  : climatePending
+                    ? L("climate_starting")
+                    : L("climate_not_running")}
               </div>
             </div>`
           : nothing}
