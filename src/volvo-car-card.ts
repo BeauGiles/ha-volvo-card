@@ -1236,6 +1236,21 @@ export class VolvoCarCard extends LitElement {
     void this.withPending(id, () => this.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: id }));
   }
 
+  /** Home Assistant's own switch, so it looks native on every platform. A tap only asks to confirm at first, so
+   *  the switch is put back until the command is sent and the entity's state moves it. */
+  private renderSwitch(id: string, on: boolean, armKey: string, name: string, toggle: () => void): TemplateResult {
+    return html`<span class="switch-wrap ${this.armed === armKey ? "armed" : ""} ${this.pendingIds.has(id) ? "pending" : ""}">
+      <ha-switch
+        .checked=${on}
+        aria-label=${name}
+        @change=${(ev: Event) => {
+          (ev.target as HTMLInputElement).checked = on;
+          toggle();
+        }}
+      ></ha-switch>
+    </span>`;
+  }
+
   /** Charge schedule: its times and an on/off switch, under the sliders. */
   private renderScheduleRow(e: VolvoCardEntities, id: string): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
@@ -1246,13 +1261,7 @@ export class VolvoCarCard extends LitElement {
         <div>${L("charge_schedule")}</div>
         ${times ? html`<div class="ctl-row-sub">${times}</div>` : nothing}
       </div>
-      <button
-        class="ctl-switch ${on ? "on" : ""} ${this.armed === "schedule" ? "armed" : ""} ${this.pendingIds.has(id) ? "pending" : ""}"
-        role="switch"
-        aria-checked=${on ? "true" : "false"}
-        aria-label=${L("charge_schedule")}
-        @click=${() => this.setSchedule(id, !on)}
-      ></button>
+      ${this.renderSwitch(id, on, "schedule", L("charge_schedule"), () => this.setSchedule(id, !on))}
     </div>`;
   }
 
@@ -1802,17 +1811,9 @@ export class VolvoCarCard extends LitElement {
               <div>${L("schedule")}</div>
               ${schedule ? html`<div class="ps-small">${schedule}</div>` : nothing}
             </div>
-            <button
-              class="ps-switch ${scheduleOn ? "on" : ""}"
-              role="switch"
-              aria-checked=${scheduleOn ? "true" : "false"}
-              aria-label=${L("schedule")}
-              @click=${() =>
-                this.confirm("schedule", `${L("schedule")} ${scheduleOn ? L("off") : L("on")}`) &&
-                void this.withPending(e.charge_schedule!, () =>
-                  this.hass.callService("switch", scheduleOn ? "turn_off" : "turn_on", { entity_id: e.charge_schedule }),
-                )}
-            ></button>
+            ${this.renderSwitch(e.charge_schedule, scheduleOn, "schedule", L("schedule"), () =>
+              this.setSchedule(e.charge_schedule!, !scheduleOn),
+            )}
           </div>`
         : nothing}
       ${e.charging_switch && connected && this.hass.states[e.charging_switch] && this.hass.states[e.charging_switch].state !== "unavailable"
@@ -2883,41 +2884,19 @@ export class VolvoCarCard extends LitElement {
       color: var(--secondary-text-color);
       margin-top: 2px;
     }
-    .ctl-switch {
-      position: relative;
+    .switch-wrap {
       flex: none;
-      width: 44px;
-      height: 26px;
-      border-radius: 13px;
-      border: 0;
-      padding: 0;
-      cursor: pointer;
-      background: var(--divider-color, rgba(127, 127, 127, 0.35));
-      transition: background 0.2s;
+      display: inline-flex;
+      border-radius: 999px;
+      --switch-checked-color: var(--volvo-accent-color);
+      --switch-checked-button-color: var(--volvo-accent-color);
+      --switch-checked-track-color: var(--volvo-accent-color);
     }
-    .ctl-switch::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-      transition: transform 0.2s;
-    }
-    .ctl-switch.on {
-      background: var(--volvo-accent-color);
-    }
-    .ctl-switch.on::after {
-      transform: translateX(18px);
-    }
-    .ctl-switch.armed {
+    .switch-wrap.armed {
       outline: 2px solid #ffb020;
-      outline-offset: 2px;
+      outline-offset: 4px;
     }
-    .ctl-switch.pending {
+    .switch-wrap.pending {
       opacity: 0.5;
       pointer-events: none;
     }
