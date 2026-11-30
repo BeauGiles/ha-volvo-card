@@ -4,7 +4,7 @@ function t(t,e,i,n){var s,o=arguments.length,r=o<3?e:null===n?n=Object.getOwnPro
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const e=globalThis,i=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,n=Symbol(),s=new WeakMap;let o=class{constructor(t,e,i){if(this._$cssResult$=!0,i!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o;const e=this.t;if(i&&void 0===t){const i=void 0!==e&&1===e.length;i&&(t=s.get(e)),void 0===t&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),i&&s.set(e,t))}return t}toString(){return this.cssText}};const r=t=>new o("string"==typeof t?t:t+"",void 0,n),a=i?t=>t:t=>t instanceof CSSStyleSheet?(t=>{let e="";for(const i of t.cssRules)e+=i.cssText;return r(e)})(t):t,{is:l,defineProperty:c,getOwnPropertyDescriptor:h,getOwnPropertyNames:d,getOwnPropertySymbols:p,getPrototypeOf:u}=Object,g=globalThis,m=g.trustedTypes,f=m?m.emptyScript:"",v=g.reactiveElementPolyfillSupport,b=(t,e)=>t,y={toAttribute(t,e){switch(e){case Boolean:t=t?f:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t)}return t},fromAttribute(t,e){let i=t;switch(e){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t)}catch(t){i=null}}return i}},x=(t,e)=>!l(t,e),k={attribute:!0,type:String,converter:y,reflect:!1,useDefault:!1,hasChanged:x};
+const e=globalThis,i=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,n=Symbol(),s=new WeakMap;let o=class{constructor(t,e,i){if(this._$cssResult$=!0,i!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o;const e=this.t;if(i&&void 0===t){const i=void 0!==e&&1===e.length;i&&(t=s.get(e)),void 0===t&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),i&&s.set(e,t))}return t}toString(){return this.cssText}};const r=t=>new o("string"==typeof t?t:t+"",void 0,n),a=i?t=>t:t=>t instanceof CSSStyleSheet?(t=>{let e="";for(const i of t.cssRules)e+=i.cssText;return r(e)})(t):t,{is:l,defineProperty:c,getOwnPropertyDescriptor:h,getOwnPropertyNames:d,getOwnPropertySymbols:p,getPrototypeOf:u}=Object,g=globalThis,f=g.trustedTypes,m=f?f.emptyScript:"",v=g.reactiveElementPolyfillSupport,b=(t,e)=>t,y={toAttribute(t,e){switch(e){case Boolean:t=t?m:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t)}return t},fromAttribute(t,e){let i=t;switch(e){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t)}catch(t){i=null}}return i}},x=(t,e)=>!l(t,e),k={attribute:!0,type:String,converter:y,reflect:!1,useDefault:!1,hasChanged:x};
 /**
  * @license
  * Copyright 2017 Google LLC
@@ -41,12 +41,12 @@ const dt={attribute:!0,type:String,converter:y,reflect:!1,hasChanged:x},pt=(t=dt
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */const mt=2;class ft{constructor(t){}get _$AU(){return this._$AM._$AU}_$AT(t,e,i){this._$Ct=t,this._$AM=e,this._$Ci=i}_$AS(t,e){return this.update(t,e)}update(t,e){return this.render(...e)}}
+ */const ft=2;class mt{constructor(t){}get _$AU(){return this._$AM._$AU}_$AT(t,e,i){this._$Ct=t,this._$AM=e,this._$Ci=i}_$AS(t,e){return this.update(t,e)}update(t,e){return this.render(...e)}}
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
- */class vt extends ft{constructor(t){if(super(t),this.it=P,t.type!==mt)throw Error(this.constructor.directiveName+"() can only be used in child bindings")}render(t){if(t===P||null==t)return this._t=void 0,this.it=t;if(t===j)return t;if("string"!=typeof t)throw Error(this.constructor.directiveName+"() called with a non-string value");if(t===this.it)return this._t;this.it=t;const e=[t];return e.raw=e,this._t={_$litType$:this.constructor.resultType,strings:e,values:[]}}}vt.directiveName="unsafeHTML",vt.resultType=1;
+ */class vt extends mt{constructor(t){if(super(t),this.it=P,t.type!==ft)throw Error(this.constructor.directiveName+"() can only be used in child bindings")}render(t){if(t===P||null==t)return this._t=void 0,this.it=t;if(t===j)return t;if("string"!=typeof t)throw Error(this.constructor.directiveName+"() called with a non-string value");if(t===this.it)return this._t;this.it=t;const e=[t];return e.raw=e,this._t={_$litType$:this.constructor.resultType,strings:e,values:[]}}}vt.directiveName="unsafeHTML",vt.resultType=1;
 /**
  * @license
  * Copyright 2017 Google LLC
@@ -58,15 +58,15 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
             volvo-car-card: no battery or fuel entities configured — nothing to show.
           </div>
         </ha-card>
-      `;const n=function(t,e,i){if("ice"===i)return"idle";if(!St(t,e))return"idle";if(Ut(t,e))return"charging";const n=(xt(t,e.charging_status)||"").toLowerCase();return/schedul/.test(n)?"scheduled":/\bdone\b|complete|finished|good_to_go/.test(n)?"done":/\bidle\b|discharg|error|fault/.test(n)?"idle":"scheduled"}(this.hass,t,i),s=(t.warnings??[]).filter(t=>{return e=this.hass,i=t,"on"===e.states[i]?.state;var e,i}),o="ice"!==i&&St(this.hass,t),r="ice"!==i&&Ut(this.hass,t),a=this.headerMain(i,n),l=this.headerSub1(i,n),c=this.headerSub2(i,n),h=function(t,e,i,n){if("ice"===n){const i="locked"===xt(t,e.lock);return e.lock&&Et(t,e)&&!i?"unlocked":i?"locked":""}const s="locked"===xt(t,e.lock),o=(wt(t,e.battery)??0)>=100;return e.lock&&Et(t,e)&&!s?"unlocked":"scheduled"===i?o&&s?"locked":"scheduled":"charging"===i?"charging":s?"locked":""}(this.hass,t,n,i),d=h?zt(this.config.labels,h):"",p="charging"===n?this.chargingTimeLeft():"scheduled"===n?this.scheduleStartText():null,u="charging"===n&&[this.chargingType(),this.chargingPower()].filter(Boolean).join(" ")||null,g="%"===a.unit?this.chargeTarget(o,i):null,{style:m,frames:f}=this.carImageStyle(o),v=this.hass.themes?.darkMode??!0,b=this.effectiveBackground(v),y=(b?jt.isLightHexColor(b):null)??!v?"theme-text":"",x="ice"===i?t.distance_to_empty_tank:this.rangeFirst&&"hybrid"!==i?t.distance_to_empty_battery:"scheduled"===n||this.appHeader?t.battery:t.distance_to_empty_battery,k=l?"lightning"===l.icon?t.distance_to_empty_battery:"none"===l.icon?t.battery:t.fuel_amount:void 0,q="idle"===n||"done"===n?t.lock:t.charging_status||t.charging_connection_status,w=(b?`background:${b};`:"")+(this.accentColor()?`--volvo-accent-color:${this.accentColor()};`:"")+(this.config.fontFamily?`--volvo-font-family:${this.config.fontFamily};`:"");return L`
+      `;const n=function(t,e,i){if("ice"===i)return"idle";if(!St(t,e))return"idle";if(Ut(t,e))return"charging";const n=(xt(t,e.charging_status)||"").toLowerCase();return/schedul/.test(n)?"scheduled":/\bdone\b|complete|finished|good_to_go/.test(n)?"done":/\bidle\b|discharg|error|fault/.test(n)?"idle":"scheduled"}(this.hass,t,i),s=(t.warnings??[]).filter(t=>{return e=this.hass,i=t,"on"===e.states[i]?.state;var e,i}),o="ice"!==i&&St(this.hass,t),r="ice"!==i&&Ut(this.hass,t),a=this.headerMain(i,n),l=this.headerSub1(i,n),c=this.headerSub2(i,n),h=function(t,e,i,n){if("ice"===n){const i="locked"===xt(t,e.lock);return e.lock&&Et(t,e)&&!i?"unlocked":i?"locked":""}const s="locked"===xt(t,e.lock),o=(wt(t,e.battery)??0)>=100;return e.lock&&Et(t,e)&&!s?"unlocked":"scheduled"===i?o&&s?"locked":"scheduled":"charging"===i?"charging":s?"locked":""}(this.hass,t,n,i),d=h?zt(this.config.labels,h):"",p="charging"===n?this.chargingTimeLeft():"scheduled"===n?this.scheduleStartText():null,u="charging"===n&&[this.chargingType(),this.chargingPower()].filter(Boolean).join(" ")||null,g="%"===a.unit?this.chargeTarget(o,i):null,{style:f,frames:m}=this.carImageStyle(o),v=this.hass.themes?.darkMode??!0,b=this.effectiveBackground(v),y=(b?jt.isLightHexColor(b):null)??!v?"theme-text":"",x="ice"===i?t.distance_to_empty_tank:this.rangeFirst&&"hybrid"!==i?t.distance_to_empty_battery:"scheduled"===n||this.appHeader?t.battery:t.distance_to_empty_battery,k=l?"lightning"===l.icon?t.distance_to_empty_battery:"none"===l.icon?t.battery:t.fuel_amount:void 0,q="idle"===n||"done"===n?t.lock:t.charging_status||t.charging_connection_status,w=(b?`background:${b};`:"")+(this.accentColor()?`--volvo-accent-color:${this.accentColor()};`:"")+(this.config.fontFamily?`--volvo-font-family:${this.config.fontFamily};`:"");return L`
       <ha-card style=${w}>
         <div class="volvo-card ${!1===this.config.show_actions?"":"clickable"}" @click=${this.openActions}>
           ${r?this.renderPulse():P}
           <div
             class="car-image"
-            style=${`background:${m.background};margin-left:${m.marginLeft};margin-top:${m.marginTop};margin-bottom:${m.marginBottom};`}
+            style=${`background:${f.background};margin-left:${f.marginLeft};margin-top:${f.marginTop};margin-bottom:${f.marginBottom};`}
           ></div>
-          ${f?this.renderClimateFrames(f):o?this.renderCable():P}
+          ${m?this.renderClimateFrames(m):o?this.renderCable():P}
           <div class="header ${y}">
             ${e?L`<div class="vehicle-name">${e}</div>`:P}
             <div class="row main-row" @click=${this.moreInfoStop(x)}>
@@ -91,6 +91,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
               </div>`:P}
           ${p?L`<div class="status-right ${y}" @click=${this.moreInfoStop(t.charging_time_left)}>${p}</div>`:P}
           ${this.actionsOpen?this.renderActionsDialog(t,v):P}
+          ${this.renderConfirmHint()}
         </div>
         ${this.warningsOpen&&s.length>1?this.renderWarningList(s):P}
         ${this.config.controls?this.renderControls(t,i,n,o):P}
@@ -115,7 +116,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
         />
         <div class="ctl-slider-value">${At(n.value)}${i}</div>
       </div>
-    `:P}onLockControl(t){if(t&&!this.arm("unlock"))return;this.disarm();const e=this.ents.lock;e&&this.withPending(e,()=>this.hass.callService("lock",t?"unlock":"lock",{entity_id:e}))}onEngineControl(t){const{start_engine:e,stop_engine:i}=this.ents;if(t)return this.disarm(),void this.pressButton(i);this.arm("start")&&this.pressButton(e)}renderControls(t,e,i,n){const s=t=>zt(this.config.labels,t),o="locked"===xt(this.hass,t.lock),r=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),a=this.climateIsOn(t),l=!(!t.start_engine&&!t.stop_engine),c="on"===(h=xt(this.hass,t.engine_status))||"running"===h||"starting"===h;var h;const d=(...t)=>t.some(t=>t&&this.pendingIds.has(t)),p=d(t.lock),u=d(t.climatisation,t.start_climatisation,t.stop_climatisation),g=d(t.start_engine,t.stop_engine),m=[{id:t.flash,text:s("flash"),kind:"press"},{id:t.honk,text:s("honk"),kind:"press"},{id:t.honk_flash,text:s("honk_flash"),kind:"press"},{id:t.unlock_boot,text:s("unlock_boot"),kind:"unlock"},{id:t.air_purification,text:s("purify_air"),kind:"switch"}].filter(t=>!!t.id),f=!(!t.target_soc&&!t.charge_current_limit),v=a?this.timeLeftText(t.climate_time_left):null,b=v?`${s("climate_running")} · ${v}`:s("climate_running");let y="";if("ice"!==e)if("charging"===i){const t=this.chargeDoneAt();y=t?`${s("charge_done_at")} ${t}`:zt(this.config.labels,"charging")}else y="done"===i?s("done"):"scheduled"===i&&this.scheduleStartText()?this.scheduleStartText():s(n?"charge_plugged_in":"charge_not_plugged_in");const x="unlock"===this.armed?`${s("confirm")}: ${s("unlock")}`:"start"===this.armed?`${s("confirm")}: ${s("start_car")}`:"climate"===this.armed?`${s("confirm")}: ${s("climate")}`:"";return L`
+    `:P}onLockControl(t){if(t&&!this.arm("unlock"))return;this.disarm();const e=this.ents.lock;e&&this.withPending(e,()=>this.hass.callService("lock",t?"unlock":"lock",{entity_id:e}))}onEngineControl(t){const{start_engine:e,stop_engine:i}=this.ents;if(t)return this.disarm(),void this.pressButton(i);this.arm("start")&&this.pressButton(e)}renderControls(t,e,i,n){const s=t=>zt(this.config.labels,t),o="locked"===xt(this.hass,t.lock),r=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),a=this.climateIsOn(t),l=!(!t.start_engine&&!t.stop_engine),c="on"===(h=xt(this.hass,t.engine_status))||"running"===h||"starting"===h;var h;const d=(...t)=>t.some(t=>t&&this.pendingIds.has(t)),p=d(t.lock),u=d(t.climatisation,t.start_climatisation,t.stop_climatisation),g=d(t.start_engine,t.stop_engine),f=[{id:t.flash,text:s("flash"),kind:"press"},{id:t.honk,text:s("honk"),kind:"press"},{id:t.honk_flash,text:s("honk_flash"),kind:"press"},{id:t.unlock_boot,text:s("unlock_boot"),kind:"unlock"},{id:t.air_purification,text:s("purify_air"),kind:"switch"}].filter(t=>!!t.id),m=!(!t.target_soc&&!t.charge_current_limit),v=a?this.timeLeftText(t.climate_time_left):null,b=v?`${s("climate_running")} · ${v}`:s("climate_running");let y="";if("ice"!==e)if("charging"===i){const t=this.chargeDoneAt();y=t?`${s("charge_done_at")} ${t}`:zt(this.config.labels,"charging")}else y="done"===i?s("done"):"scheduled"===i&&this.scheduleStartText()?this.scheduleStartText():s(n?"charge_plugged_in":"charge_not_plugged_in");return L`
       <div class="controls">
         ${t.lock?L`<button
               class="ctl ${"unlock"===this.armed?"armed":""} ${p?"pending":""} ${o?"":"unlocked-glow"}"
@@ -141,7 +142,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
             >
               ${this.renderStrokeIcon('<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>')}
             </button>`:P}
-        ${m.length?L`<button
+        ${f.length?L`<button
               class="ctl ${this.moreOpen?"on":""}"
               title=${s("more")}
               aria-label=${s("more")}
@@ -150,16 +151,15 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
               ${this.renderStrokeIcon('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}
             </button>`:P}
       </div>
-      ${x?L`<div class="ctl-hint">${x}</div>`:P}
-      ${this.moreOpen&&m.length?L`<div class="ctl-more">
-            ${m.map(t=>L`<button class="chip ${this.pendingIds.has(t.id)?"pending":""}" @click=${()=>this.runExtra(t)}>
+      ${this.moreOpen&&f.length?L`<div class="ctl-more">
+            ${f.map(t=>L`<button class="chip ${this.pendingIds.has(t.id)?"pending":""}" @click=${()=>this.runExtra(t)}>
                   ${t.text}
                 </button>`)}
           </div>`:P}
       <div class="tiles">
         ${"ice"!==e?L`<div
               class="tile"
-              @click=${()=>f?this.chargeSettingsOpen=!this.chargeSettingsOpen:this.moreInfo(t.charging_status||t.battery)}
+              @click=${()=>m?this.chargeSettingsOpen=!this.chargeSettingsOpen:this.moreInfo(t.charging_status||t.battery)}
             >
               ${this.renderIcon(Mt)}
               <div class="tile-title">${s("charge")}</div>
@@ -171,7 +171,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
               <div class="tile-sub">${a?b:s("climate_not_running")}</div>
             </div>`:P}
       </div>
-      ${this.chargeSettingsOpen&&f?L`<div class="charge-settings">
+      ${this.chargeSettingsOpen&&m?L`<div class="charge-settings">
             ${this.renderSliderRow(t.target_soc,s("target_soc"),"%")}
             ${this.renderSliderRow(t.charge_current_limit,s("charge_current_limit"),"A")}
           </div>`:P}
@@ -181,7 +181,7 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
         <div class="address-title">${i}</div>
         ${n?L`<div class="address-sub">${n}</div>`:P}
       </div>
-    </div>`}renderActionsDialog(t,e){const i="locked"===xt(this.hass,t.lock),n=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),s=this.climateIsOn(t),o=e?"dark":"light";return L`
+    </div>`}renderConfirmHint(){const t=t=>zt(this.config.labels,t),e="unlock"===this.armed?t("unlock"):"start"===this.armed?t("start_car"):"climate"===this.armed?t("climate"):"";return e?L`<div class="confirm-hint" role="status">${t("confirm")}: ${e}</div>`:P}renderActionsDialog(t,e){const i="locked"===xt(this.hass,t.lock),n=!!(t.start_climatisation||t.stop_climatisation||t.climatisation),s=this.climateIsOn(t),o=e?"dark":"light";return L`
       <div
         class="actions-backdrop"
         @click=${t=>{t.stopPropagation(),this.closeActions()}}
@@ -544,11 +544,26 @@ class bt extends vt{}bt.directiveName="unsafeSVG",bt.resultType=2;const yt=(t=>(
         filter: drop-shadow(0 0 7px rgba(46, 204, 113, 0.95));
       }
     }
-    .ctl-hint {
-      text-align: center;
-      font-size: 13px;
-      padding: 6px 0 0;
+    .confirm-hint {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 9;
+      max-width: calc(100% - 32px);
+      box-sizing: border-box;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       color: #ffb020;
+      font-size: 15px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
       font-family: var(--volvo-font-family, "Hedvig Letters Sans", sans-serif);
     }
     .ctl-more {
