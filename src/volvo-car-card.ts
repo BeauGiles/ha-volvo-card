@@ -729,7 +729,8 @@ export class VolvoCarCard extends LitElement {
     const sub2 = this.headerSub2(kind, chargeState);
     const sKey = statusKey(this.hass, e, chargeState, kind);
     const status = this.isDriving() ? label(this.config.labels, "in_use") : sKey ? label(this.config.labels, sKey) : "";
-    const openings = this.openingsText(e, 2);
+    // Whatever a warning chip already names isn't repeated above the status.
+    const openings = this.openingsText(e, 2, new Set(warnings.map((w) => w.entity)));
     const timeLeft =
       chargeState === "charging" ? this.chargingTimeLeft() : chargeState === "scheduled" ? this.scheduleStartText() : null;
     const powerText =
@@ -908,9 +909,10 @@ export class VolvoCarCard extends LitElement {
 
   /** What's open, naming up to ``names`` of them: "Front right door open", "Front left door, front right door
    *  open", and the rest as a count: "Front left door, front right door open +1". "" when all are shut. */
-  private openingsText(e: VolvoCardEntities, names = 1): string {
+  private openingsText(e: VolvoCardEntities, names = 1, skip?: Set<string | undefined>): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    const roles = this.psOpenRoles(e);
+    // Openings `skip` names (those a warning chip already shows) are left out.
+    const roles = this.psOpenRoles(e).filter((r) => !skip?.has(e[r] as string | undefined));
     if (!roles.length) return "";
     // All four windows down reads as one: "All windows open".
     const allWindows = WINDOW_ROLES.every((r) => roles.includes(r));
@@ -1722,10 +1724,20 @@ export class VolvoCarCard extends LitElement {
     const open = new Set(this.psOpenRoles(e));
     const polestar2 = /polestar\s*2\b/i.test(this.model ?? "");
     const drawOpen = polestar2 && this.config.images?.show_openings !== false;
-    // Plugged in, a cable runs from the charge port on the left rear wing, as in the Polestar app.
+    // Plugged in, a cable runs from the charge port on the left rear wing, as in the Polestar app, fading out
+    // towards the ground rather than stopping at the picture's edge.
     const cable =
       polestar2 && this.vehicleKind(e) !== "ice" && isConnected(this.hass, e)
-        ? svg`<path class="ps-cable" d="M 556 336 C 562 372 600 384 720 386"></path>
+        ? svg`<defs>
+              <linearGradient id="ps-cable-fade" gradientUnits="userSpaceOnUse" x1="590" y1="0" x2="700" y2="0">
+                <stop offset="0" stop-color="#fff"></stop>
+                <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+              </linearGradient>
+              <mask id="ps-cable-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="450">
+                <rect x="0" y="0" width="800" height="450" fill="url(#ps-cable-fade)"></rect>
+              </mask>
+            </defs>
+            <path class="ps-cable" mask="url(#ps-cable-mask)" d="M 556 336 C 562 372 600 384 720 386"></path>
             <rect class="ps-plug" x="545" y="328" width="22" height="13" rx="4"></rect>`
         : nothing;
     // Picture coordinates (nose left). Top edge of the picture is the car's right side.
