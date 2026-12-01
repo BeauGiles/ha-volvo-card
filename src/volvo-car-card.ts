@@ -2754,6 +2754,15 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
+      <!-- The charge flap swung open above the plug, its dark inside showing, and the socket the plug goes into, so
+           the plug reads as plugged into the car. The rim is the car's paint where the card knows it. -->
+      <path
+        class="cable-flap"
+        d="M 347 -17 L 328 -24 Q 324 -25 324 -21 L 324 -2 Q 324 2 328 3 L 347 8 Z"
+        style=${`stroke:${this.paintColour() ?? "#d6d1c8"}`}
+      ></path>
+      <path class="cable-flap-pad" d="M 342 -13 L 331 -17 Q 329 -17.5 329 -15.5 L 329 -6 Q 329 -4 331 -3.5 L 342 0 Z"></path>
+      <ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>
       <path class="cable-body" d=${d} fill="none" stroke-width="7.5" stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
       <!-- The plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose into the port. -->
@@ -3002,6 +3011,17 @@ export class VolvoCarCard extends LitElement {
     }
     .cable .cable-shine {
       stroke: #6a6a6a;
+    }
+    .cable .cable-flap {
+      fill: #1d1d1d;
+      stroke-width: 1.6;
+      stroke-linejoin: round;
+    }
+    .cable .cable-flap-pad {
+      fill: #303030;
+    }
+    .cable .cable-socket {
+      fill: #0e0e0e;
     }
     .cable .cable-rib {
       fill: none;
