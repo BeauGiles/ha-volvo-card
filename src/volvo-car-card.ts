@@ -2784,20 +2784,21 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** The charge flap swung open above the plug, its dark inside showing, and the socket the plug goes into, so the
-   *  plug reads as plugged into the car. The rim is the car's paint where the card knows it. A CCS2 socket has the
-   *  DC pins below the Type 2 ones, so it and the flap over it are taller. */
+   *  plug reads as plugged into the car. A CCS2 plug fills the whole socket, so the socket drawn behind it is taller. */
   private renderFlap(dc: boolean): TemplateResult {
-    const rim = `stroke:${this.paintColour() ?? "#d6d1c8"}`;
-    return dc
-      ? svg`<path class="cable-flap" style=${rim}
-            d="M 349 -24 L 326 -32 Q 322 -33 322 -29 L 322 -7 Q 322 -3 326 -2 L 349 4 Z"></path>
-          <path class="cable-flap-pad" d="M 344 -20 L 329 -25 Q 327 -25.5 327 -23.5 L 327 -10 Q 327 -8 329 -7.5 L 344 -4 Z"></path>
-          <ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
-      : svg`<path class="cable-flap" style=${rim}
-            d="M 347 -17 L 328 -24 Q 324 -25 324 -21 L 324 -2 Q 324 2 328 3 L 347 8 Z"></path>
-          <path class="cable-flap-pad" d="M 342 -13 L 331 -17 Q 329 -17.5 329 -15.5 L 329 -6 Q 329 -4 331 -3.5 L 342 0 Z"></path>
-          <ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`;
+    // As on both cars: a big rounded lid hinged at the front of the port, standing out from the body. From behind you
+    // see its dark inside, with its outer face, in the car's paint, showing along the far edge.
+    const paint = this.paintColour() ?? "#d6d1c8";
+    return svg`<path class="cable-flap-face" style=${`fill:${paint}`}
+        d="M 345 -31 L 318 -39 Q 309 -41 309 -32 L 309 -4 Q 309 4 317 5 L 345 9 Z"></path>
+      <path class="cable-flap"
+        d="M 348 -29 L 322 -37 Q 313 -39 313 -30 L 313 -2 Q 313 6 321 7 L 348 11 Z"></path>
+      <path class="cable-flap-pad" d="M 341 -23 L 324 -28 Q 319 -29 319 -24 L 319 -5 Q 319 0 324 1 L 341 4 Z"></path>
+      ${dc
+        ? svg`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
+        : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}`;
   }
+
 
   /** A Type 2 (Mennekes) plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose. */
   private renderAcPlug(): TemplateResult {
@@ -3060,8 +3061,6 @@ export class VolvoCarCard extends LitElement {
     }
     .cable .cable-flap {
       fill: #1d1d1d;
-      stroke-width: 1.6;
-      stroke-linejoin: round;
     }
     .cable .cable-flap-pad {
       fill: #303030;

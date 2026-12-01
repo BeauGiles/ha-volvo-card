@@ -1230,13 +1230,12 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
       <path class="cable-body" d=${c} fill="none" stroke-width=${e?10:7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${c} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
       <g transform=${r}>${e?this.renderDcPlug():this.renderAcPlug()}</g>
-    </svg>`}renderFlap(t){const e=`stroke:${this.paintColour()??"#d6d1c8"}`;return t?G`<path class="cable-flap" style=${e}
-            d="M 349 -24 L 326 -32 Q 322 -33 322 -29 L 322 -7 Q 322 -3 326 -2 L 349 4 Z"></path>
-          <path class="cable-flap-pad" d="M 344 -20 L 329 -25 Q 327 -25.5 327 -23.5 L 327 -10 Q 327 -8 329 -7.5 L 344 -4 Z"></path>
-          <ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`:G`<path class="cable-flap" style=${e}
-            d="M 347 -17 L 328 -24 Q 324 -25 324 -21 L 324 -2 Q 324 2 328 3 L 347 8 Z"></path>
-          <path class="cable-flap-pad" d="M 342 -13 L 331 -17 Q 329 -17.5 329 -15.5 L 329 -6 Q 329 -4 331 -3.5 L 342 0 Z"></path>
-          <ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}renderAcPlug(){return G`<path class="cable-plug" d="M 279 9.2 C 286 8.6 293 7.6 300 7 L 300 17 C 293 16.4 286 15.4 279 14.8 Z"></path>
+    </svg>`}renderFlap(t){const e=this.paintColour()??"#d6d1c8";return G`<path class="cable-flap-face" style=${`fill:${e}`}
+        d="M 345 -31 L 318 -39 Q 309 -41 309 -32 L 309 -4 Q 309 4 317 5 L 345 9 Z"></path>
+      <path class="cable-flap"
+        d="M 348 -29 L 322 -37 Q 313 -39 313 -30 L 313 -2 Q 313 6 321 7 L 348 11 Z"></path>
+      <path class="cable-flap-pad" d="M 341 -23 L 324 -28 Q 319 -29 319 -24 L 319 -5 Q 319 0 324 1 L 341 4 Z"></path>
+      ${t?G`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`:G`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}`}renderAcPlug(){return G`<path class="cable-plug" d="M 279 9.2 C 286 8.6 293 7.6 300 7 L 300 17 C 293 16.4 286 15.4 279 14.8 Z"></path>
       <path class="cable-rib" d="M 284 8.9 V 15.1 M 287.5 8.5 V 15.5 M 291 8.1 V 15.9 M 294.5 7.7 V 16.3 M 298 7.3 V 16.7"></path>
       <path class="cable-plug"
         d="M 300 6.5 C 308 6 314 2 321 0 C 327 -1.5 332 -0.5 335 1.5 L 337 4 L 337 16.5 C 336 18.5 333 19.5 328 19.5 C 320 19.5 316 18 310 18 C 306 18 303 17.8 300 17.5 Z"></path>
@@ -1481,8 +1480,6 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
     }
     .cable .cable-flap {
       fill: #1d1d1d;
-      stroke-width: 1.6;
-      stroke-linejoin: round;
     }
     .cable .cable-flap-pad {
       fill: #303030;
