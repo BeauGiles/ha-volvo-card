@@ -2741,7 +2741,7 @@ export class VolvoCarCard extends LitElement {
     // an S and ends in the plug at the top right, its nose reaching a little past the frame into the car's charge
     // port. Same 340 × 232 frame as the
     // picture it replaced, so the per-model placement (cable_bottom, cable_width) still fits.
-    const d = "M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 252 22 290 12 C 305 8 315 8 322 10";
+    const d = "M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 252 22 290 12";
     return html`<svg
       class="cable"
       viewBox="0 0 340 232"
@@ -2756,11 +2756,15 @@ export class VolvoCarCard extends LitElement {
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
       <path class="cable-body" d=${d} fill="none" stroke-width="7.5" stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
+      <!-- The plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose into the port. -->
+      <path class="cable-plug" d="M 279 9.2 C 286 8.6 293 7.6 300 7 L 300 17 C 293 16.4 286 15.4 279 14.8 Z"></path>
+      <path class="cable-rib" d="M 284 8.9 V 15.1 M 287.5 8.5 V 15.5 M 291 8.1 V 15.9 M 294.5 7.7 V 16.3 M 298 7.3 V 16.7"></path>
       <path
         class="cable-plug"
-        d="M 314 3 L 334 0 Q 340 -1 343 3 L 350 9 Q 352 13 348 16 L 339 21 Q 335 23 331 21 L 317 17 Z"
+        d="M 300 6.5 C 308 6 314 2 321 0 C 327 -1.5 332 -0.5 335 1.5 L 337 4 L 337 16.5 C 336 18.5 333 19.5 328 19.5 C 320 19.5 316 18 310 18 C 306 18 303 17.8 300 17.5 Z"
       ></path>
-      <path class="cable-shine" d="M 317 5 L 336 2" stroke-width="1.2" stroke-linecap="round"></path>
+      <path class="cable-plug" d="M 337 5.5 L 346 5.5 Q 349 5.5 349 8.5 L 349 12 Q 349 15 346 15 L 337 15 Z"></path>
+      <path class="cable-shine" d="M 303 8 C 311 7 316 3.5 322 1.8 C 327 0.6 331 1 333 2" fill="none" stroke-width="1.1" stroke-linecap="round"></path>
     </svg>`;
   }
 
@@ -2998,6 +3002,14 @@ export class VolvoCarCard extends LitElement {
     }
     .cable .cable-shine {
       stroke: #6a6a6a;
+    }
+    .cable .cable-rib {
+      fill: none;
+      stroke: #555;
+      stroke-width: 0.7;
+    }
+    .light .cable .cable-rib {
+      stroke: #3a3a3a;
     }
     .light .cable .cable-body {
       stroke: #141414;
