@@ -232,6 +232,7 @@ export interface VolvoCardLabels {
   /** Polestar layout. */
   ready_to_use?: string;
   in_use?: string;
+  power?: string;
   charging_done?: string;
   cooling_to?: string;
   heating_to?: string;

@@ -527,10 +527,12 @@ labels:
 - Charge and range in large type top left, over a bar filled to the charge level (with a mark at the charge limit),
   the car's name, and a line saying what it's doing: "Ready to use", "Plugged in", "Charging · done at 14:20",
   "Charging done", or "Cooling to 22°C" while climate runs (from `climate_target_temperature` when the car has it,
-  else 22; "Heating to" when it's colder outside).
+  else 22; "Heating to" when it's colder outside). While charging, the battery and range turn the accent colour and
+  the name and status give way to when it'll be done and the charging power, as in the app.
 - The car from above on the right, nose up (`exterior_top_transparent`, or `images.views.parked`). On a Polestar 2,
   open doors are drawn swung out in the accent colour, open windows as a line along the glass, and an open boot or
-  bonnet as a bar across its end. Until the picture loads, a large faint model number stands in for it, like the app.
+  bonnet filled in whole; plugged in, a charging cable hangs from the charge port. In use, lane markings slide past
+  either side of the car. Until the picture loads, a large faint model number stands in for it, like the app.
 - Four square tiles: Exterior (locked or unlocked, or what's open), Climate (time left; "Starting", then
   "Initializing" once the car has the request), Charge (the charge limit, or when charging will finish) and
   Location (the address or zone, with the outside temperature). A tile goes solid accent when it needs a look: the

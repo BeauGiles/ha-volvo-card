@@ -34,6 +34,7 @@ export const DEFAULT_LABELS: TextLabels = {
   climate_failed_warning: "Climate didn't start",
   ready_to_use: "Ready to use",
   in_use: "In use",
+  power: "Power",
   charging_done: "Charging done",
   cooling_to: "Cooling to",
   heating_to: "Heating to",

@@ -1686,8 +1686,8 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** The Polestar 2's overhead picture turned nose-up, with whatever is open drawn over it in the accent colour:
-   *  doors swung out from their hinges, open windows as a line along the glass, the boot as a bar across its end
-   *  and the whole bonnet filled in. The positions fit Polestar's own `exterior_top_transparent` picture of the
+   *  doors swung out from their hinges, open windows as a line along the glass, and the whole boot or bonnet filled
+   *  in. The positions fit Polestar's own `exterior_top_transparent` picture of the
    *  Polestar 2 (nose left, 4898 × 2756, drawn here at 800 × 450); other cars get the picture without the drawing. */
   private renderPsCar(e: VolvoCardEntities, page = false, top = false): TemplateResult {
     const url = top ? this.topPicture() : this.psPicture();
@@ -1699,7 +1699,14 @@ export class VolvoCarCard extends LitElement {
     const topView = top || /exterior_top/.test(this.config.images?.views?.parked ?? "exterior_top_transparent");
     if (!topView) return html`${placeholder}<img class=${loaded ? "" : "hidden"} src=${url} alt="" @load=${onLoad} />`;
     const open = new Set(this.psOpenRoles(e));
-    const drawOpen = /polestar\s*2\b/i.test(this.model ?? "") && this.config.images?.show_openings !== false;
+    const polestar2 = /polestar\s*2\b/i.test(this.model ?? "");
+    const drawOpen = polestar2 && this.config.images?.show_openings !== false;
+    // Plugged in, a cable runs from the charge port on the left rear wing, as in the Polestar app.
+    const cable =
+      polestar2 && this.vehicleKind(e) !== "ice" && isConnected(this.hass, e)
+        ? svg`<path class="ps-cable" d="M 556 336 C 562 372 600 384 720 386"></path>
+            <rect class="ps-plug" x="545" y="328" width="22" height="13" rx="4"></rect>`
+        : nothing;
     // Picture coordinates (nose left). Top edge of the picture is the car's right side.
     const door = (x: number, len: number, right: boolean) =>
       svg`<rect class="ps-open" x=${x} y=${right ? 113 : 328} width=${len} height="9" rx="4"
@@ -1716,7 +1723,9 @@ export class VolvoCarCard extends LitElement {
           ${open.has("window_fr") ? win(330, 410, true) : nothing}
           ${open.has("window_rl") ? win(435, 505, false) : nothing}
           ${open.has("window_rr") ? win(435, 505, true) : nothing}
-          ${open.has("tailgate") ? svg`<path class="ps-open-line" d="M 640 150 Q 668 225 640 300"></path>` : nothing}
+          ${open.has("tailgate")
+            ? svg`<path class="ps-open-area" d="M 540 151 L 612 149 Q 657 152 659 225 Q 657 298 612 301 L 540 299 Q 533 225 540 151 Z"></path>`
+            : nothing}
           ${open.has("hood")
             ? svg`<path class="ps-open-area" d="M 268 141 Q 248 225 268 309 L 168 312 Q 122 302 126 225 Q 122 148 168 138 Z"></path>`
             : nothing}`
@@ -1731,7 +1740,7 @@ export class VolvoCarCard extends LitElement {
       >
         <g transform="translate(450 0) rotate(90)">
           <image href=${url} x="0" y="0" width="800" height="450" @load=${onLoad}></image>
-          ${marks}
+          ${cable}${marks}
         </g>
       </svg>`;
   }
@@ -1894,15 +1903,22 @@ export class VolvoCarCard extends LitElement {
       <span class="ps-dots" aria-hidden="true">···</span>
       <div class="ps-tile-icon">${icon}${corner}</div>
     </button>`;
+    // Charging, the app swaps the name and status for when it'll be done and at what power.
+    const doneAt = charging ? this.chargeDoneAt() : null;
+    const power = charging ? this.chargingPower() : null;
+    const chargeFacts = [
+      ...(doneAt ? [[L("done"), doneAt, e.charging_time_left]] : []),
+      ...(power ? [[L("power"), power, e.charging_power]] : []),
+    ] as [string, string, string | undefined][];
     // The tile has room for the street only; its page shows the rest.
     const place = this.psPlace(e).split(",")[0];
     const outside = this.psOutside(e);
     return html`
       <div class="ps-top">
         <div class="ps-stats" @click=${() => this.moreInfo(e.battery)}>
-          ${soc !== undefined ? html`<div class="ps-big">${round(soc)}%</div>` : nothing}
+          ${soc !== undefined ? html`<div class="ps-big ${charging ? "charging" : ""}">${round(soc)}%</div>` : nothing}
           ${range !== undefined
-            ? html`<div class="ps-big">${this.int(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>`
+            ? html`<div class="ps-big ${charging ? "charging" : ""}">${this.int(range)} ${distanceUnit(this.hass, e.distance_to_empty_battery)}</div>`
             : nothing}
           ${soc !== undefined
             ? html`<div class="ps-bar">
@@ -1920,11 +1936,26 @@ export class VolvoCarCard extends LitElement {
               this.psOpen("car");
             }}
           >
-            ${this.config.name ? html`<div class="ps-name">${this.config.name}</div>` : nothing}
-            <div class="ps-status">${this.offlineText(e) ?? this.psStatus(e, chargeState, connected)}</div>
+            ${chargeFacts.length
+              ? chargeFacts.map(
+                  ([k, v, id]) =>
+                    html`<div class="ps-fact" @click=${this.moreInfoStop(id)}>
+                      <div class="ps-name">${k}</div>
+                      <div class="ps-status">${v}</div>
+                    </div>`,
+                )
+              : html`${this.config.name ? html`<div class="ps-name">${this.config.name}</div>` : nothing}
+                  <div class="ps-status">${this.offlineText(e) ?? this.psStatus(e, chargeState, connected)}</div>`}
           </div>
         </div>
-        <div class="ps-car" @click=${() => this.psOpen("exterior")}>${this.renderPsCar(e)}</div>
+        <div class="ps-car" @click=${() => this.psOpen("exterior")}>
+          ${this.isDriving()
+            ? html`<div class="road ps-road" aria-hidden="true">
+                ${[-0.5, 0.5].map((at) => html`<div class="lane" style=${`--at:${at}`}></div>`)}
+              </div>`
+            : nothing}
+          ${this.renderPsCar(e)}
+        </div>
         ${this.renderConfirmHint()}
       </div>
       ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
@@ -2807,6 +2838,14 @@ export class VolvoCarCard extends LitElement {
       pointer-events: none;
     }
     /* Volvo's own overhead picture sits further left and is wider (TOP_VIEW_FIT). */
+    /* The Polestar layout: the road fills the picture's half of the card, a lane line either side of the car. */
+    .road.ps-road {
+      --car-x: 50%;
+      --lane-w: 78%;
+      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 85%, transparent);
+      mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 85%, transparent);
+      z-index: 0;
+    }
     .road.volvo {
       --car-x: 69%;
       --lane-w: 38%;

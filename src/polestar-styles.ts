@@ -51,6 +51,12 @@ export const polestarStyles = css`
     letter-spacing: -0.01em;
     white-space: nowrap;
   }
+  .ps-big.charging {
+    color: var(--volvo-accent-color);
+  }
+  .ps-fact + .ps-fact {
+    margin-top: 8px;
+  }
   .ps-bar {
     position: relative;
     height: 26px;
@@ -135,6 +141,21 @@ export const polestarStyles = css`
   .ps-open {
     fill: var(--volvo-accent-color);
     stroke: none;
+  }
+  .ps-cable {
+    fill: none;
+    stroke: #5c5c5c;
+    stroke-width: 6;
+    stroke-linecap: round;
+  }
+  .ps-plug {
+    fill: #444;
+  }
+  .light .ps-cable {
+    stroke: #3a3a3a;
+  }
+  .light .ps-plug {
+    fill: #2a2a2a;
   }
   .ps-open-area {
     fill: var(--volvo-accent-color);
