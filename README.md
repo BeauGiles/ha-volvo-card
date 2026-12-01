@@ -453,7 +453,7 @@ and the range-unit, `Unlocked` and dialog fixes come from that fork too.
 
 ## Cable & pulse overlay (per-model tuning)
 
-The charge cable image and the charging-pulse glow are both positioned as an overlay on top of the
+The charge cable (drawn as an SVG, so it stays sharp at any size) and the charging-pulse glow are both positioned as an overlay on top of the
 car photo, but the charge port isn't in the same spot on every car's crop — so the same fixed
 position doesn't line up for every model. The card handles this two ways, and you can use either or
 both:
@@ -479,7 +479,7 @@ both:
    ```yaml
    overlay:
      cable_bottom: 22px   # distance from the bottom of the card
-     cable_width: 58%     # cable image width, as % of card width
+     cable_width: 58%     # cable width, as % of card width
      pulse_left: 60%      # pulse glow anchor, as % of card width
      pulse_top: 59%       # pulse glow anchor, as % of card height
    ```
