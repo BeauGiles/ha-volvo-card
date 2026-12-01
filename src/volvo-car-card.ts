@@ -639,9 +639,12 @@ export class VolvoCarCard extends LitElement {
       };
     }
     const size = connected ? "185% 100%" : "182% 100%";
-    const marginLeft = connected ? "-60px" : "-48px";
-    const marginTop = connected ? "-34px" : "-10px";
-    const marginBottom = connected ? "-30px" : "-30px";
+    // Margins as a share of the card's width (percentage margins always are), so the picture grows with the card
+    // just as the cable overlay does and the plug stays on the charge port at any card size. These are the pixel
+    // margins the pictures were lined up with, on a 340px card.
+    const marginLeft = connected ? "-17.65%" : "-14.12%";
+    const marginTop = connected ? "-10%" : "-2.94%";
+    const marginBottom = "-8.82%";
 
     return {
       style: {
