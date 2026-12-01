@@ -830,7 +830,7 @@ export class VolvoCarCard extends LitElement {
           </div>
           ${this.renderTopChips(e, warnings)}
           ${status || openings
-            ? html`<div class="status ${overlayClass}">
+            ? html`<div class="status ${overlayClass} ${overhead ? "beside-car" : ""}">
                 ${openings ? html`<div class="status-open">${openings}</div>` : nothing}
                 ${status ? html`<span @click=${this.moreInfoStop(statusEntity)}>${status}</span>` : nothing}
                 ${powerText
@@ -3559,6 +3559,14 @@ export class VolvoCarCard extends LitElement {
     .status-open {
       font-size: 15px;
       margin-bottom: 2px;
+    }
+    /* The overhead car stands on the right, and an open door swings out to about the middle of the card: keep the
+       text to its left, wrapping onto a second line rather than running under the car. */
+    .status.beside-car {
+      max-width: 44%;
+    }
+    .status.beside-car > span {
+      white-space: nowrap;
     }
 
     /* No photo, or light theme: fall back to plain black/dark-grey text

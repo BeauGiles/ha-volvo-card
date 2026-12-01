@@ -736,7 +736,7 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
                 </div>`:W}
           </div>
           ${this.renderTopChips(t,a)}
-          ${g||m?D`<div class="status ${I}">
+          ${g||m?D`<div class="status ${I} ${w?"beside-car":""}">
                 ${m?D`<div class="status-open">${m}</div>`:W}
                 ${g?D`<span @click=${this.moreInfoStop(H)}>${g}</span>`:W}
                 ${v?D`<span @click=${this.moreInfoStop(t.charging_power)}> · ${v}</span>`:W}
@@ -2025,6 +2025,14 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
     .status-open {
       font-size: 15px;
       margin-bottom: 2px;
+    }
+    /* The overhead car stands on the right, and an open door swings out to about the middle of the card: keep the
+       text to its left, wrapping onto a second line rather than running under the car. */
+    .status.beside-car {
+      max-width: 44%;
+    }
+    .status.beside-car > span {
+      white-space: nowrap;
     }
 
     /* No photo, or light theme: fall back to plain black/dark-grey text
