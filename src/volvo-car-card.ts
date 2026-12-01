@@ -2738,7 +2738,8 @@ export class VolvoCarCard extends LitElement {
   private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
     // Drawn rather than a picture so it stays sharp at any size: the cable lies on the ground at the left, rises in
-    // an S and ends in the plug at the top right, where it meets the car's charge port. Same 340 × 232 frame as the
+    // an S and ends in the plug at the top right, its nose reaching a little past the frame into the car's charge
+    // port. Same 340 × 232 frame as the
     // picture it replaced, so the per-model placement (cable_bottom, cable_width) still fits.
     const d = "M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 252 22 290 12 C 305 8 315 8 322 10";
     return html`<svg
@@ -2755,8 +2756,11 @@ export class VolvoCarCard extends LitElement {
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
       <path class="cable-body" d=${d} fill="none" stroke-width="7.5" stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
-      <path class="cable-plug" d="M 316 4 L 330 1 Q 337 0 337 7 L 336 16 Q 335 21 330 20 L 319 17 Z"></path>
-      <path class="cable-shine" d="M 318 6 L 331 3" stroke-width="1.2" stroke-linecap="round"></path>
+      <path
+        class="cable-plug"
+        d="M 314 3 L 334 0 Q 340 -1 343 3 L 350 9 Q 352 13 348 16 L 339 21 Q 335 23 331 21 L 317 17 Z"
+      ></path>
+      <path class="cable-shine" d="M 317 5 L 336 2" stroke-width="1.2" stroke-linecap="round"></path>
     </svg>`;
   }
 

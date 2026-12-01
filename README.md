@@ -491,7 +491,7 @@ To find the right values for your own car: open your dashboard's browser dev too
 inspector until the cable lines up with the charge port and the pulse glow sits behind it. Whatever
 values you land on are exactly what goes into `overlay` above.
 
-Give `cable_bottom` as a percentage too (of the card's height, e.g. `13.2%`) rather than pixels: the card is
+Give `cable_bottom` as a percentage too (of the card's height, e.g. `14.2%`) rather than pixels: the card is
 square, so all-percentage values stay lined up on a phone and on a wide dashboard. To move the plug, change
 `cable_bottom` and `pulse_top` by the same amount (up or down), or `cable_width` and `pulse_left` together
 (left or right; a wider cable also sits slightly higher).

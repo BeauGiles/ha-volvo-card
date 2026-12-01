@@ -35,16 +35,16 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
   // Measured on an XC40 Recharge (rear view from Volvo C3's Car images sensor): the plug meets the left rear
   // wing at the tail light. All percentages, so it lines up at any card size.
   xc40: {
-    cable_bottom: "13.2%",
-    cable_width: "60%",
+    cable_bottom: "14.2%",
+    cable_width: "58.6%",
     pulse_left: "61%",
     pulse_top: "49%",
   },
   // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
   // just below the door handle, beside the tail light.
   "polestar 2": {
-    cable_bottom: "26.7%",
-    cable_width: "49%",
+    cable_bottom: "28%",
+    cable_width: "47.3%",
     pulse_left: "50.5%",
     pulse_top: "44.5%",
   },
