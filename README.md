@@ -1,55 +1,45 @@
-# Volvo Car Card — Volvo C3 fork
+# Volvo Car Card
 
-> **This is a fork of [RafalSzy/ha-volvo-card](https://github.com/RafalSzy/ha-volvo-card)** (itself a fork of
-> [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)), with support for the
-> [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) integration: the car's own pictures straight from its
-> **Car images** sensor (no template sensor, no image service), the car's paint as the card's accent colour,
-> a fuel level sensor in %, and its engine remote start status. With either C3 integration the card can set itself
-> up from the car's device (`device:`), and shows warnings, the charge target, when a scheduled charge starts,
-> AC/DC, and how long climate has left. It also works with the
-> [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) integration and its Car images sensor. See
-> [Using Volvo C3](#using-volvo-c3-instead-of-the-official-volvo-integration) and
-> [Using Polestar C3](#using-polestar-c3). Without these options the card behaves exactly as RafalSzy's fork,
-> described below.
->
-> **Install:** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/BeauGiles/ha-volvo-card`,
-> category *Dashboard*.
+A Home Assistant dashboard card for Volvo and Polestar cars, made for the
+[Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) and [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3)
+integrations. It shows the car the way the Volvo and Polestar apps do: the car's own pictures, battery and range,
+what's open, charging, climate, warnings and the main controls.
 
+<img src="assets/screenshot-xc40.jpg" alt="Two Volvo layout cards for an XC40: charging from behind with the cable plugged in, and the overhead view with a door and the boot open" width="560">
 
-> **RafalSzy's fork of [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)**
-> is kept for a 2025 Volvo XC60 T6 PHEV and adds an optional layout that matches the
-> Volvo Cars app. Everything else is identical to upstream, and the defaults are unchanged:
-> without the new options the card behaves exactly like the original.
->
-> <img src="assets/app-style-card.png" alt="Volvo Car Card with app-style header, controls, tiles and address row (Polish labels)" width="360">
->
-> *2025 XC60 PHEV while charging: `header: app`, `controls: true`, `location_address`, with Polish labels. The address is a placeholder.*
->
-> **What this fork adds**
->
-> | option | what it does |
-> |---|---|
-> | `header: app` | Battery-first header like the Volvo Cars app. A hybrid always shows battery %, electric range and fuel range, **also while charging** (upstream hides the battery and shows total range + fuel % while charging). |
-> | `entities.charging_time_left` | While charging, shows the remaining time on the right of the status line, e.g. `1 h 17 min left`. Point it at the integration's `estimated_charging_time` sensor. |
-> | `labels.electric` / `fuel` / `fuel_level` / `time_left` | Makes the header lines translatable, like the existing status labels. |
-> | `controls: true` | The Volvo Cars app controls under the car: lock/unlock, climate, remote start and a "…" menu (flash / honk). Also adds **Charge** ("Done at 19:58") and **Climate** tiles. Every command needs a second tap to confirm. |
-> | `entities.location_address` | An address row under the card like the app ("Ks. Budkiewicza 28A, Ząbki · Last parked today at 17:08"), from any sensor holding an address (+ optional `parked_since` attribute). |
-> | `labels.minutes` + `locale` | Proper plural forms for the minutes left, e.g. Polish "1 minuta / 2 minuty / 50 minut". |
->
-> Sections marked **"added in this fork"** below are not in the original repository; everything else is the original README.
->
-> Full description: [App-style header](#app-style-header-optional--added-in-this-fork) and [Controls and tiles](#controls-and-tiles-optional--added-in-this-fork) and [Address row](#address-row-optional--added-in-this-fork) below.
->
-> **Status:** the header and charging time are proposed upstream in [ruudmens/ha-volvo-card#8](https://github.com/ruudmens/ha-volvo-card/pull/8). The controls exist only in this fork for now.
-> If it is merged, this fork is no longer needed. Switch back to the original repository in HACS.
->
-> **Install (RafalSzy's fork):** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/RafalSzy/ha-volvo-card`,
-> category *Dashboard*. HACS then takes updates only from that fork, never from upstream.
->
-> **Keeping up with upstream** (in a local clone):
-> `git fetch upstream && git merge upstream/main && npm run build`, then commit and push to `main`.
-> HACS will offer the update.
+<img src="assets/screenshot-polestar-2.jpg" alt="Polestar 2 cards: the Polestar layout while charging with Done and Power, and the Volvo layout with a door and a window drawn open in orange" width="560">
 
+**Install:** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/BeauGiles/ha-volvo-card`, category
+*Dashboard*. Then add the card and pick your car, in the visual editor or in YAML:
+
+```yaml
+type: custom:volvo-car-card
+device: lock.xc40_lock   # any entity of the car, or its device id
+```
+
+## What it does
+
+- **Two layouts.** The Volvo app look (the default) with a control bar and Charge and Climate tiles, or
+  `layout: polestar`: the Polestar app's big charge and range, the car from above, and four tiles that each open
+  a page (Exterior, Climate, Charge, Location).
+- **The car's own pictures** from the integration's Car images sensor, in your car's colour: from the side when
+  parked, from behind when plugged in.
+- **What's open.** An open door, window, boot, bonnet or sunroof switches to the overhead view with it drawn
+  open, built from Volvo's own picture layers. The XC40 adds orange lines for the bonnet and boot, and a Polestar 2
+  is drawn with its openings in orange.
+- **In use.** While the car is being driven it drives up a road, nose first, with the lane markings sliding past.
+- **Charging.** The cable and a charging glow, the charge target, the time left and when it'll be done, the power,
+  AC or DC, and when a scheduled charge starts.
+- **Climate.** Start and stop, time left, and the Volvo app's heating and cooling animation (`views.climate: app`).
+- **Warnings.** Chips for warnings and anything left open too long, and a maintenance banner you can dismiss.
+- **Controls.** Lock, climate, and a "…" menu (Flash, honk and more), each asking for a second tap to confirm.
+- **Offline.** "Car offline · seen 2 h ago" while the car is offline, so old readings aren't taken for live ones.
+- **Your look.** The Volvo app's orange or Polestar orange, or your car's paint colour; the theme's background,
+  the paint's, or your own; your own font. Light and dark.
+- **Visual editor** for the common settings; everything else stays in YAML.
+
+It also works with Home Assistant's official Volvo integration, as the card it's forked from did; see
+[Where this card comes from](#where-this-card-comes-from).
 
 ## Set up from the car's device (Volvo C3 and Polestar C3)
 
@@ -955,6 +945,46 @@ automatically since you're no longer depending on it after the download.
 
 If you don't want to set any of this up, just omit `images` from the card config (or point
 `fallback` at a static image you host yourself) — everything else still works.
+
+## Where this card comes from
+
+This card started as a fork of [RafalSzy/ha-volvo-card](https://github.com/RafalSzy/ha-volvo-card), itself a fork
+of [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card). Their options still work, so a card set up
+for either behaves the same here. RafalSzy's notes on what that fork added:
+
+> **RafalSzy's fork of [ruudmens/ha-volvo-card](https://github.com/ruudmens/ha-volvo-card)**
+> is kept for a 2025 Volvo XC60 T6 PHEV and adds an optional layout that matches the
+> Volvo Cars app. Everything else is identical to upstream, and the defaults are unchanged:
+> without the new options the card behaves exactly like the original.
+>
+> <img src="assets/app-style-card.png" alt="Volvo Car Card with app-style header, controls, tiles and address row (Polish labels)" width="360">
+>
+> *2025 XC60 PHEV while charging: `header: app`, `controls: true`, `location_address`, with Polish labels. The address is a placeholder.*
+>
+> **What this fork adds**
+>
+> | option | what it does |
+> |---|---|
+> | `header: app` | Battery-first header like the Volvo Cars app. A hybrid always shows battery %, electric range and fuel range, **also while charging** (upstream hides the battery and shows total range + fuel % while charging). |
+> | `entities.charging_time_left` | While charging, shows the remaining time on the right of the status line, e.g. `1 h 17 min left`. Point it at the integration's `estimated_charging_time` sensor. |
+> | `labels.electric` / `fuel` / `fuel_level` / `time_left` | Makes the header lines translatable, like the existing status labels. |
+> | `controls: true` | The Volvo Cars app controls under the car: lock/unlock, climate, remote start and a "…" menu (Flash, honk). Also adds **Charge** ("Done at 19:58") and **Climate** tiles. Every command needs a second tap to confirm. |
+> | `entities.location_address` | An address row under the card like the app ("Ks. Budkiewicza 28A, Ząbki · Last parked today at 17:08"), from any sensor holding an address (+ optional `parked_since` attribute). |
+> | `labels.minutes` + `locale` | Proper plural forms for the minutes left, e.g. Polish "1 minuta / 2 minuty / 50 minut". |
+>
+> Sections marked **"added in this fork"** below are not in the original repository; everything else is the original README.
+>
+> Full description: [App-style header](#app-style-header-optional--added-in-this-fork) and [Controls and tiles](#controls-and-tiles-optional--added-in-this-fork) and [Address row](#address-row-optional--added-in-this-fork) below.
+>
+> **Status:** the header and charging time are proposed upstream in [ruudmens/ha-volvo-card#8](https://github.com/ruudmens/ha-volvo-card/pull/8). The controls exist only in this fork for now.
+> If it is merged, this fork is no longer needed. Switch back to the original repository in HACS.
+>
+> **Install (RafalSzy's fork):** HACS → Frontend → ⋮ → Custom repositories → `https://github.com/RafalSzy/ha-volvo-card`,
+> category *Dashboard*. HACS then takes updates only from that fork, never from upstream.
+>
+> **Keeping up with upstream** (in a local clone):
+> `git fetch upstream && git merge upstream/main && npm run build`, then commit and push to `main`.
+> HACS will offer the update.
 
 ## Development
 
