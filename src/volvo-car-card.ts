@@ -832,8 +832,10 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** "Car offline · seen 2 h ago" while the car is offline (its Online/Available sensor is off, or the
-   *  Connection sensor says since when), so old readings aren't taken for live ones. Null while online. */
+   *  Connection sensor says since when), so old readings aren't taken for live ones. Null while online, and
+   *  while the car is being driven: it often drops offline then, and the card already shows it in use. */
   private offlineText(e: VolvoCardEntities): string | null {
+    if (this.isDriving()) return null;
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const since = getAttr(this.hass, e.connection, "offline_since") ?? getAttr(this.hass, e.online, "last_seen");
     const offline = getState(this.hass, e.online) === "off" || !!getAttr(this.hass, e.connection, "offline_since");
@@ -1684,9 +1686,9 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** The Polestar 2's overhead picture turned nose-up, with whatever is open drawn over it in the accent colour:
-   *  doors swung out from their hinges, open windows as a line along the glass, the boot and bonnet as a bar
-   *  across their end. The positions fit Polestar's own `exterior_top_transparent` picture of the Polestar 2
-   *  (nose left, 4898 × 2756, drawn here at 800 × 450); other cars get the picture without the drawing. */
+   *  doors swung out from their hinges, open windows as a line along the glass, the boot as a bar across its end
+   *  and the whole bonnet filled in. The positions fit Polestar's own `exterior_top_transparent` picture of the
+   *  Polestar 2 (nose left, 4898 × 2756, drawn here at 800 × 450); other cars get the picture without the drawing. */
   private renderPsCar(e: VolvoCardEntities, page = false, top = false): TemplateResult {
     const url = top ? this.topPicture() : this.psPicture();
     const numeral = this.psNumeral();
@@ -1715,7 +1717,9 @@ export class VolvoCarCard extends LitElement {
           ${open.has("window_rl") ? win(435, 505, false) : nothing}
           ${open.has("window_rr") ? win(435, 505, true) : nothing}
           ${open.has("tailgate") ? svg`<path class="ps-open-line" d="M 640 150 Q 668 225 640 300"></path>` : nothing}
-          ${open.has("hood") ? svg`<path class="ps-open-line" d="M 150 150 Q 118 225 150 300"></path>` : nothing}`
+          ${open.has("hood")
+            ? svg`<path class="ps-open-area" d="M 268 141 Q 248 225 268 309 L 168 312 Q 122 302 126 225 Q 122 148 168 138 Z"></path>`
+            : nothing}`
       : nothing;
     // Turned a quarter clockwise: (x, y) -> (450 - y, x), so the nose points up and the car's left is on the left.
     return html`${placeholder}<svg
