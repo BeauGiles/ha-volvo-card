@@ -107,9 +107,11 @@ function failReason(err: unknown): string {
 }
 
 /** Where the charge port sits relative to where the plug was first drawn (cable frame units), and its turn. */
-const PORT_SHIFT_X = -42;
+const PORT_SHIFT_X = -36;
 const PORT_SHIFT_Y = 22;
 const PORT_ANGLE = 12;
+/** The flap and socket lean further, top towards the front of the car, to lie against the body as it curves in. */
+const PORT_FACE_TILT = 14;
 
 @customElement("volvo-car-card")
 export class VolvoCarCard extends LitElement {
@@ -2777,7 +2779,7 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      <g transform=${portTransform}>${this.renderFlap(dc)}</g>
+      <g transform=${`${portTransform} rotate(${PORT_FACE_TILT} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
       <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>

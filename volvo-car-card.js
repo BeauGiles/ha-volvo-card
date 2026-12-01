@@ -1213,7 +1213,7 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
     </svg>`}renderClimateFrames(t){const e=1*t.length;return D`${t.map((i,s)=>D`<div
           class="car-image climate-frame ${0===s?"first":""}"
           style=${`background:url('${i}') ${ae} no-repeat transparent;animation-duration:${e}s;animation-delay:${1*(s-t.length)}s;`}
-        ></div>`)}`}renderCable(){const t=Kt(this.model,this.config.overlay),e="DC"===this.chargingType(),i=-42,s=22,n=12,o=349,a=10.5,r=`translate(${i} ${s}) rotate(${n} ${o} ${a})`,l=(t,e)=>{const r=n*Math.PI/180,[l,c]=[t-o,e-a],d=o+l*Math.cos(r)-c*Math.sin(r)+i,h=a+l*Math.sin(r)+c*Math.cos(r)+s;return`${d.toFixed(1)} ${h.toFixed(1)}`},c=`M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${l(252,22)} ${l(290,12)}`;return D`<svg
+        ></div>`)}`}renderCable(){const t=Kt(this.model,this.config.overlay),e="DC"===this.chargingType(),i=-36,s=22,n=12,o=349,a=10.5,r=`translate(${i} ${s}) rotate(${n} ${o} ${a})`,l=(t,e)=>{const r=n*Math.PI/180,[l,c]=[t-o,e-a],d=o+l*Math.cos(r)-c*Math.sin(r)+i,h=a+l*Math.sin(r)+c*Math.cos(r)+s;return`${d.toFixed(1)} ${h.toFixed(1)}`},c=`M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${l(252,22)} ${l(290,12)}`;return D`<svg
       class="cable"
       viewBox="0 0 340 232"
       aria-hidden="true"
@@ -1225,7 +1225,7 @@ class xt extends yt{}xt.directiveName="unsafeSVG",xt.resultType=2;const wt=(t=>(
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      <g transform=${r}>${this.renderFlap(e)}</g>
+      <g transform=${`${r} rotate(14 ${o} ${a})`}>${this.renderFlap(e)}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
       <path class="cable-body" d=${c} fill="none" stroke-width=${e?10:7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${c} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
