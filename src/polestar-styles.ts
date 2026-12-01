@@ -136,6 +136,10 @@ export const polestarStyles = css`
     fill: var(--volvo-accent-color);
     stroke: none;
   }
+  .ps-open-area {
+    fill: var(--volvo-accent-color);
+    opacity: 0.8;
+  }
   .ps-open-line {
     stroke: var(--volvo-accent-color);
     stroke-width: 7;

@@ -120,7 +120,8 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
   hours, the badge says "Charging change failed" (`charging_error`).
 - **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken
-  for live ones (`online`, Volvo C3's Online or Polestar C3's Available sensor, and `connection` for since when).
+  for live ones (`online`, Volvo C3's Online or Polestar C3's Available sensor, and `connection` for since when). Not while it's being driven, when it often drops offline: then the
+  card shows it in use.
 - **Cabin air.** While air purification runs, a chip shows the cabin's PM2.5: "Air 7 µg/m³" (`air_quality`).
 - **The car's model** comes from its device (Volvo C3 shows "XC40 (2023)", read as "XC40"), so `model:` is only needed
   to override it. With the Vehicle info sensor turned on (both integrations leave it off), the card also reads the
