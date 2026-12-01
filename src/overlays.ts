@@ -11,6 +11,10 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
   cable_width: "54%",
   pulse_left: "56%",
   pulse_top: "48%",
+  port_x: 0,
+  port_y: 0,
+  port_angle: 0,
+  port_tilt: 0,
 };
 
 /**
@@ -39,6 +43,10 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     cable_width: "58.6%",
     pulse_left: "61%",
     pulse_top: "49%",
+    port_x: -19,
+    port_y: -2,
+    port_angle: 12,
+    port_tilt: 14,
   },
   // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
   // just below the door handle, beside the tail light.
@@ -47,6 +55,10 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     cable_width: "47.3%",
     pulse_left: "50.5%",
     pulse_top: "44.5%",
+    port_x: -32,
+    port_y: 18,
+    port_angle: 12,
+    port_tilt: 22,
   },
 };
 

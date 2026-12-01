@@ -476,7 +476,7 @@ both:
    The name is forgiving: case, spaces, underscores and dashes are ignored, so `Polestar 2`,
    `polestar_2` and `Polestar2` all match. `P2` also works for the Polestar 2, and `XC40 Recharge`
    and `EX40` use the XC40 preset.
-2. **Manual override.** Set any of the four `overlay` values yourself — this takes precedence over
+2. **Manual override.** Set any of the `overlay` values yourself — this takes precedence over
    whatever the `model` preset (or the default) would otherwise use, so you can fix it immediately
    without waiting on a preset:
    ```yaml
@@ -485,6 +485,10 @@ both:
      cable_width: 58%     # cable width, as % of card width
      pulse_left: 60%      # pulse glow anchor, as % of card width
      pulse_top: 59%       # pulse glow anchor, as % of card height
+     port_x: -19          # moves the flap, socket and plug right (+) or left (-), in drawing units
+     port_y: -2           # ... and down (+) or up (-); the cable bends to meet them
+     port_angle: 12       # turns the plug and port clockwise, in degrees
+     port_tilt: 14        # leans the flap and socket further, so they lie against the body
    ```
 
 To find the right values for your own car: open your dashboard's browser dev tools, select the
@@ -495,7 +499,9 @@ values you land on are exactly what goes into `overlay` above.
 Give `cable_bottom` as a percentage too (of the card's height, e.g. `14.2%`) rather than pixels: the card is
 square, so all-percentage values stay lined up on a phone and on a wide dashboard. To move the plug, change
 `cable_bottom` and `pulse_top` by the same amount (up or down), or `cable_width` and `pulse_left` together
-(left or right; a wider cable also sits slightly higher).
+(left or right; a wider cable also sits slightly higher). For small moves of the plug alone, onto the body
+beside the tail light, use `port_x` and `port_y`: they leave the rest of the cable where it is. The drawing is
+340 units wide, so one unit is a little under half a pixel on a typical card.
 
 ## Translations
 

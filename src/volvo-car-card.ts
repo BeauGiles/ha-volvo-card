@@ -106,13 +106,6 @@ function failReason(err: unknown): string {
   return (inner ? inner[1] : message).trim().slice(0, 80);
 }
 
-/** Where the charge port sits relative to where the plug was first drawn (cable frame units), and its turn. */
-const PORT_SHIFT_X = -36;
-const PORT_SHIFT_Y = 22;
-const PORT_ANGLE = 12;
-/** The flap and socket lean further, top towards the front of the car, to lie against the body as it curves in. */
-const PORT_FACE_TILT = 14;
-
 @customElement("volvo-car-card")
 export class VolvoCarCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -2757,7 +2750,7 @@ export class VolvoCarCard extends LitElement {
     // picture it replaced, so the per-model placement (cable_bottom, cable_width) still fits.
     // The port end (flap, socket and plug) sits on the rear wing, left of the tail light, and is turned a little
     // to follow the body as it curves away; the cable's last curve bends to meet it.
-    const port = { dx: PORT_SHIFT_X, dy: PORT_SHIFT_Y, angle: PORT_ANGLE, cx: 349, cy: 10.5 };
+    const port = { dx: overlay.port_x, dy: overlay.port_y, angle: overlay.port_angle, cx: 349, cy: 10.5 };
     const portTransform = `translate(${port.dx} ${port.dy}) rotate(${port.angle} ${port.cx} ${port.cy})`;
     const toPort = (x: number, y: number): string => {
       const a = (port.angle * Math.PI) / 180;
@@ -2779,7 +2772,7 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      <g transform=${`${portTransform} rotate(${PORT_FACE_TILT} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>
+      <g transform=${`${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
       <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
