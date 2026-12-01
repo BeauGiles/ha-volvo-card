@@ -190,6 +190,14 @@ export interface VolvoCardOverlay {
   cable_width?: string;
   pulse_left?: string;
   pulse_top?: string;
+  /** Moves the charge port end (flap, socket and plug) within the cable drawing, in its 340 × 232 units: right and
+   *  down are positive. */
+  port_x?: number;
+  port_y?: number;
+  /** Turns the plug and port, in degrees clockwise. */
+  port_angle?: number;
+  /** Leans the flap and socket a further amount, in degrees clockwise, so they lie against the body. */
+  port_tilt?: number;
 }
 
 export interface VolvoCardLabels {
