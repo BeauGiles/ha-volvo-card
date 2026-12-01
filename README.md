@@ -103,7 +103,9 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   doesn't warn). Never while the car is being driven, and never the charge port while the cable is in. The badge
   then names it ("Rear left window open") in place of "Any door open". With Volvo C3's Car images sensor, the picture also switches to the
   overhead view with the open doors, boot and sunroof drawn open and the open windows marked, as in the Volvo app
-  (the bonnet and flaps have no picture of their own). A Polestar 2 has no such layers, so the card draws the open
+  (the bonnet and flaps have no picture of their own). On an XC40 or EX40, an open bonnet also switches to the
+  overhead view with an accent-coloured line along its front edge, and an open boot gets one along the end of the
+  lid. A Polestar 2 has no such layers, so the card draws the open
   doors, windows, boot and bonnet over Polestar's own overhead picture instead, as the Polestar layout does.
   `images.show_openings: false` keeps the usual picture.
 - **In use.** While the car is in use (the In use sensor of Volvo C3 or Polestar C3), the car drives up a road, nose

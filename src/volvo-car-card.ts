@@ -478,8 +478,29 @@ export class VolvoCarCard extends LitElement {
     return typeof url === "string" && url ? url : undefined;
   }
 
-  /** While a door, window, the boot or the sunroof is open: the overhead car built from Volvo C3's layers
-   *  (the bare car, the roof, each door open or shut, the boot, and the open windows marked), top layer first.
+  /** Marks for what Volvo C3's layers don't show clearly, in the accent colour, as one more layer on the same
+   *  1248 × 2687 canvas as the overhead pictures so the same fit lines it up: a line along the front edge of the
+   *  open bonnet (there's no bonnet layer) and one along the end of the open boot lid. The positions fit the XC40 / EX40 pictures;
+   *  other models get none. */
+  private openingMarks(bonnet: boolean, boot: boolean): string | undefined {
+    if (!/\b(xc|ex)40\b/i.test(this.model ?? "") || !(bonnet || boot)) return undefined;
+    // The picture is a separate document, so a CSS variable can't reach it.
+    const own = this.accentColor();
+    const accent = own && !own.includes("var(") ? own : VOLVO_ORANGE;
+    const marks =
+      (bonnet
+        ? `<path d="M 300 590 Q 318 488 450 474 Q 624 458 800 474 Q 932 488 950 590" fill="none" stroke="${accent}" stroke-width="30" stroke-linecap="round"/>`
+        : "") +
+      (boot
+        ? `<path d="M 365 2420 Q 620 2470 875 2420" fill="none" stroke="${accent}" stroke-width="30" stroke-linecap="round"/>`
+        : "");
+    const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="2687" viewBox="0 0 1248 2687">${marks}</svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svgText)}`;
+  }
+
+  /** While a door, window, the boot, the sunroof or (on an XC40) the bonnet is open: the overhead car built from
+   *  Volvo C3's layers (the bare car, the roof, each door open or shut, the boot, and the open windows marked),
+   *  with the bonnet and boot marks on top, top layer first.
    *  Undefined when nothing drawable is open, `show_openings: false`, or there are no layers (Polestar). */
   private openingLayers(): string[] | undefined {
     if (this.config.images?.show_openings === false) return undefined;
@@ -491,12 +512,13 @@ export class VolvoCarCard extends LitElement {
       ["lb", e.door_rl, e.window_rl],
       ["rb", e.door_rr, e.window_rr],
     ] as const;
+    const marks = this.openingMarks(isOpen(e.hood), isOpen(e.tailgate));
     const anyOpen =
-      sides.some(([, door, win]) => isOpen(door) || isOpen(win)) || isOpen(e.tailgate) || isOpen(e.sunroof);
+      sides.some(([, door, win]) => isOpen(door) || isOpen(win)) || isOpen(e.tailgate) || isOpen(e.sunroof) || !!marks;
     if (!anyOpen) return undefined;
     const base = this.topLayer("basecar");
     if (!base) return undefined;
-    const layers: (string | undefined)[] = [];
+    const layers: (string | undefined)[] = [marks];
     for (const [side, door, win] of sides) {
       if (isOpen(win)) layers.push(this.topLayer(`window_window${side}d${isOpen(door) ? "o" : "c"}`));
     }
