@@ -456,7 +456,8 @@ and the range-unit, `Unlocked` and dialog fixes come from that fork too.
 ## Cable & pulse overlay (per-model tuning)
 
 The charge cable (drawn as an SVG, so it stays sharp at any size) and the charging-pulse glow are both positioned as an overlay on top of the
-car photo, but the charge port isn't in the same spot on every car's crop — so the same fixed
+car photo. The cable ends in a Type 2 plug, or the bigger CCS2 one while the Charging type sensor says DC, in the open
+charge flap on the rear wing. The charge port, though, isn't in the same spot on every car's crop — so the same fixed
 position doesn't line up for every model. The card handles this two ways, and you can use either or
 both:
 

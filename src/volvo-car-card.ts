@@ -106,6 +106,11 @@ function failReason(err: unknown): string {
   return (inner ? inner[1] : message).trim().slice(0, 80);
 }
 
+/** Where the charge port sits relative to where the plug was first drawn (cable frame units), and its turn. */
+const PORT_SHIFT_X = -42;
+const PORT_SHIFT_Y = 22;
+const PORT_ANGLE = 12;
+
 @customElement("volvo-car-card")
 export class VolvoCarCard extends LitElement {
   @property({ attribute: false }) public hass!: HomeAssistant;
@@ -831,7 +836,7 @@ export class VolvoCarCard extends LitElement {
           </div>
           ${this.renderTopChips(e, warnings)}
           ${status || openings
-            ? html`<div class="status ${overlayClass} ${overhead ? "beside-car" : ""}">
+            ? html`<div class="status ${overlayClass} ${overhead ? "beside-car" : ""} ${timeLeft ? "beside-time" : ""}">
                 ${openings ? html`<div class="status-open">${openings}</div>` : nothing}
                 ${status ? html`<span @click=${this.moreInfoStop(statusEntity)}>${status}</span>` : nothing}
                 ${powerText
@@ -1726,6 +1731,8 @@ export class VolvoCarCard extends LitElement {
     const drawOpen = polestar2 && this.config.images?.show_openings !== false;
     // Plugged in, a cable runs from the charge port on the left rear wing, as in the Polestar app, fading out
     // towards the ground rather than stopping at the picture's edge.
+    // A DC fast charger's CCS2 plug and cable are bigger than a Type 2 one.
+    const dc = this.chargingType() === "DC";
     const cable =
       polestar2 && this.vehicleKind(e) !== "ice" && isConnected(this.hass, e)
         ? svg`<defs>
@@ -1737,8 +1744,11 @@ export class VolvoCarCard extends LitElement {
                 <rect x="0" y="0" width="800" height="450" fill="url(#ps-cable-fade)"></rect>
               </mask>
             </defs>
-            <path class="ps-cable" mask="url(#ps-cable-mask)" d="M 556 336 C 562 372 600 384 720 386"></path>
-            <rect class="ps-plug" x="545" y="328" width="22" height="13" rx="4"></rect>`
+            <path class="ps-cable" mask="url(#ps-cable-mask)" d="M 556 336 C 562 372 600 384 720 386"
+              style=${dc ? "stroke-width:9" : ""}></path>
+            ${dc
+              ? svg`<rect class="ps-plug" x="541" y="325" width="30" height="19" rx="5"></rect>`
+              : svg`<rect class="ps-plug" x="545" y="328" width="22" height="13" rx="4"></rect>`}`
         : nothing;
     // Picture coordinates (nose left). Top edge of the picture is the car's right side.
     const door = (x: number, len: number, right: boolean) =>
@@ -2737,11 +2747,24 @@ export class VolvoCarCard extends LitElement {
 
   private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
+    // A home charger or AC post has a Type 2 plug; a DC fast charger the bigger CCS2 one.
+    const dc = this.chargingType() === "DC";
     // Drawn rather than a picture so it stays sharp at any size: the cable lies on the ground at the left, rises in
     // an S and ends in the plug at the top right, its nose reaching a little past the frame into the car's charge
     // port. Same 340 × 232 frame as the
     // picture it replaced, so the per-model placement (cable_bottom, cable_width) still fits.
-    const d = "M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 252 22 290 12";
+    // The port end (flap, socket and plug) sits on the rear wing, left of the tail light, and is turned a little
+    // to follow the body as it curves away; the cable's last curve bends to meet it.
+    const port = { dx: PORT_SHIFT_X, dy: PORT_SHIFT_Y, angle: PORT_ANGLE, cx: 349, cy: 10.5 };
+    const portTransform = `translate(${port.dx} ${port.dy}) rotate(${port.angle} ${port.cx} ${port.cy})`;
+    const toPort = (x: number, y: number): string => {
+      const a = (port.angle * Math.PI) / 180;
+      const [rx, ry] = [x - port.cx, y - port.cy];
+      const px = port.cx + rx * Math.cos(a) - ry * Math.sin(a) + port.dx;
+      const py = port.cy + rx * Math.sin(a) + ry * Math.cos(a) + port.dy;
+      return `${px.toFixed(1)} ${py.toFixed(1)}`;
+    };
+    const d = `M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${toPort(252, 22)} ${toPort(290, 12)}`;
     return html`<svg
       class="cable"
       viewBox="0 0 340 232"
@@ -2754,27 +2777,52 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      <!-- The charge flap swung open above the plug, its dark inside showing, and the socket the plug goes into, so
-           the plug reads as plugged into the car. The rim is the car's paint where the card knows it. -->
-      <path
-        class="cable-flap"
-        d="M 347 -17 L 328 -24 Q 324 -25 324 -21 L 324 -2 Q 324 2 328 3 L 347 8 Z"
-        style=${`stroke:${this.paintColour() ?? "#d6d1c8"}`}
-      ></path>
-      <path class="cable-flap-pad" d="M 342 -13 L 331 -17 Q 329 -17.5 329 -15.5 L 329 -6 Q 329 -4 331 -3.5 L 342 0 Z"></path>
-      <ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>
-      <path class="cable-body" d=${d} fill="none" stroke-width="7.5" stroke-linecap="round"></path>
+      <g transform=${portTransform}>${this.renderFlap(dc)}</g>
+      <!-- A DC fast charger's cable is thicker than a home charger's. -->
+      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
-      <!-- The plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose into the port. -->
-      <path class="cable-plug" d="M 279 9.2 C 286 8.6 293 7.6 300 7 L 300 17 C 293 16.4 286 15.4 279 14.8 Z"></path>
-      <path class="cable-rib" d="M 284 8.9 V 15.1 M 287.5 8.5 V 15.5 M 291 8.1 V 15.9 M 294.5 7.7 V 16.3 M 298 7.3 V 16.7"></path>
-      <path
-        class="cable-plug"
-        d="M 300 6.5 C 308 6 314 2 321 0 C 327 -1.5 332 -0.5 335 1.5 L 337 4 L 337 16.5 C 336 18.5 333 19.5 328 19.5 C 320 19.5 316 18 310 18 C 306 18 303 17.8 300 17.5 Z"
-      ></path>
-      <path class="cable-plug" d="M 337 5.5 L 346 5.5 Q 349 5.5 349 8.5 L 349 12 Q 349 15 346 15 L 337 15 Z"></path>
-      <path class="cable-shine" d="M 303 8 C 311 7 316 3.5 322 1.8 C 327 0.6 331 1 333 2" fill="none" stroke-width="1.1" stroke-linecap="round"></path>
+      <g transform=${portTransform}>${dc ? this.renderDcPlug() : this.renderAcPlug()}</g>
     </svg>`;
+  }
+
+  /** The charge flap swung open above the plug, its dark inside showing, and the socket the plug goes into, so the
+   *  plug reads as plugged into the car. The rim is the car's paint where the card knows it. A CCS2 socket has the
+   *  DC pins below the Type 2 ones, so it and the flap over it are taller. */
+  private renderFlap(dc: boolean): TemplateResult {
+    const rim = `stroke:${this.paintColour() ?? "#d6d1c8"}`;
+    return dc
+      ? svg`<path class="cable-flap" style=${rim}
+            d="M 349 -24 L 326 -32 Q 322 -33 322 -29 L 322 -7 Q 322 -3 326 -2 L 349 4 Z"></path>
+          <path class="cable-flap-pad" d="M 344 -20 L 329 -25 Q 327 -25.5 327 -23.5 L 327 -10 Q 327 -8 329 -7.5 L 344 -4 Z"></path>
+          <ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
+      : svg`<path class="cable-flap" style=${rim}
+            d="M 347 -17 L 328 -24 Q 324 -25 324 -21 L 324 -2 Q 324 2 328 3 L 347 8 Z"></path>
+          <path class="cable-flap-pad" d="M 342 -13 L 331 -17 Q 329 -17.5 329 -15.5 L 329 -6 Q 329 -4 331 -3.5 L 342 0 Z"></path>
+          <ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`;
+  }
+
+  /** A Type 2 (Mennekes) plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose. */
+  private renderAcPlug(): TemplateResult {
+    return svg`<path class="cable-plug" d="M 279 9.2 C 286 8.6 293 7.6 300 7 L 300 17 C 293 16.4 286 15.4 279 14.8 Z"></path>
+      <path class="cable-rib" d="M 284 8.9 V 15.1 M 287.5 8.5 V 15.5 M 291 8.1 V 15.9 M 294.5 7.7 V 16.3 M 298 7.3 V 16.7"></path>
+      <path class="cable-plug"
+        d="M 300 6.5 C 308 6 314 2 321 0 C 327 -1.5 332 -0.5 335 1.5 L 337 4 L 337 16.5 C 336 18.5 333 19.5 328 19.5 C 320 19.5 316 18 310 18 C 306 18 303 17.8 300 17.5 Z"></path>
+      <path class="cable-plug" d="M 337 5.5 L 346 5.5 Q 349 5.5 349 8.5 L 349 12 Q 349 15 346 15 L 337 15 Z"></path>
+      <path class="cable-shine" d="M 303 8 C 311 7 316 3.5 322 1.8 C 327 0.6 331 1 333 2" fill="none" stroke-width="1.1" stroke-linecap="round"></path>`;
+  }
+
+  /** A CCS2 plug, side on: bigger, with a loop handle you can see through, a tall head, and a nose in two tiers
+   *  (the Type 2 pins above, the two DC pins below). */
+  private renderDcPlug(): TemplateResult {
+    return svg`<path class="cable-plug" d="M 276 6.5 C 284 6 291 5 298 4.5 L 298 19.5 C 291 19 284 18 276 17.5 Z"></path>
+      <path class="cable-rib" d="M 281 6.3 V 17.7 M 285 5.9 V 18.1 M 289 5.5 V 18.5 M 293 5.1 V 18.9"></path>
+      <path class="cable-plug" fill-rule="evenodd"
+        d="M 297 4 C 298 -8 306 -14 318 -14 L 334 -14 Q 338 -14 338 -10 L 338 30 Q 338 34 334 34 L 324 34 C 318 34 316 28 312 24 C 308 21 302 20 297 20 Z
+           M 306 2 C 307 -4 311 -7 317 -7 L 320 -7 Q 322 -7 322 -5 L 322 7 Q 322 9 320 9 L 309 9 Q 305 9 306 2 Z"></path>
+      <path class="cable-plug" d="M 338 -2 L 347 -2 Q 350 -2 350 1 L 350 9 Q 350 12 347 12 L 338 12 Z"></path>
+      <path class="cable-plug" d="M 338 13 L 347 13 Q 350 13 350 16 L 350 21 Q 350 24 347 24 L 338 24 Z"></path>
+      <path class="cable-shine" d="M 300 0 C 303 -7 310 -11.5 320 -11.5 L 333 -11.5" fill="none" stroke-width="1.1" stroke-linecap="round"></path>
+      <path class="cable-rib" d="M 326 -12 V 32 M 332 12.5 H 337"></path>`;
   }
 
   private renderPulse(): TemplateResult {
@@ -3613,7 +3661,12 @@ export class VolvoCarCard extends LitElement {
     .status.beside-car {
       max-width: 44%;
     }
-    .status.beside-car > span {
+    /* Room for the time left at the bottom right, so a long power reading wraps rather than running into it. */
+    .status.beside-time {
+      max-width: calc(100% - 150px);
+    }
+    .status.beside-car > span,
+    .status.beside-time > span {
       white-space: nowrap;
     }
 
