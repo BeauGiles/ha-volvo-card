@@ -18,7 +18,6 @@ import {
 } from "./state";
 import {
   HEDVIG_FONT_WOFF2,
-  CABLE_IMAGE_PNG,
   POWER_ICON_INNER,
   MORE_ICON_INNER,
   PIN_ICON_INNER,
@@ -2704,11 +2703,27 @@ export class VolvoCarCard extends LitElement {
 
   private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
-    return html`<img
+    // Drawn rather than a picture so it stays sharp at any size: the cable lies on the ground at the left, rises in
+    // an S and ends in the plug at the top right, where it meets the car's charge port. Same 340 × 232 frame as the
+    // picture it replaced, so the per-model placement (cable_bottom, cable_width) still fits.
+    const d = "M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 252 22 290 12 C 305 8 315 8 322 10";
+    return html`<svg
       class="cable"
-      src=${CABLE_IMAGE_PNG}
+      viewBox="0 0 340 232"
+      aria-hidden="true"
       style="bottom: ${overlay.cable_bottom}; width: ${overlay.cable_width};"
-    />`;
+    >
+      <defs>
+        <filter id="cable-shadow" x="-10%" y="-200%" width="120%" height="500%">
+          <feGaussianBlur stdDeviation="2.5"></feGaussianBlur>
+        </filter>
+      </defs>
+      <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
+      <path class="cable-body" d=${d} fill="none" stroke-width="7.5" stroke-linecap="round"></path>
+      <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
+      <path class="cable-plug" d="M 316 4 L 330 1 Q 337 0 337 7 L 336 16 Q 335 21 330 20 L 319 17 Z"></path>
+      <path class="cable-shine" d="M 318 6 L 331 3" stroke-width="1.2" stroke-linecap="round"></path>
+    </svg>`;
   }
 
   private renderPulse(): TemplateResult {
@@ -2931,9 +2946,29 @@ export class VolvoCarCard extends LitElement {
       left: 0;
       /* bottom/width are set inline per-model — see resolveOverlay() in overlays.ts */
       height: auto;
-      object-fit: contain;
+      aspect-ratio: 340 / 232;
+      overflow: visible;
       pointer-events: none;
       z-index: 2;
+    }
+    /* A shade lighter on a dark card, where a near-black cable would vanish. */
+    .cable .cable-body {
+      stroke: #2b2b2b;
+    }
+    .cable .cable-plug {
+      fill: #2b2b2b;
+    }
+    .cable .cable-shine {
+      stroke: #6a6a6a;
+    }
+    .light .cable .cable-body {
+      stroke: #141414;
+    }
+    .light .cable .cable-plug {
+      fill: #141414;
+    }
+    .light .cable .cable-shine {
+      stroke: #4d4d4d;
     }
 
     .header {
