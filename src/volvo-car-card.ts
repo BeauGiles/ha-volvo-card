@@ -40,7 +40,7 @@ const TOP_VIEW_FIT = "88% center / auto 108%";
 /** How long each frame of the app's climate animation shows. */
 const CLIMATE_FRAME_SECONDS = 1;
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
-import { climateTimers, timerSwitches, daysText, dayName, dayLetter, freeSlot, WEEKDAYS } from "./timers";
+import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
 
 interface HeaderMain {
   value: number;
@@ -1863,6 +1863,37 @@ export class VolvoCarCard extends LitElement {
     return `${round(t)}${getAttr(this.hass, e.exterior_temperature, "unit_of_measurement") ?? "°C"}`;
   }
 
+  /** The weather in use: `entities.weather`, else Home Assistant's first weather entity (a daily one first). */
+  private weatherEntity(e: VolvoCardEntities): string | undefined {
+    if (e.weather !== undefined) return e.weather || undefined;
+    const all = Object.keys(this.hass.states).filter((id) => id.startsWith("weather.")).sort();
+    return all.find((id) => !/hourly|twice_daily/.test(id)) ?? all[0];
+  }
+
+  /** An mdi icon for the weather's condition ("sunny" -> mdi:weather-sunny), or undefined without one. */
+  private weatherIcon(e: VolvoCardEntities): string | undefined {
+    const condition = getState(this.hass, this.weatherEntity(e));
+    if (!condition) return undefined;
+    const icons: Record<string, string> = {
+      "clear-night": "mdi:weather-night",
+      cloudy: "mdi:weather-cloudy",
+      exceptional: "mdi:alert-circle-outline",
+      fog: "mdi:weather-fog",
+      hail: "mdi:weather-hail",
+      lightning: "mdi:weather-lightning",
+      "lightning-rainy": "mdi:weather-lightning-rainy",
+      partlycloudy: "mdi:weather-partly-cloudy",
+      pouring: "mdi:weather-pouring",
+      rainy: "mdi:weather-rainy",
+      snowy: "mdi:weather-snowy",
+      "snowy-rainy": "mdi:weather-snowy-rainy",
+      sunny: "mdi:weather-sunny",
+      windy: "mdi:weather-windy",
+      "windy-variant": "mdi:weather-windy-variant",
+    };
+    return icons[condition];
+  }
+
   /** Air purification is running (it shares the Climate tile with the climate, like the Polestar app). */
   private isPurifying(e: VolvoCardEntities): boolean {
     return !!e.air_purification && getState(this.hass, e.air_purification) === "on";
@@ -1984,6 +2015,7 @@ export class VolvoCarCard extends LitElement {
     // The tile has room for the street only; its page shows the rest.
     const place = this.psPlace(e).split(",")[0];
     const outside = this.psOutside(e);
+    const weatherIcon = this.weatherIcon(e);
     return html`
       <div class="ps-top">
         <div class="ps-stats" @click=${() => this.moreInfo(e.battery)}>
@@ -2059,7 +2091,11 @@ export class VolvoCarCard extends LitElement {
               place || L("location_off"),
               false,
               html`<ha-icon icon="mdi:car-light-high"></ha-icon>`,
-              outside ? html`<span class="ps-corner">${outside}</span>` : nothing,
+              outside || weatherIcon
+                ? html`<span class="ps-corner">
+                    ${weatherIcon ? html`<ha-icon class="ps-weather" icon=${weatherIcon}></ha-icon>` : nothing}${outside}
+                  </span>`
+                : nothing,
             )
           : nothing}
       </div>
@@ -2185,6 +2221,7 @@ export class VolvoCarCard extends LitElement {
     options: { text: string; run: () => void; pending?: boolean; armKey?: string }[],
     tone: "accent" | "bar",
     mainKey = "",
+    mainClass = "",
   ): TemplateResult {
     const open = this.psMenu === key && options.length > 0;
     return html`
@@ -2200,7 +2237,7 @@ export class VolvoCarCard extends LitElement {
           </div>`
         : nothing}
       <div class="ps-action-wrap">
-        <button class="ps-action ${pending ? "pending" : ""} ${mainKey && this.armed === mainKey ? "armed" : ""}" @click=${onMain}>${text}</button>
+        <button class="ps-action ${mainClass} ${pending ? "pending" : ""} ${mainKey && this.armed === mainKey ? "armed" : ""}" @click=${onMain}>${text}</button>
         ${options.length
           ? html`<button
               class="ps-chevron ${open ? "open" : ""}"
@@ -2337,15 +2374,24 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
-  /** The cabin's PM2.5 in words, by the usual US AQI bands (µg/m³). */
-  private psAirRating(pm: number): string {
+  /** The cabin's PM2.5 in words, by the Polestar app's bands (µg/m³): Good up to 15, Moderate up to 49, Bad from 50. */
+  private psAirRating(pm: number | undefined): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    if (pm <= 12) return L("aq_good");
-    if (pm <= 35.4) return L("aq_moderate");
-    if (pm <= 55.4) return L("aq_sensitive");
-    if (pm <= 150.4) return L("aq_unhealthy");
-    if (pm <= 250.4) return L("aq_very_unhealthy");
-    return L("aq_hazardous");
+    if (pm === undefined) return L("aq_unknown");
+    if (pm < 15.5) return L("aq_good");
+    if (pm < 49.5) return L("aq_moderate");
+    return L("aq_bad");
+  }
+
+  /** The line under the climate Start/Stop, from the Polestar app's climate info: how long it runs and how warm.
+   *  The temperature is the car's climate temperature setting, else 22°C (a Polestar 2 can't change it). Only for a
+   *  Polestar C3 car. */
+  private psClimateInfo(e: VolvoCardEntities): string {
+    const id = e.climatisation ?? e.start_climatisation ?? e.climate_active;
+    if (!id || this.hass.entities?.[id]?.platform !== "polestar") return "";
+    const set = numState(this.hass, e.climate_target_temperature);
+    const temp = set !== undefined ? `${round(set)}${getAttr(this.hass, e.climate_target_temperature, "unit_of_measurement") ?? "°C"}` : "22°C";
+    return label(this.config.labels, "climate_info").replace("{temp}", temp);
   }
 
   private renderPsClimate(e: VolvoCardEntities): TemplateResult {
@@ -2387,11 +2433,21 @@ export class VolvoCarCard extends LitElement {
         <div class="ps-headline">${headline}</div>
         ${phase === "on" ? html`<div class="ps-subline">${this.psStatus(e, "idle", false)}</div>` : nothing}
         ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
-        ${this.renderClimateTimers(e, "ps")}
       </div>
       <div class="ps-bottom">
-        ${this.renderPsBar(asked ? "" : "climate", asked ? L("stop") : L("start"), () => this.onClimateControl(asked), this.climateSending(e), [], "bar", "climate")}
-      </div>`;
+        ${this.renderPsBar(
+          asked ? "" : "climate",
+          asked ? L("stop") : L("start"),
+          () => this.onClimateControl(asked),
+          this.climateSending(e),
+          [],
+          "bar",
+          "climate",
+          asked ? "big stop" : "big",
+        )}
+        ${this.psClimateInfo(e) ? html`<div class="ps-climate-info">${this.psClimateInfo(e)}</div>` : nothing}
+      </div>
+      <div class="ps-timers">${this.renderClimateTimers(e, "ps")}</div>`;
     const airBody = html`<div class="ps-page-body">
         ${purifying ? html`<div class="ps-headline">${L("purifying")}</div>` : nothing}
         <div class="ps-kv big">
@@ -2400,8 +2456,8 @@ export class VolvoCarCard extends LitElement {
             ${pm !== undefined
               ? html`<div>${this.psAirRating(pm)}</div>
                   <div class="ps-subline">${round(pm)} ${getAttr(this.hass, e.air_quality, "unit_of_measurement") ?? "µg/m³"}</div>
-                  ${pmAt && !Number.isNaN(pmAt.getTime()) ? html`<div class="ps-small">(${L("at")} ${this.timeText(pmAt)})</div>` : nothing}`
-              : html`<div class="ps-subline">—</div>`}
+                  ${pmAt && !Number.isNaN(pmAt.getTime()) ? html`<div class="ps-small">${L("at")} ${this.timeText(pmAt)}</div>` : nothing}`
+              : html`<div>${this.psAirRating(undefined)}</div>`}
           </div>
         </div>
       </div>
@@ -2706,23 +2762,35 @@ export class VolvoCarCard extends LitElement {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const nextId = this.nextTimerSensor(e);
     const next = this.nextTimerText(nextId);
+    const sorted = [...timers].sort((a, b) => minutesOfDay(a.readyAt) - minutesOfDay(b.readyAt) || a.slot - b.slot);
     return html`<div class="climate-timers in-${where}">
       <div class="timers-head">
         <span class="timers-title">${L("climate_timers")}</span>
-        ${next
-          ? html`<span class="timers-next" @click=${() => this.moreInfo(nextId)}>${L("next_climate_timer")} ${next}</span>`
-          : nothing}
+        <button
+          class="timers-add"
+          ?disabled=${!free}
+          title=${free ? "" : L("no_free_slot")}
+          @click=${() => free && this.openTimerEditor(free, true)}
+        >
+          ${L("add_timer")}
+        </button>
       </div>
-      ${timers.map((t) => {
+      ${next
+        ? html`<div class="timers-next" @click=${() => this.moreInfo(nextId)}>${L("next_climate_timer")} ${next}</div>`
+        : nothing}
+      ${sorted.map((t) => {
         const name = warningName(this.hass, t.entity);
-        const days = daysText(t.weekdays, this.locale, L("every_day"));
-        const sub = [this.readyText(t.readyAt), days, L(t.repeat ? "timer_repeats" : "timer_once")].filter(Boolean).join(" · ");
-        return html`<div class="ctl-row timer-row">
-          <button class="ctl-row-label timer-open" @click=${() => this.openTimerEditor(t.entity)}>
-            <div>${name}</div>
-            <div class="ctl-row-sub">
-              ${sub}${t.pending ? html` · <span class="timer-pending">${L("timer_pending")}</span>` : nothing}
+        const days = appDaysText(t.weekdays, t.repeat, this.locale, L("every"), L("every_day"));
+        return html`<div class="ctl-row timer-row ${t.on ? "" : "off"}">
+          <button class="timer-open" aria-label=${name} @click=${() => this.openTimerEditor(t.entity)}>
+            <div class="timer-time">
+              ${this.readyText(t.readyAt)}
+              ${t.pending
+                ? html`<ha-icon class="timer-sync" icon="mdi:cloud-sync-outline" title=${L("timer_pending")}></ha-icon>
+                    <span class="sr-only">${L("timer_pending")}</span>`
+                : nothing}
             </div>
+            ${days ? html`<div class="timer-days-text">${days}</div>` : nothing}
           </button>
           ${t.unavailable
             ? nothing
@@ -2733,14 +2801,6 @@ export class VolvoCarCard extends LitElement {
               )}
         </div>`;
       })}
-      <button
-        class="chip add-timer"
-        ?disabled=${!free}
-        title=${free ? "" : L("no_free_slot")}
-        @click=${() => free && this.openTimerEditor(free, true)}
-      >
-        + ${L("add_timer")}
-      </button>
     </div>`;
   }
 
@@ -2832,7 +2892,9 @@ export class VolvoCarCard extends LitElement {
         @click=${(ev: Event) => ev.stopPropagation()}
       >
         <div class="timer-dialog-title">${edit.isNew ? L("new_timer") : warningName(this.hass, edit.entity)}</div>
-        ${pending ? html`<div class="timer-pending">${L("timer_pending")}</div>` : nothing}
+        ${pending
+          ? html`<div class="timer-pending"><ha-icon class="timer-sync" icon="mdi:cloud-sync-outline"></ha-icon> ${L("timer_pending")}</div>`
+          : nothing}
         <label class="timer-field">
           <span>${L("ready_at")}</span>
           <input
@@ -3756,6 +3818,42 @@ export class VolvoCarCard extends LitElement {
       font-size: 13px;
       color: var(--secondary-text-color);
       cursor: pointer;
+      margin-top: 2px;
+    }
+    .timers-add {
+      border: 0;
+      background: none;
+      padding: 4px 0 4px 12px;
+      font: inherit;
+      font-size: 15px;
+      color: var(--volvo-accent-color);
+      cursor: pointer;
+    }
+    .timers-add[disabled] {
+      color: var(--secondary-text-color);
+      opacity: 0.5;
+      cursor: default;
+    }
+    .timer-time {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 28px;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-sync {
+      --mdc-icon-size: 20px;
+      color: var(--volvo-accent-color);
+    }
+    .timer-days-text {
+      font-size: 14px;
+      color: var(--secondary-text-color);
+      margin-top: 2px;
+    }
+    .timer-row.off .timer-time,
+    .timer-row.off .timer-days-text {
+      opacity: 0.45;
     }
     .timer-open {
       flex: 1;
@@ -3774,16 +3872,9 @@ export class VolvoCarCard extends LitElement {
     .climate-timers.in-ps .ctl-row {
       color: inherit;
     }
-    .climate-timers.in-ps .ctl-row-sub,
+    .climate-timers.in-ps .timer-days-text,
     .climate-timers.in-ps .timers-next {
       color: var(--ps-sub, var(--secondary-text-color));
-    }
-    .add-timer {
-      margin-top: 8px;
-    }
-    .add-timer[disabled] {
-      opacity: 0.4;
-      cursor: default;
     }
 
     .timer-dialog-back {

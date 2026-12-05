@@ -165,7 +165,7 @@ export const DEFAULT_LABELS: TextLabels = {
   timer_once: "Once",
   timer_pending: "Sending to car…",
   every_day: "Every day",
-  add_timer: "Add timer",
+  add_timer: "Add",
   new_timer: "New climate timer",
   edit_timer: "Climate timer",
   ready_at: "Ready at",
@@ -176,6 +176,10 @@ export const DEFAULT_LABELS: TextLabels = {
   delete_confirm: "Tap again to delete",
   pick_a_day: "Pick at least one day",
   no_free_slot: "All timer slots are in use",
+  every: "Every",
+  climate_info: "Runs for 30 minutes at {temp}. The air purifier runs for the last 5 minutes.",
+  aq_bad: "Bad",
+  aq_unknown: "Unknown",
 };
 
 export function label(labels: VolvoCardLabels | undefined, key: keyof TextLabels): string {

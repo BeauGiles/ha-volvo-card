@@ -536,7 +536,7 @@ labels:
   either side of the car. Until the picture loads, a large faint model number stands in for it, like the app.
 - Four square tiles: Exterior (locked or unlocked, or what's open), Climate (time left; "Starting", then
   "Initializing" once the car has the request), Charge (the charge limit, or when charging will finish) and
-  Location (the address or zone, with the outside temperature). A tile goes solid accent when it needs a look: the
+  Location (the address or zone, with the outside temperature and an icon for the weather). A tile goes solid accent when it needs a look: the
   car unlocked or open, climate starting up or running, charging.
 - Tapping a tile (or its "···") opens its page, with a back arrow:
   - **Exterior:** a larger car from above, "Locked / Doors closed" or what's open, and an Unlock bar at the bottom
@@ -544,11 +544,16 @@ labels:
     closes (▼) all windows, and the boot button on the car asks before it unlocks the boot.
   - **Charge:** a block filled to the charge level, − and + for the charge limit and charge current, and the charge
     schedule switch with its times.
-  - **Climate:** the cabin (`interior_1`), and Climate and Air quality tabs. Climate has Start/Stop; Air quality shows PM2.5 as a rating ("Good", "Moderate" and so on, by the US AQI bands), the
-    reading and when it was taken, with Start/Stop for the air purifier. While only air purification runs, the Climate tile and the
+  - **Climate:** the cabin (`interior_1`), and Climate and Air quality tabs. Climate has a large Start, or an
+    accent-coloured Stop while it runs, with the app's note under it ("Runs for 30 minutes at 22°C. The air purifier
+    runs for the last 5 minutes."; the car's climate temperature setting replaces 22°C when it has one), then the
+    climate timers. Air quality shows PM2.5 with the app's rating (Good up to 15, Moderate up to 49, Bad from 50
+    µg/m³, Unknown with no reading), the reading and when it was taken ("at 13:50"), with Start/Stop for the air
+    purifier when the car has one. While only air purification runs, the Climate tile and the
     status line under the name say "Purifying", the tile lights up, and the page opens on Air quality.
   - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
-    Flash bar whose ^ opens Lights and horn, and Horn. With the car's location entities turned off it says
+    Flash bar whose ^ opens Lights and horn, and Horn. The weather icon comes from `entities.weather`, or else the
+    first weather entity Home Assistant has (a daily one before an hourly one); set `weather: ""` to leave it off. With the car's location entities turned off it says
     "Location off" and keeps the lights and horn.
 - Tapping the car's name opens the **car** page: the car from the side with its odometer, year model and software,
   then statistics (last trip and since reset: distance, average speed and consumption), car status (overall
@@ -814,19 +819,20 @@ With the Climate timers option of [Volvo C3](https://github.com/BeauGiles/ha-vol
 [Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) on, the card lists the car's climate timers by itself, so
 there's no grid of tile cards to write and keep up to date. It finds the car's timer switches (one per slot, up to
 8) from `device:`, or from the car of the entities you set under `entities`, and shows one row per slot that holds a
-timer:
+timer, earliest in the day first, as the Polestar app lists them:
 
-- the timer's name, as the integration names the switch
-- the time the car is ready, the days, and whether it repeats or runs once
-- "Sending to car…" while a change hasn't reached the car yet (`sync_status: pending`)
-- an on/off switch, which turns the timer on or off in the car
+- the time the car is ready, large ("05:25")
+- the days under it, as the app writes them: "Thursday" for a one-off on one day, "Every Thu, Fri" for a timer that
+  repeats, "Thu, Fri" for a one-off on several days
+- a cloud icon while a change hasn't reached the car yet (`sync_status: pending`)
+- an on/off switch, which turns the timer on or off in the car; a timer that's off is greyed out
 
-Empty slots aren't shown. When the car has the Next climate timer sensor, the section's heading says when the next
-timer has the car ready ("Next Tue 07:00"); tap it for its history.
+Empty slots aren't shown. When the car has the Next climate timer sensor, the line under the heading says when the
+next timer has the car ready ("Next Tue 07:00"); tap it for its history.
 
 Tap a timer to edit it, as in the Volvo and Polestar apps: the time the car should be ready, the days (M T W T F S S,
 at least one), Repeat weekly, and On. **Save** sends it to the car with the integration's `set_climate_timer`
-action, and **Delete** (tap twice) removes it with `delete_climate_timer`. **Add timer** opens the same editor for
+action, and **Delete** (tap twice) removes it with `delete_climate_timer`. **Add**, at the right of the heading, opens the same editor for
 the first empty slot, and is greyed out when every slot holds a timer. If the car or the integration turns a change
 down, the editor stays open and says why.
 
@@ -848,7 +854,9 @@ entities:
 
 The wording can be changed under `labels`: `climate_timers`, `next_climate_timer`, `timer_repeats`, `timer_once`,
 `timer_pending`, `every_day`, `add_timer`, `new_timer`, `edit_timer`, `ready_at`, `repeat_weekly`, `timer_on`,
-`save`, `delete`, `delete_confirm`, `pick_a_day` and `no_free_slot`. Day names follow `locale`.
+`save`, `delete`, `delete_confirm`, `pick_a_day`, `no_free_slot` and `every`. Day names follow `locale`. On the
+Polestar layout, `climate_info` changes the note under Start and Stop (`{temp}` is the temperature), and `aq_bad`
+and `aq_unknown` the air quality ratings.
 
 ## Address row (optional) — added in this fork
 
