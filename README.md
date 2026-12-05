@@ -552,8 +552,8 @@ labels:
     purifier when the car has one. While only air purification runs, the Climate tile and the
     status line under the name say "Purifying", the tile lights up, and the page opens on Air quality.
   - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
-    Flash bar whose ^ opens Lights and horn, and Horn. The weather icon comes from `entities.weather`, or else the
-    first weather entity Home Assistant has (a daily one before an hourly one); set `weather: ""` to leave it off. With the car's location entities turned off it says
+    Flash bar whose ^ opens Lights and horn, and Horn. The weather icon comes from the car's own Weather condition sensor
+    (see [Outside weather](#outside-weather)). With the car's location entities turned off it says
     "Location off" and keeps the lights and horn.
 - Tapping the car's name opens the **car** page: the car from the side with its odometer, year model and software,
   then statistics (last trip and since reset: distance, average speed and consumption), car status (overall
@@ -859,6 +859,18 @@ The wording can be changed under `labels`: `climate_timers`, `next_climate_timer
 `save`, `delete`, `delete_confirm`, `pick_a_day`, `no_free_slot` and `every`. Day names follow `locale`. On the
 Polestar layout, `climate_info` changes the note under Start and Stop (`{temp}` is the temperature), and `aq_bad`
 and `aq_unknown` the air quality ratings.
+
+## Outside weather
+
+With the Weather condition sensor of Volvo C3 or Polestar C3 (`sensor.<car>_weather_condition`), an icon for the
+weather outside the car (sunny, partly cloudy, cloudy, rainy, snowy) shows next to the outside temperature: on the
+Polestar layout's Location tile, Climate page and Location page, and at the top of the Volvo layout's Climate panel
+("☀ 23°C outside"). The card finds the sensor on the car's device; `entities.weather_condition` picks another, and
+`weather_condition: ""` leaves it out. It uses the sensor's own icon. While the sensor is unknown (the car hasn't
+sent a condition) or unavailable, there's no icon.
+
+A car without that sensor uses a Home Assistant weather entity instead: `entities.weather`, or else the first one
+Home Assistant has (a daily one before an hourly one). Set `weather: ""` to leave it off.
 
 ## Address row (optional) — added in this fork
 

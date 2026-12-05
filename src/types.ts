@@ -84,6 +84,9 @@ export interface VolvoCardEntities {
   /** A `weather.*` entity whose condition shows as an icon by the outside temperature on the Polestar layout's
    *  Location tile. Defaults to Home Assistant's first weather entity (a daily one before an hourly one). */
   weather?: string;
+  /** The car's Weather condition sensor (Volvo C3 / Polestar C3), whose icon shows by the outside temperature. Found
+   *  by `device:`; set `""` to leave it out. */
+  weather_condition?: string;
   /** Charging type sensor (AC / DC), shown on the status line while charging. */
   charging_type?: string;
   /** `time.*` entity with the charge schedule's start time. While the car waits to charge,
@@ -405,6 +408,8 @@ export interface VolvoCardLabels {
   /** The Climate tile's next timer while nothing runs: "Today 14:00", "Tomorrow 07:00". */
   today?: string;
   tomorrow?: string;
+  /** "23°C outside" at the top of the Volvo layout's Climate panel. */
+  outside?: string;
 }
 
 export interface VolvoCardConfig {

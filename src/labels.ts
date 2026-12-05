@@ -182,6 +182,7 @@ export const DEFAULT_LABELS: TextLabels = {
   aq_unknown: "Unknown",
   today: "Today",
   tomorrow: "Tomorrow",
+  outside: "outside",
 };
 
 export function label(labels: VolvoCardLabels | undefined, key: keyof TextLabels): string {
