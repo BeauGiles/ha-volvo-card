@@ -371,11 +371,6 @@ export const polestarStyles = css`
   .ps-timers {
     padding: 0 16px 12px;
   }
-  .ps-weather {
-    --mdc-icon-size: 16px;
-    margin-right: 4px;
-    vertical-align: -2px;
-  }
   .ps-action.pending {
     opacity: 0.6;
   }

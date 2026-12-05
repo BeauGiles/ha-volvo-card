@@ -1475,7 +1475,9 @@ export class VolvoCarCard extends LitElement {
   ): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const air = e.air_purification ?? "";
+    const outside = this.renderOutside(e);
     return html`<div class="charge-settings climate-panel">
+      ${outside !== nothing ? html`<div class="climate-outside">${outside} ${L("outside")}</div>` : nothing}
       <div class="ctl-more charge-buttons">
         <button
           class="chip ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""}"
@@ -1863,15 +1865,46 @@ export class VolvoCarCard extends LitElement {
     return `${round(t)}${getAttr(this.hass, e.exterior_temperature, "unit_of_measurement") ?? "°C"}`;
   }
 
-  /** The weather in use: `entities.weather`, else Home Assistant's first weather entity (a daily one first). */
+  /** The car's own Weather condition sensor (Volvo C3 / Polestar C3): `entities.weather_condition`, else the one on
+   *  the car's device, by its key or its `_weather_condition` entity id. */
+  private weatherConditionSensor(e: VolvoCardEntities): string | undefined {
+    if (e.weather_condition !== undefined) return e.weather_condition || undefined;
+    const dev = this.timerDeviceId;
+    if (!dev) return undefined;
+    return Object.values(this.hass.entities ?? {}).find(
+      (x) =>
+        x.device_id === dev &&
+        x.entity_id.startsWith("sensor.") &&
+        (x.translation_key === "weather_condition" || x.entity_id.endsWith("_weather_condition")),
+    )?.entity_id;
+  }
+
+  /** A Home Assistant weather entity, for a car without its own condition sensor: `entities.weather`, else the first
+   *  one Home Assistant has (a daily one first). */
   private weatherEntity(e: VolvoCardEntities): string | undefined {
     if (e.weather !== undefined) return e.weather || undefined;
     const all = Object.keys(this.hass.states).filter((id) => id.startsWith("weather.")).sort();
     return all.find((id) => !/hourly|twice_daily/.test(id)) ?? all[0];
   }
 
-  /** An mdi icon for the weather's condition ("sunny" -> mdi:weather-sunny), or undefined without one. */
+  /** An mdi icon for the weather outside the car, shown by the outside temperature. From the car's own Weather
+   *  condition sensor (its icon, else one for its state); while that sensor is unknown or unavailable, none. Without
+   *  that sensor, from a Home Assistant weather entity. */
   private weatherIcon(e: VolvoCardEntities): string | undefined {
+    const sensor = this.weatherConditionSensor(e);
+    if (sensor) {
+      const st = this.hass.states[sensor];
+      if (!st || st.state === "unknown" || st.state === "unavailable" || !st.state) return undefined;
+      const carIcons: Record<string, string> = {
+        cloudy: "mdi:weather-cloudy",
+        partly_cloudy: "mdi:weather-partly-cloudy",
+        sunny: "mdi:weather-sunny",
+        rainy: "mdi:weather-rainy",
+        snowy: "mdi:weather-snowy",
+      };
+      const icon = st.attributes?.icon;
+      return typeof icon === "string" && icon.startsWith("mdi:") ? icon : carIcons[st.state];
+    }
     const condition = getState(this.hass, this.weatherEntity(e));
     if (!condition) return undefined;
     const icons: Record<string, string> = {
@@ -1892,6 +1925,14 @@ export class VolvoCarCard extends LitElement {
       "windy-variant": "mdi:weather-windy-variant",
     };
     return icons[condition];
+  }
+
+  /** The outside temperature with the weather's icon in front ("☀ 30°C"); nothing without a temperature. */
+  private renderOutside(e: VolvoCardEntities): TemplateResult | typeof nothing {
+    const outside = this.psOutside(e);
+    if (!outside) return nothing;
+    const icon = this.weatherIcon(e);
+    return html`<span class="outside">${icon ? html`<ha-icon class="wx" icon=${icon}></ha-icon>` : nothing}${outside}</span>`;
   }
 
   /** Air purification is running (it shares the Climate tile with the climate, like the Polestar app). */
@@ -2015,7 +2056,6 @@ export class VolvoCarCard extends LitElement {
     // The tile has room for the street only; its page shows the rest.
     const place = this.psPlace(e).split(",")[0];
     const outside = this.psOutside(e);
-    const weatherIcon = this.weatherIcon(e);
     return html`
       <div class="ps-top">
         <div class="ps-stats" @click=${() => this.moreInfo(e.battery)}>
@@ -2091,11 +2131,7 @@ export class VolvoCarCard extends LitElement {
               place || L("location_off"),
               false,
               html`<ha-icon icon="mdi:car-light-high"></ha-icon>`,
-              outside || weatherIcon
-                ? html`<span class="ps-corner">
-                    ${weatherIcon ? html`<ha-icon class="ps-weather" icon=${weatherIcon}></ha-icon>` : nothing}${outside}
-                  </span>`
-                : nothing,
+              outside ? html`<span class="ps-corner">${this.renderOutside(e)}</span>` : nothing,
             )
           : nothing}
       </div>
@@ -2432,7 +2468,9 @@ export class VolvoCarCard extends LitElement {
     const climateBody = html`<div class="ps-page-body">
         <div class="ps-headline">${headline}</div>
         ${phase === "on" ? html`<div class="ps-subline">${this.psStatus(e, "idle", false)}</div>` : nothing}
-        ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
+        ${outside || place
+          ? html`<div class="ps-small">${this.renderOutside(e)}${outside && place ? " · " : ""}${place}</div>`
+          : nothing}
       </div>
       <div class="ps-bottom">
         ${this.renderPsBar(
@@ -2497,12 +2535,8 @@ export class VolvoCarCard extends LitElement {
     const since = getAttr(this.hass, e.location_address, "parked_since");
     const sinceDate = since ? new Date(since) : undefined;
     const outside = this.psOutside(e);
-    const sub = [
-      sinceDate && !Number.isNaN(sinceDate.getTime()) ? `${L("parked_since")} ${this.timeText(sinceDate)}` : "",
-      outside,
-    ]
-      .filter(Boolean)
-      .join(", ");
+    const parked = sinceDate && !Number.isNaN(sinceDate.getTime()) ? `${L("parked_since")} ${this.timeText(sinceDate)}` : "";
+    const sub = parked || outside ? html`${parked}${parked && outside ? ", " : ""}${this.renderOutside(e)}` : "";
     const usable = (id?: string) => !!id && this.hass.states[id] !== undefined && this.hass.states[id].state !== "unavailable";
     const choices = [
       ...(usable(e.honk_flash)
@@ -3990,6 +4024,21 @@ export class VolvoCarCard extends LitElement {
     .timer-btn[disabled] {
       opacity: 0.6;
       cursor: default;
+    }
+
+    .outside {
+      white-space: nowrap;
+    }
+    .outside .wx {
+      --mdc-icon-size: 1.15em;
+      margin-right: 4px;
+      vertical-align: -0.2em;
+    }
+    .climate-outside {
+      font-size: 14px;
+      color: var(--secondary-text-color);
+      text-align: center;
+      margin-bottom: 8px;
     }
 
     .address {
