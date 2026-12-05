@@ -808,7 +808,6 @@ export class VolvoCarCard extends LitElement {
     return html`
       <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
-          ${charging && !overhead ? this.renderPulse() : nothing}
           <div
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
@@ -816,7 +815,7 @@ export class VolvoCarCard extends LitElement {
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
           ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true">${[-1.5, -0.5, 0.5].map((at) => html`<div class="lane ${at < -1 ? "outer" : ""}" style=${`--at:${at}`}></div>`)}</div>` : nothing}
           ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
-          ${connected && !overhead ? this.renderCable() : nothing}
+          ${connected && !overhead ? this.renderCable(charging) : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
             <div class="row main-row" @click=${this.moreInfoStop(mainEntity)}>
@@ -3271,7 +3270,7 @@ export class VolvoCarCard extends LitElement {
     )}`;
   }
 
-  private renderCable(): TemplateResult {
+  private renderCable(charging = false): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
     // A home charger or AC post has a Type 2 plug; a DC fast charger the bigger CCS2 one.
     const dc = this.chargingType() === "DC";
@@ -3303,6 +3302,13 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
+      <!-- While charging, green rings spread from the charge port, behind the flap and the plug. Drawn here rather
+           than over the picture, so they stay on the port for every model and card size. -->
+      ${charging
+        ? svg`<g transform=${portTransform}>
+            ${[0, 2, 4].map((delay) => svg`<circle class="pulse-ring" cx=${port.cx} cy=${port.cy} r="26" style=${`animation-delay:${delay}s`}></circle>`)}
+          </g>`
+        : nothing}
       <g transform=${`${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
       <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : 7.5} stroke-linecap="round"></path>
@@ -3352,17 +3358,6 @@ export class VolvoCarCard extends LitElement {
       <path class="cable-rib" d="M 326 -12 V 32 M 332 12.5 H 337"></path>`;
   }
 
-  private renderPulse(): TemplateResult {
-    const overlay = resolveOverlay(this.model, this.config.overlay);
-    return html`
-      <div class="pulse-container" style="left: ${overlay.pulse_left}; top: ${overlay.pulse_top};">
-        <span class="pulse" style="animation-delay: 0s"></span>
-        <span class="pulse" style="animation-delay: 2s"></span>
-        <span class="pulse" style="animation-delay: 4s"></span>
-      </div>
-    `;
-  }
-
   static styles = [polestarStyles, polestarExtraStyles, css`
     @font-face {
       font-family: "Hedvig Letters Sans";
@@ -3393,33 +3388,12 @@ export class VolvoCarCard extends LitElement {
       color: var(--primary-text-color);
     }
 
-    /* z-index stacking: car image(0) -> pulse(1) -> cable(2) -> text(3)
-       The car image has an opaque background (photo + fallback color), so a
-       pulse placed behind it (a lower z-index) is fully hidden, not just
-       occluded by the car silhouette. It has to sit above the image to be
-       visible at all. */
-    .pulse-container {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      /* left/top are set inline per-model — see resolveOverlay() in overlays.ts */
-      width: 0;
-      height: 0;
-    }
-    .pulse {
-      position: absolute;
-      left: -35px;
-      top: -35px;
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      background: radial-gradient(
-        circle,
-        rgba(40, 220, 90, 1) 0%,
-        rgba(40, 220, 90, 1) 58%,
-        rgba(40, 220, 90, 1) 72%
-      );
+    /* The charging glow: rings spreading from the charge port, in the cable drawing (see renderCable). */
+    .cable .pulse-ring {
+      fill: rgb(40, 220, 90);
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.1);
       animation: volvoChargingPulse 6s ease-out infinite;
     }
     @keyframes volvoChargingPulse {

@@ -447,8 +447,9 @@ and the range-unit, `Unlocked` and dialog fixes come from that fork too.
 
 ## Cable & pulse overlay (per-model tuning)
 
-The charge cable (drawn as an SVG, so it stays sharp at any size) and the charging-pulse glow are both positioned as an overlay on top of the
-car photo. The cable ends in a Type 2 plug, or the bigger CCS2 one while the Charging type sensor says DC, in the open
+The charge cable (drawn as an SVG, so it stays sharp at any size) is positioned as an overlay on top of the
+car photo. While the car charges, green rings spread from the charge port, behind the flap and the plug; they're
+part of the cable drawing, so they move with the plug and need no tuning of their own. The cable ends in a Type 2 plug, or the bigger CCS2 one while the Charging type sensor says DC, in the open
 charge flap on the rear wing. The charge port, though, isn't in the same spot on every car's crop — so the same fixed
 position doesn't line up for every model. The card handles this two ways, and you can use either or
 both:
@@ -475,8 +476,6 @@ both:
    overlay:
      cable_bottom: 22px   # distance from the bottom of the card
      cable_width: 58%     # cable width, as % of card width
-     pulse_left: 60%      # pulse glow anchor, as % of card width
-     pulse_top: 59%       # pulse glow anchor, as % of card height
      port_x: -19          # moves the flap, socket and plug right (+) or left (-), in drawing units
      port_y: -2           # ... and down (+) or up (-); the cable bends to meet them
      port_angle: 12       # turns the plug and port clockwise, in degrees
@@ -484,14 +483,13 @@ both:
    ```
 
 To find the right values for your own car: open your dashboard's browser dev tools, select the
-`.cable` and `.pulse-container` elements, and nudge their `bottom`/`width`/`left`/`top` in the
-inspector until the cable lines up with the charge port and the pulse glow sits behind it. Whatever
+`.cable` element, and nudge its `bottom`/`width` in the
+inspector until the plug lines up with the charge port. Whatever
 values you land on are exactly what goes into `overlay` above.
 
 Give `cable_bottom` as a percentage too (of the card's height, e.g. `14.2%`) rather than pixels: the card is
 square, so all-percentage values stay lined up on a phone and on a wide dashboard. To move the plug, change
-`cable_bottom` and `pulse_top` by the same amount (up or down), or `cable_width` and `pulse_left` together
-(left or right; a wider cable also sits slightly higher). For small moves of the plug alone, onto the body
+`cable_bottom` (up or down) or `cable_width` (left or right; a wider cable also sits slightly higher). For small moves of the plug alone, onto the body
 beside the tail light, use `port_x` and `port_y`: they leave the rest of the cable where it is. The drawing is
 340 units wide, so one unit is a little under half a pixel on a typical card.
 
