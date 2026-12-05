@@ -808,6 +808,7 @@ export class VolvoCarCard extends LitElement {
     return html`
       <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
+          ${charging && !overhead ? this.renderChargeGlow() : nothing}
           <div
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
@@ -815,7 +816,7 @@ export class VolvoCarCard extends LitElement {
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
           ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true">${[-1.5, -0.5, 0.5].map((at) => html`<div class="lane ${at < -1 ? "outer" : ""}" style=${`--at:${at}`}></div>`)}</div>` : nothing}
           ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
-          ${connected && !overhead ? this.renderCable(charging) : nothing}
+          ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
             <div class="row main-row" @click=${this.moreInfoStop(mainEntity)}>
@@ -3270,7 +3271,31 @@ export class VolvoCarCard extends LitElement {
     )}`;
   }
 
-  private renderCable(charging = false): TemplateResult {
+  /** While charging: green rings spreading from the charge port, under the car picture so they glow out around the
+   *  car rather than over it. Same frame and port position as the cable drawing, so they stay on the port for every
+   *  model and card size. */
+  private renderChargeGlow(): TemplateResult {
+    const overlay = resolveOverlay(this.model, this.config.overlay);
+    const x = 349 + overlay.port_x;
+    const y = 10.5 + overlay.port_y;
+    return html`<svg
+      class="cable charge-glow"
+      viewBox="0 0 340 232"
+      aria-hidden="true"
+      style="bottom: ${overlay.cable_bottom}; width: ${overlay.cable_width};"
+    >
+      <defs>
+        <radialGradient id="charge-glow-fill">
+          <stop offset="0%" stop-color="rgb(40, 220, 90)" stop-opacity="1"></stop>
+          <stop offset="55%" stop-color="rgb(40, 220, 90)" stop-opacity="0.75"></stop>
+          <stop offset="100%" stop-color="rgb(40, 220, 90)" stop-opacity="0"></stop>
+        </radialGradient>
+      </defs>
+      ${[0, 2, 4].map((delay) => svg`<circle class="pulse-ring" cx=${x} cy=${y} r="70" fill="url(#charge-glow-fill)" style=${`animation-delay:${delay}s`}></circle>`)}
+    </svg>`;
+  }
+
+  private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
     // A home charger or AC post has a Type 2 plug; a DC fast charger the bigger CCS2 one.
     const dc = this.chargingType() === "DC";
@@ -3302,13 +3327,6 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      <!-- While charging, green rings spread from the charge port, behind the flap and the plug. Drawn here rather
-           than over the picture, so they stay on the port for every model and card size. -->
-      ${charging
-        ? svg`<g transform=${portTransform}>
-            ${[0, 2, 4].map((delay) => svg`<circle class="pulse-ring" cx=${port.cx} cy=${port.cy} r="26" style=${`animation-delay:${delay}s`}></circle>`)}
-          </g>`
-        : nothing}
       <g transform=${`${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
       <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : 7.5} stroke-linecap="round"></path>
@@ -3388,9 +3406,11 @@ export class VolvoCarCard extends LitElement {
       color: var(--primary-text-color);
     }
 
-    /* The charging glow: rings spreading from the charge port, in the cable drawing (see renderCable). */
+    /* The charging glow: rings spreading from the charge port, under the car picture (see renderChargeGlow). */
+    .cable.charge-glow {
+      z-index: 0;
+    }
     .cable .pulse-ring {
-      fill: rgb(40, 220, 90);
       transform-box: fill-box;
       transform-origin: center;
       transform: scale(0.1);
