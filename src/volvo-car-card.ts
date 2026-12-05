@@ -663,12 +663,16 @@ export class VolvoCarCard extends LitElement {
     const marginTop = connected ? "-10%" : "-2.94%";
     const marginBottom = "-8.82%";
 
+    // A rear picture shot closer than Volvo's (Polestar's) is shrunk about where the car stands on the ground, so the
+    // car is as big as it would be in a Volvo picture.
+    const scale = connected ? resolveOverlay(this.model, this.config.overlay).back_scale : 1;
     return {
       style: {
         background: `${bg} left center / ${size} no-repeat transparent`,
         marginLeft,
         marginTop,
         marginBottom,
+        transform: scale !== 1 ? `scale(${scale})` : "none",
       },
       hasImage: !!src,
     };
@@ -811,7 +815,7 @@ export class VolvoCarCard extends LitElement {
           ${charging && !overhead ? this.renderChargeGlow() : nothing}
           <div
             class="car-image"
-            style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
+            style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};transform:${imgStyle.transform ?? "none"};`}
           ></div>
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
           ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true">${[-1.5, -0.5, 0.5].map((at) => html`<div class="lane ${at < -1 ? "outer" : ""}" style=${`--at:${at}`}></div>`)}</div>` : nothing}
@@ -3434,6 +3438,8 @@ export class VolvoCarCard extends LitElement {
       position: absolute;
       inset: 0;
       z-index: 1;
+      /* Where the car meets the ground in the rear picture: back_scale shrinks it about this point. */
+      transform-origin: 100% 86%;
     }
     /* A Polestar 2 from above with what's open drawn on it: upright on the right, where Volvo's overhead car goes. */
     .drawn-top {

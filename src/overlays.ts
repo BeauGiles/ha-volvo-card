@@ -15,6 +15,7 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
   port_y: 0,
   port_angle: 0,
   port_tilt: 0,
+  back_scale: 1,
 };
 
 /**
@@ -50,13 +51,14 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
   },
   // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
   // just below the door handle, beside the tail light.
+  // Polestar's rear picture is shot about 1.4 times closer than Volvo's (the car fills 47% of its width, an XC40 33%,
+  // and the two are the same width), so it's shrunk to match, and the cable is placed for the smaller car.
   "polestar 2": {
-    cable_bottom: "28%",
-    cable_width: "47.3%",
-    pulse_left: "50.5%",
-    pulse_top: "44.5%",
-    port_x: -28,
-    port_y: 16,
+    back_scale: 0.72,
+    cable_bottom: "6.1%",
+    cable_width: "60.9%",
+    port_x: -10,
+    port_y: 15,
     port_angle: 12,
     port_tilt: 22,
   },
