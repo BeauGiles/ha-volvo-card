@@ -159,6 +159,12 @@ export const DEFAULT_LABELS: TextLabels = {
   open_sunroof: "Open sunroof",
   close_sunroof: "Close sunroof",
   air_quality: "Air",
+  climate_timers: "Climate timers",
+  next_climate_timer: "Next",
+  timer_repeats: "Repeats",
+  timer_once: "Once",
+  timer_pending: "Sending to car",
+  every_day: "Every day",
 };
 
 export function label(labels: VolvoCardLabels | undefined, key: keyof TextLabels): string {

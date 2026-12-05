@@ -76,6 +76,11 @@ export interface VolvoCardEntities {
    *  service due, 12V battery low, software update...). Any that is "on" shows a badge on the
    *  car photo. Filled in by `device:`; set it to `[]` to turn the badge off. */
   warnings?: string[];
+  /** The car's climate timer switches (Volvo C3 / Polestar C3 Climate timers option). Found by `device:`, or from the
+   *  device of the other entities set here; set it only to pick them by hand. */
+  climate_timers?: string[];
+  /** When the next switched-on climate timer has the car ready (a timestamp sensor). */
+  next_climate_timer?: string;
   /** Charging type sensor (AC / DC), shown on the status line while charging. */
   charging_type?: string;
   /** `time.*` entity with the charge schedule's start time. While the car waits to charge,
@@ -370,6 +375,13 @@ export interface VolvoCardLabels {
   open_sunroof?: string;
   close_sunroof?: string;
   air_quality?: string;
+  /** Climate timers section. */
+  climate_timers?: string;
+  next_climate_timer?: string;
+  timer_repeats?: string;
+  timer_once?: string;
+  timer_pending?: string;
+  every_day?: string;
 }
 
 export interface VolvoCardConfig {
@@ -431,6 +443,8 @@ export interface VolvoCardConfig {
   controls?: boolean;
   /** Show the lock/climate pop-up when the car picture is tapped. Defaults to true. */
   show_actions?: boolean;
+  /** Show the car's climate timers (one row per timer, with an on/off switch) when it has any. Defaults to true. */
+  show_climate_timers?: boolean;
   /** Locale for plural forms and the clock in the Charge tile. Defaults to the HA user language. */
   locale?: string;
 }

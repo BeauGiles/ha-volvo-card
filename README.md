@@ -31,6 +31,8 @@ device: lock.xc40_lock   # any entity of the car, or its device id
 - **Charging.** The cable and a charging glow, the charge target, the time left and when it'll be done, the power,
   AC or DC, and when a scheduled charge starts.
 - **Climate.** Start and stop, time left, and the Volvo app's heating and cooling animation (`views.climate: app`).
+- **Climate timers.** One row per timer the car has, with its time, days and an on/off switch, and when the next
+  one has the car ready.
 - **Warnings.** Chips for warnings and anything left open too long, and a maintenance banner you can dismiss.
 - **Controls.** Lock, climate, and a "…" menu (Flash, honk and more), each asking for a second tap to confirm.
 - **Offline.** "Car offline · seen 2 h ago" while the car is offline, so old readings aren't taken for live ones.
@@ -805,6 +807,42 @@ lower target, or Polestar C3's "Charge level good to go") shows **Done** instead
 reports "idle", discharging (V2H, V2L) or an error falls back to the plain locked/unlocked text
 rather than implying a schedule is pending. Override the "Done" wording
 with `labels.done`.
+
+## Climate timers
+
+With the Climate timers option of [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) or
+[Polestar C3](https://github.com/BeauGiles/ha-polestar-c3) on, the card lists the car's climate timers by itself, so
+there's no grid of tile cards to write and keep up to date. It finds the car's timer switches (one per slot, up to
+8) from `device:`, or from the car of the entities you set under `entities`, and shows one row per slot that holds a
+timer:
+
+- the timer's name, as the integration names the switch
+- the time the car is ready, the days, and whether it repeats or runs once
+- "Sending to car" while a change hasn't reached the car yet (`sync_status: pending`)
+- an on/off switch, which turns the timer on or off in the car
+
+Empty slots aren't shown, and with no timers there's no section at all. When the car has the Next climate timer
+sensor, the section's heading says when the next timer has the car ready ("Next Tue 07:00"). Tap a row, or the
+next time, for its history.
+
+In the Volvo layout the timers sit under the car (and under the tiles with `controls: true`). In the Polestar layout
+they're on the Climate page.
+
+To hide them, set `show_climate_timers: false` (or turn off **Climate timers** in the visual editor). To pick the
+switches yourself, list them under `entities`:
+
+```yaml
+type: custom:volvo-car-card
+device: lock.xc40_abc123_lock
+entities:
+  climate_timers:
+    - switch.xc40_abc123_climate_timer_1
+    - switch.xc40_abc123_climate_timer_2
+  next_climate_timer: sensor.xc40_abc123_next_climate_timer
+```
+
+The wording can be changed under `labels`: `climate_timers`, `next_climate_timer`, `timer_repeats`, `timer_once`,
+`timer_pending` and `every_day`. Day names follow `locale`.
 
 ## Address row (optional) — added in this fork
 
