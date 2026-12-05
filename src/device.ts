@@ -41,6 +41,7 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   climate_time_left: ["sensor:climate_time_remaining"],
   climate_active: ["binary_sensor:climate_active"],
   air_purification: ["switch:air_purification"],
+  next_climate_timer: ["sensor:next_climate_timer"],
   flash: ["button:flash"],
   honk: ["button:honk"],
   honk_flash: ["button:honk_flash"],

@@ -39,7 +39,8 @@ const FAILED_SHOW_MS = 15 * 60_000;
 const TOP_VIEW_FIT = "88% center / auto 108%";
 /** How long each frame of the app's climate animation shows. */
 const CLIMATE_FRAME_SECONDS = 1;
-import { entitiesFromDevice, warningActive, warningName, DeviceSetup } from "./device";
+import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
+import { climateTimers, timerSwitches, daysText, dayName } from "./timers";
 
 interface HeaderMain {
   value: number;
@@ -851,6 +852,7 @@ export class VolvoCarCard extends LitElement {
         <div class="sr-only" aria-live="polite">${this.announcement}</div>
         ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
         ${this.config.controls ? this.renderControls(e, kind, chargeState, connected, this.renderMaintenanceBanner(maintenance)) : this.renderMaintenanceBanner(maintenance)}
+        ${this.renderClimateTimers(e)}
         ${e.location_address ? this.renderAddress(e) : nothing}
       </ha-card>
     `;
@@ -2357,6 +2359,7 @@ export class VolvoCarCard extends LitElement {
         <div class="ps-headline">${headline}</div>
         ${phase === "on" ? html`<div class="ps-subline">${this.psStatus(e, "idle", false)}</div>` : nothing}
         ${outside || place ? html`<div class="ps-small">${[outside, place].filter(Boolean).join(" · ")}</div>` : nothing}
+        ${this.renderClimateTimers(e, true)}
       </div>
       <div class="ps-bottom">
         ${this.renderPsBar(asked ? "" : "climate", asked ? L("stop") : L("start"), () => this.onClimateControl(asked), this.climateSending(e), [], "bar", "climate")}
@@ -2611,6 +2614,88 @@ export class VolvoCarCard extends LitElement {
       date = d.toLocaleDateString();
     }
     return `${L("parked_on")} ${date} ${this.timeText(d)}`;
+  }
+
+  /** The device the climate timers belong to: `device:`'s, else that of an entity set under `entities`. */
+  private get timerDeviceId(): string | undefined {
+    if (this.deviceSetup.deviceId) return this.deviceSetup.deviceId;
+    const ids = Object.values(this.config.entities ?? {}).filter(
+      (v): v is string => typeof v === "string" && v.includes("."),
+    );
+    for (const id of ids) {
+      const dev = deviceIdOf(this.hass, id);
+      if (dev) return dev;
+    }
+    return undefined;
+  }
+
+  /** The next climate timer sensor in use: `entities.next_climate_timer`, else the timer device's. */
+  private nextTimerSensor(e: VolvoCardEntities): string | undefined {
+    if (e.next_climate_timer) return e.next_climate_timer;
+    const dev = this.timerDeviceId;
+    if (!dev) return undefined;
+    return Object.values(this.hass.entities ?? {}).find(
+      (x) => x.device_id === dev && x.entity_id.startsWith("sensor.") &&
+        (x.translation_key === "next_climate_timer" || x.entity_id.endsWith("_next_climate_timer")),
+    )?.entity_id;
+  }
+
+  /** "Tue 07:00" for the next climate timer sensor's time, or "07:00" when it's today. */
+  private nextTimerText(id: string | undefined): string | null {
+    const t = Date.parse(getState(this.hass, id) ?? "");
+    if (!Number.isFinite(t)) return null;
+    const d = new Date(t);
+    const time = this.timeText(d);
+    if (d.toDateString() === new Date().toDateString()) return time;
+    return `${dayName((d.getDay() + 6) % 7, this.locale)} ${time}`;
+  }
+
+  /** The car's climate timers: the next one first (when the car has the sensor), then one row per slot that holds a
+   *  timer, with its time, days, repeat or once, a marker while the change is still on its way to the car, and an
+   *  on/off switch. Nothing when there are no timers, or with `show_climate_timers: false`. */
+  private renderClimateTimers(e: VolvoCardEntities, ps = false): TemplateResult | typeof nothing {
+    if (this.config.show_climate_timers === false) return nothing;
+    const ids = timerSwitches(this.hass, this.timerDeviceId, e.climate_timers);
+    const timers = climateTimers(this.hass, ids);
+    if (!timers.length) return nothing;
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const nextId = this.nextTimerSensor(e);
+    const next = this.nextTimerText(nextId);
+    const readyText = (hhmm?: string) => {
+      const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? "");
+      if (!m) return hhmm ?? "";
+      const d = new Date();
+      d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      return this.timeText(d);
+    };
+    return html`<div class="climate-timers ${ps ? "in-ps" : ""}">
+      <div class="timers-head">
+        <span class="timers-title">${L("climate_timers")}</span>
+        ${next
+          ? html`<span class="timers-next" @click=${() => this.moreInfo(nextId)}>${L("next_climate_timer")} ${next}</span>`
+          : nothing}
+      </div>
+      ${timers.map((t) => {
+        const name = warningName(this.hass, t.entity);
+        const days = daysText(t.weekdays, this.locale, L("every_day"));
+        const sub = [readyText(t.readyAt), days, L(t.repeat ? "timer_repeats" : "timer_once")].filter(Boolean).join(" · ");
+        return html`<div class="ctl-row timer-row">
+          <div class="ctl-row-label" @click=${() => this.moreInfo(t.entity)}>
+            <div>${name}</div>
+            <div class="ctl-row-sub">
+              ${sub}${t.pending ? html` · <span class="timer-pending">${L("timer_pending")}</span>` : nothing}
+            </div>
+          </div>
+          ${t.unavailable
+            ? nothing
+            : this.renderSwitch(t.entity, t.on, `timer:${t.entity}`, name, () =>
+                void this.withPending(t.entity, () =>
+                  this.hass.callService("switch", t.on ? "turn_off" : "turn_on", { entity_id: t.entity }),
+                ),
+              )}
+        </div>`;
+      })}
+    </div>`;
   }
 
   private renderAddress(e: VolvoCardEntities): TemplateResult {
@@ -3451,6 +3536,48 @@ export class VolvoCarCard extends LitElement {
       border-radius: 50%;
       background: var(--volvo-accent-color);
       cursor: pointer;
+    }
+
+    .climate-timers {
+      padding: 12px 16px 10px;
+      border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+      color: var(--primary-text-color);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+    }
+    .climate-timers.in-ps {
+      padding: 12px 0 0;
+      margin-top: 16px;
+    }
+    .timers-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .timers-title {
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .timers-next {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+      cursor: pointer;
+    }
+    .timer-row .ctl-row-label {
+      cursor: pointer;
+      min-width: 0;
+    }
+    .timer-pending {
+      color: var(--volvo-accent-color);
+    }
+    .climate-timers.in-ps,
+    .climate-timers.in-ps .ctl-row {
+      color: inherit;
+      text-align: left;
+    }
+    .climate-timers.in-ps .ctl-row-sub,
+    .climate-timers.in-ps .timers-next {
+      color: var(--ps-sub, var(--secondary-text-color));
     }
 
     .address {

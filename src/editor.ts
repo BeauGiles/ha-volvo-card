@@ -14,6 +14,7 @@ interface FormData {
   appHeaderStat?: "battery" | "range";
   controls?: boolean;
   show_actions?: boolean;
+  show_climate_timers?: boolean;
   locale?: string;
   background_mode?: "theme" | "car" | "custom";
   background_light?: string;
@@ -37,6 +38,7 @@ const LABELS: Record<string, string> = {
   appHeaderStat: "Big number",
   controls: "Button bar and tiles",
   show_actions: "Tap the picture for actions",
+  show_climate_timers: "Climate timers",
   locale: "Language for plurals (e.g. en-GB)",
   background_mode: "Card background",
   background_light: "Light mode colour",
@@ -57,6 +59,7 @@ const HELPERS: Record<string, string> = {
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only).",
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
+  show_climate_timers: "One row per climate timer, with an on/off switch, when the car has any (Climate timers option of Volvo C3 or Polestar C3). On the Polestar layout they're on the Climate page.",
   show_openings: "Volvo C3 builds it from the car's own layers; on a Polestar 2 the card draws what's open in orange. Off keeps the usual picture.",
   fallback: "Shown when the car's own pictures can't be loaded.",
 };
@@ -104,6 +107,7 @@ export class VolvoCarCardEditor extends LitElement {
       appHeaderStat: c.appHeaderStat ?? "battery",
       controls: c.controls ?? false,
       show_actions: c.show_actions ?? true,
+      show_climate_timers: c.show_climate_timers ?? true,
       locale: c.locale,
       background_mode: !bg ? "theme" : bg === "car" ? "car" : "custom",
       background_light: typeof bg === "object" ? bg.light : typeof bg === "string" && bg !== "car" ? bg : undefined,
@@ -137,6 +141,7 @@ export class VolvoCarCardEditor extends LitElement {
     set("appHeaderStat", d.header === "app" && d.appHeaderStat === "range" ? "range" : undefined);
     set("controls", d.controls ? true : undefined);
     set("show_actions", d.show_actions === false ? false : undefined);
+    set("show_climate_timers", d.show_climate_timers === false ? false : undefined);
     set("locale", d.locale);
     set(
       "background",
@@ -215,6 +220,7 @@ export class VolvoCarCardEditor extends LitElement {
         ],
       },
       ]),
+      { name: "show_climate_timers", selector: { boolean: {} } },
       {
         type: "expandable",
         name: "",
