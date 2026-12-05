@@ -81,6 +81,9 @@ export interface VolvoCardEntities {
   climate_timers?: string[];
   /** When the next switched-on climate timer has the car ready (a timestamp sensor). */
   next_climate_timer?: string;
+  /** A `weather.*` entity whose condition shows as an icon by the outside temperature on the Polestar layout's
+   *  Location tile. Defaults to Home Assistant's first weather entity (a daily one before an hourly one). */
+  weather?: string;
   /** Charging type sensor (AC / DC), shown on the status line while charging. */
   charging_type?: string;
   /** `time.*` entity with the charge schedule's start time. While the car waits to charge,
@@ -393,6 +396,15 @@ export interface VolvoCardLabels {
   delete_confirm?: string;
   pick_a_day?: string;
   no_free_slot?: string;
+  /** "Every Thu, Fri" under a repeating timer. */
+  every?: string;
+  /** The line under the Polestar layout's climate Start/Stop: `{temp}` is the climate temperature. */
+  climate_info?: string;
+  aq_bad?: string;
+  aq_unknown?: string;
+  /** The Climate tile's next timer while nothing runs: "Today 14:00", "Tomorrow 07:00". */
+  today?: string;
+  tomorrow?: string;
 }
 
 export interface VolvoCardConfig {

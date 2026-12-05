@@ -123,3 +123,21 @@ export function dayLetter(day: number, locale: string): string {
 }
 
 export const WEEKDAYS = DAYS;
+
+/** Minutes past midnight of a timer's "HH:MM", for sorting by time of day (no time sorts last). */
+export function minutesOfDay(hhmm?: string): number {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 24 * 60;
+}
+
+/** The days as the Polestar app writes them under a timer: "Thursday" for a one-off on one day, "Every Thu, Fri" for a
+ *  repeating timer ("Every day" for all seven), "Thu, Fri" for a one-off on several days. "" with no days. */
+export function appDaysText(weekdays: string[], repeat: boolean, locale: string, every: string, everyDay: string): string {
+  const days = [...new Set(weekdays.map((d) => DAYS.findIndex((x) => x === d || x.startsWith(d.slice(0, 3)))))]
+    .filter((i) => i >= 0)
+    .sort((a, b) => a - b);
+  if (!days.length) return "";
+  if (repeat) return days.length === 7 ? everyDay : `${every} ${days.map((d) => dayName(d, locale)).join(", ")}`;
+  if (days.length === 1) return dayName(days[0], locale, "long");
+  return days.map((d) => dayName(d, locale)).join(", ");
+}

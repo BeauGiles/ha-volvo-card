@@ -76,13 +76,14 @@ export const polestarStyles = css`
       opacity: 0.65;
     }
   }
+  /* The charge limit: a thin tick standing a little proud of the bar, like the app's. */
   .ps-limit {
     position: absolute;
-    top: 0;
-    bottom: 0;
+    top: -4px;
+    bottom: -4px;
     width: 2px;
+    margin-left: -1px;
     background: var(--ps-text);
-    opacity: 0.55;
   }
   .ps-chips {
     margin-top: 10px;
@@ -353,6 +354,27 @@ export const polestarStyles = css`
     font: inherit;
     font-size: 18px;
     cursor: pointer;
+  }
+  .ps-action.big {
+    min-height: 72px;
+    font-size: 20px;
+  }
+  .ps-action.stop {
+    background: var(--volvo-accent-color);
+    color: var(--ps-on-accent);
+  }
+  .ps-climate-info {
+    margin: 6px 16px 0;
+    font-size: 13px;
+    color: var(--ps-sub);
+  }
+  .ps-timers {
+    padding: 0 16px 12px;
+  }
+  .ps-weather {
+    --mdc-icon-size: 16px;
+    margin-right: 4px;
+    vertical-align: -2px;
   }
   .ps-action.pending {
     opacity: 0.6;
