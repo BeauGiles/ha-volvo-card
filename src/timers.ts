@@ -103,3 +103,23 @@ export function daysText(weekdays: string[], locale: string, everyDay: string): 
     )
     .join(", ");
 }
+
+/** The first slot with no timer in it (for "Add timer"), or undefined when every slot is in use. */
+export function freeSlot(hass: HomeAssistant, ids: string[]): string | undefined {
+  return ids.find((id) => {
+    const st = hass.states[id];
+    return !!st && (st.attributes?.empty === true || st.state === "unknown");
+  });
+}
+
+/** A day's one-letter name in `locale` ("M"), for the editor's day buttons. */
+export function dayLetter(day: number, locale: string): string {
+  const d = new Date(2024, 0, 1 + day);
+  try {
+    return d.toLocaleDateString(locale, { weekday: "narrow" });
+  } catch (_e) {
+    return d.toLocaleDateString(undefined, { weekday: "narrow" });
+  }
+}
+
+export const WEEKDAYS = DAYS;

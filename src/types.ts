@@ -382,6 +382,17 @@ export interface VolvoCardLabels {
   timer_once?: string;
   timer_pending?: string;
   every_day?: string;
+  add_timer?: string;
+  new_timer?: string;
+  edit_timer?: string;
+  ready_at?: string;
+  repeat_weekly?: string;
+  timer_on?: string;
+  save?: string;
+  delete?: string;
+  delete_confirm?: string;
+  pick_a_day?: string;
+  no_free_slot?: string;
 }
 
 export interface VolvoCardConfig {

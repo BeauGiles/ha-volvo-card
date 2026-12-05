@@ -163,8 +163,19 @@ export const DEFAULT_LABELS: TextLabels = {
   next_climate_timer: "Next",
   timer_repeats: "Repeats",
   timer_once: "Once",
-  timer_pending: "Sending to car",
+  timer_pending: "Sending to car…",
   every_day: "Every day",
+  add_timer: "Add timer",
+  new_timer: "New climate timer",
+  edit_timer: "Climate timer",
+  ready_at: "Ready at",
+  repeat_weekly: "Repeat weekly",
+  timer_on: "On",
+  save: "Save",
+  delete: "Delete",
+  delete_confirm: "Tap again to delete",
+  pick_a_day: "Pick at least one day",
+  no_free_slot: "All timer slots are in use",
 };
 
 export function label(labels: VolvoCardLabels | undefined, key: keyof TextLabels): string {

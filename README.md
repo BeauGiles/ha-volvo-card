@@ -31,8 +31,8 @@ device: lock.xc40_lock   # any entity of the car, or its device id
 - **Charging.** The cable and a charging glow, the charge target, the time left and when it'll be done, the power,
   AC or DC, and when a scheduled charge starts.
 - **Climate.** Start and stop, time left, and the Volvo app's heating and cooling animation (`views.climate: app`).
-- **Climate timers.** One row per timer the car has, with its time, days and an on/off switch, and when the next
-  one has the car ready.
+- **Climate timers.** One row per timer the car has, with its time, days and an on/off switch, when the next one
+  has the car ready, and an editor to add, change and delete them.
 - **Warnings.** Chips for warnings and anything left open too long, and a maintenance banner you can dismiss.
 - **Controls.** Lock, climate, and a "…" menu (Flash, honk and more), each asking for a second tap to confirm.
 - **Offline.** "Car offline · seen 2 h ago" while the car is offline, so old readings aren't taken for live ones.
@@ -818,15 +818,20 @@ timer:
 
 - the timer's name, as the integration names the switch
 - the time the car is ready, the days, and whether it repeats or runs once
-- "Sending to car" while a change hasn't reached the car yet (`sync_status: pending`)
+- "Sending to car…" while a change hasn't reached the car yet (`sync_status: pending`)
 - an on/off switch, which turns the timer on or off in the car
 
-Empty slots aren't shown, and with no timers there's no section at all. When the car has the Next climate timer
-sensor, the section's heading says when the next timer has the car ready ("Next Tue 07:00"). Tap a row, or the
-next time, for its history.
+Empty slots aren't shown. When the car has the Next climate timer sensor, the section's heading says when the next
+timer has the car ready ("Next Tue 07:00"); tap it for its history.
 
-In the Volvo layout the timers sit under the car (and under the tiles with `controls: true`). In the Polestar layout
-they're on the Climate page.
+Tap a timer to edit it, as in the Volvo and Polestar apps: the time the car should be ready, the days (M T W T F S S,
+at least one), Repeat weekly, and On. **Save** sends it to the car with the integration's `set_climate_timer`
+action, and **Delete** (tap twice) removes it with `delete_climate_timer`. **Add timer** opens the same editor for
+the first empty slot, and is greyed out when every slot holds a timer. If the car or the integration turns a change
+down, the editor stays open and says why.
+
+In the Volvo layout the timers are in the Climate tile's panel: tap the Climate tile (`controls: true`) to see them,
+under Start climate and Purify air. In the Polestar layout they're on the Climate page.
 
 To hide them, set `show_climate_timers: false` (or turn off **Climate timers** in the visual editor). To pick the
 switches yourself, list them under `entities`:
@@ -842,7 +847,8 @@ entities:
 ```
 
 The wording can be changed under `labels`: `climate_timers`, `next_climate_timer`, `timer_repeats`, `timer_once`,
-`timer_pending` and `every_day`. Day names follow `locale`.
+`timer_pending`, `every_day`, `add_timer`, `new_timer`, `edit_timer`, `ready_at`, `repeat_weekly`, `timer_on`,
+`save`, `delete`, `delete_confirm`, `pick_a_day` and `no_free_slot`. Day names follow `locale`.
 
 ## Address row (optional) — added in this fork
 

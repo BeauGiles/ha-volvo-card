@@ -59,7 +59,7 @@ const HELPERS: Record<string, string> = {
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only).",
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
-  show_climate_timers: "One row per climate timer, with an on/off switch, when the car has any (Climate timers option of Volvo C3 or Polestar C3). On the Polestar layout they're on the Climate page.",
+  show_climate_timers: "The car's climate timers, with an editor, in the Climate tile's panel (Polestar layout: the Climate page). Needs the Climate timers option of Volvo C3 or Polestar C3.",
   show_openings: "Volvo C3 builds it from the car's own layers; on a Polestar 2 the card draws what's open in orange. Off keeps the usual picture.",
   fallback: "Shown when the car's own pictures can't be loaded.",
 };
