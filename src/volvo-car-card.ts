@@ -3017,6 +3017,55 @@ export class VolvoCarCard extends LitElement {
     void this.runTimerAction("delete_climate_timer", {});
   }
 
+  /** Whether times show on a 24 hour clock: Home Assistant's time format (Settings → Profile), as timeText uses it. */
+  private uses24h(): boolean {
+    const tf = this.hass.locale?.time_format;
+    if (tf === "24") return true;
+    if (tf === "12") return false;
+    try {
+      const cycle = new Intl.DateTimeFormat(tf === "system" ? undefined : this.locale, { hour: "numeric" }).resolvedOptions()
+        .hourCycle;
+      return cycle === "h23" || cycle === "h24";
+    } catch (_e) {
+      return true;
+    }
+  }
+
+  /** Hour and minute dropdowns for "HH:MM" (24 hour), shown on the user's clock: 00 to 23, or 1 to 12 with AM and PM.
+   *  The browser's own time input can't be told which clock to use. */
+  private renderTimePicker(value: string, onChange: (time: string) => void): TemplateResult {
+    const [h, m] = value.split(":").map(Number);
+    const hour = Number.isFinite(h) ? h : 7;
+    const minute = Number.isFinite(m) ? m : 0;
+    const two = (n: number) => String(n).padStart(2, "0");
+    const set = (hh: number, mm: number) => onChange(`${two(hh)}:${two(mm)}`);
+    const pick = (ev: Event) => Number((ev.target as HTMLSelectElement).value);
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const minutes = Array.from({ length: 60 }, (_, i) => i);
+    const minuteSelect = html`<select aria-label="Minute" .value=${String(minute)} @change=${(ev: Event) => set(hour, pick(ev))}>
+      ${minutes.map((i) => html`<option value=${i} ?selected=${i === minute}>${two(i)}</option>`)}
+    </select>`;
+    if (this.uses24h()) {
+      return html`<span class="time-pick">
+        <select aria-label="Hour" .value=${String(hour)} @change=${(ev: Event) => set(pick(ev), minute)}>
+          ${Array.from({ length: 24 }, (_, i) => html`<option value=${i} ?selected=${i === hour}>${two(i)}</option>`)}
+        </select>:${minuteSelect}
+      </span>`;
+    }
+    const pm = hour >= 12;
+    const h12 = hour % 12 || 12;
+    return html`<span class="time-pick">
+      <select aria-label="Hour" .value=${String(h12)} @change=${(ev: Event) => set((pick(ev) % 12) + (pm ? 12 : 0), minute)}>
+        ${[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => html`<option value=${i} ?selected=${i === h12}>${i}</option>`)}
+      </select>:${minuteSelect}
+      <select aria-label="AM or PM" .value=${pm ? "pm" : "am"} @change=${(ev: Event) =>
+        set((hour % 12) + ((ev.target as HTMLSelectElement).value === "pm" ? 12 : 0), minute)}>
+        <option value="am" ?selected=${!pm}>${L("am")}</option>
+        <option value="pm" ?selected=${pm}>${L("pm")}</option>
+      </select>
+    </span>`;
+  }
+
   /** The climate timer editor, over the card, like the Volvo and Polestar apps' timer page: the ready time, the days,
    *  repeat weekly, on or off, and Save; Delete for a timer that exists (asks for a second tap). */
   private renderTimerEditor(): TemplateResult | typeof nothing {
@@ -3042,14 +3091,10 @@ export class VolvoCarCard extends LitElement {
         ${pending
           ? html`<div class="timer-pending"><ha-icon class="timer-sync" icon="mdi:cloud-sync-outline"></ha-icon> ${L("timer_pending")}</div>`
           : nothing}
-        <label class="timer-field">
+        <div class="timer-field">
           <span>${L("ready_at")}</span>
-          <input
-            type="time"
-            .value=${edit.time}
-            @input=${(ev: Event) => this.patchTimerEdit({ time: (ev.target as HTMLInputElement).value, error: "" })}
-          />
-        </label>
+          ${this.renderTimePicker(edit.time, (time) => this.patchTimerEdit({ time, error: "" }))}
+        </div>
         <div class="timer-days" role="group">
           ${WEEKDAYS.map(
             (day, i) => html`<button
@@ -4060,10 +4105,16 @@ export class VolvoCarCard extends LitElement {
       gap: 12px;
       font-size: 14px;
     }
-    .timer-field input {
+    .time-pick {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 20px;
+    }
+    .time-pick select {
       font: inherit;
       font-size: 20px;
-      padding: 4px 8px;
+      padding: 4px 6px;
       border-radius: 8px;
       border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.4));
       background: transparent;

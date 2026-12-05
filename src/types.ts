@@ -410,6 +410,9 @@ export interface VolvoCardLabels {
   tomorrow?: string;
   /** "23°C outside" at the top of the Volvo layout's Climate panel. */
   outside?: string;
+  /** The timer editor's 12 hour clock. */
+  am?: string;
+  pm?: string;
   outside_air_quality?: string;
   outside_pollen?: string;
   aq_in?: string;

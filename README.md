@@ -837,7 +837,8 @@ next timer has the car ready ("Next Tue 07:00"); tap it for its history. While n
 timer has the car ready ("Today 14:00", "Tomorrow 07:00", "Wednesday 07:00") instead of "Not running", in both
 layouts (labels `today` and `tomorrow`).
 
-Tap a timer to edit it, as in the Volvo and Polestar apps: the time the car should be ready, the days (M T W T F S S,
+Tap a timer to edit it, as in the Volvo and Polestar apps: the time the car should be ready (on your Home
+Assistant clock, 24 hour or 12 hour, from **Profile → Time format**), the days (M T W T F S S,
 at least one), Repeat weekly, and On. **Save** sends it to the car with the integration's `set_climate_timer`
 action, and **Delete** (tap twice) removes it with `delete_climate_timer`. **Add**, at the right of the heading, opens the same editor for
 the first empty slot, and is greyed out when every slot holds a timer. If the car or the integration turns a change
@@ -861,7 +862,7 @@ entities:
 
 The wording can be changed under `labels`: `climate_timers`, `next_climate_timer`, `timer_repeats`, `timer_once`,
 `timer_pending`, `every_day`, `add_timer`, `new_timer`, `edit_timer`, `ready_at`, `repeat_weekly`, `timer_on`,
-`save`, `delete`, `delete_confirm`, `pick_a_day`, `no_free_slot` and `every`. Day names follow `locale`. On the
+`save`, `delete`, `delete_confirm`, `pick_a_day`, `no_free_slot`, `every`, `am` and `pm`. Day names follow `locale`. On the
 Polestar layout, `climate_info` changes the note under Start and Stop (`{temp}` is the temperature), and `aq_bad`
 and `aq_unknown` the air quality ratings. `outside_air_quality`, `outside_pollen`, `aq_in`, `aq_updated`,
 `pollen_none` to `pollen_very_high`, and `aq_info_title` and the other `aq_info_` labels change the outside air

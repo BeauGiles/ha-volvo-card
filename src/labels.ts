@@ -183,6 +183,8 @@ export const DEFAULT_LABELS: TextLabels = {
   today: "Today",
   tomorrow: "Tomorrow",
   outside: "outside",
+  am: "AM",
+  pm: "PM",
   outside_air_quality: "Outside air quality",
   outside_pollen: "Outside pollen",
   aq_in: "In",
