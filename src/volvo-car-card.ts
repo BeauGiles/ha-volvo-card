@@ -23,7 +23,7 @@ import {
   PIN_ICON_INNER,
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
-import { label, minutesWord } from "./labels";
+import { DEFAULT_LABELS, label, minutesWord } from "./labels";
 import { resolveOverlay, modelAccent, fittedPicture, VOLVO_ORANGE } from "./overlays";
 import { firstCarLock } from "./editor";
 import { polestarStyles, polestarExtraStyles } from "./polestar-styles";
@@ -167,6 +167,7 @@ export class VolvoCarCard extends LitElement {
   @state() private psMenu: string | null = null;
   @state() private psWindows = false;
   @state() private psTab: "climate" | "air" = "climate";
+  @state() private psAirInfo = false;
   @state() private psDialog: "boot" | null = null;
   @state() private psLoaded = "";
   /** When a climate start this card watched gave up without the car ever saying it was running (see trackClimateStart). */
@@ -2138,17 +2139,18 @@ export class VolvoCarCard extends LitElement {
     `;
   }
 
-  private renderPsHead(title: string): TemplateResult {
+  private renderPsHead(title: string, info?: () => void): TemplateResult {
     return html`<div class="ps-page-head">
       <button class="ps-back" aria-label=${label(this.config.labels, "back")} @click=${() => {
         this.disarm();
         this.psMenu = null;
         this.psWindows = false;
         this.psDialog = null;
+        this.psAirInfo = false;
         this.psPage = null;
       }}>←</button>
       <div class="ps-page-title">${title}</div>
-      <span></span>
+      ${info ? html`<button class="ps-info" aria-label=${label(this.config.labels, "aq_info_title")} @click=${info}>i</button>` : html`<span></span>`}
     </div>`;
   }
 
@@ -2411,6 +2413,91 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** The cabin's PM2.5 in words, by the Polestar app's bands (µg/m³): Good up to 15, Moderate up to 49, Bad from 50. */
+  /** Outside air quality and pollen from the car's Weather condition sensor (Volvo C3 0.5.16b10, Polestar C3
+   *  0.6.11b9 and later), as the app's Air quality tab lists them. Only what the provider sent for that place. */
+  private outsideAir(e: VolvoCardEntities): {
+    pollutants: { name: string; rating: string; value: string }[];
+    pollen: { name: string; level: string }[];
+    updated?: Date;
+  } {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const sensor = this.weatherConditionSensor(e);
+    const a = (sensor ? this.hass.states[sensor]?.attributes : undefined) ?? {};
+    const names: Record<string, string> = { pm25: "PM2.5", no2: "NO₂", o3: "O₃", pm10: "PM10", co: "CO", so2: "SO₂" };
+    const ratings: Record<string, Parameters<typeof label>[1]> = { good: "aq_good", moderate: "aq_moderate", bad: "aq_bad" };
+    // The app's order first, then any other pollutant the reply held (it has a "<key>_level" attribute).
+    const keys = [...Object.keys(names), ...Object.keys(a).filter((k) => k.endsWith("_level")).map((k) => k.slice(0, -6))]
+      .filter((k, i, all) => all.indexOf(k) === i && typeof a[k] === "number");
+    const pollutants = keys.map((k) => {
+      const level = a[`${k}_level`];
+      const unit = a[`${k}_unit`] ?? a.pollutant_unit ?? "µg/m³";
+      return {
+        name: names[k] ?? k.toUpperCase(),
+        rating: typeof level === "string" && ratings[level] ? L(ratings[level]) : L("aq_unknown"),
+        value: `${round(a[k] as number)} ${unit}`,
+      };
+    });
+    const pollen = Object.keys(a)
+      .filter((k) => k.startsWith("pollen_") && typeof a[k] === "string")
+      .map((k) => {
+        const type = k.slice(7);
+        const lv = `pollen_${a[k]}` as Parameters<typeof label>[1];
+        return { name: type.charAt(0).toUpperCase() + type.slice(1), level: lv in DEFAULT_LABELS ? L(lv) : String(a[k]) };
+      });
+    const at = typeof a.air_quality_time === "string" ? new Date(a.air_quality_time) : undefined;
+    return { pollutants, pollen, updated: at && !Number.isNaN(at.getTime()) ? at : undefined };
+  }
+
+  /** The suburb from the location address ("27 Example St, Voyager Point NSW 2172" gives "Voyager Point"). */
+  private psSuburb(e: VolvoCardEntities): string {
+    const place = this.psPlace(e);
+    const cut = place.indexOf(",");
+    const rest = (cut > 0 ? place.slice(cut + 1) : place).split(",")[0].trim();
+    return rest.replace(/\s+[A-Z]{2,3}\s+\d{4}$/, "").trim();
+  }
+
+  private renderPsOutsideAir(e: VolvoCardEntities): TemplateResult | typeof nothing {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const air = this.outsideAir(e);
+    if (!air.pollutants.length && !air.pollen.length) return nothing;
+    const suburb = this.psSuburb(e);
+    return html`${air.pollutants.length
+        ? html`<div class="ps-section-title small">${L("outside_air_quality")}</div>
+            ${air.pollutants.map(
+              (p) => html`<div class="ps-kv ps-aq"><div class="ps-dim">${p.name}</div><div class="ps-left">${p.rating}<div class="ps-aq-val">${p.value}</div></div></div>`,
+            )}`
+        : nothing}
+      ${air.pollen.length
+        ? html`<div class="ps-section-title small">${L("outside_pollen")}</div>
+            ${air.pollen.map((p) => html`<div class="ps-kv ps-aq"><div class="ps-dim">${p.name}</div><div class="ps-left">${p.level}</div></div>`)}`
+        : nothing}
+      ${suburb || air.updated
+        ? html`<div class="ps-aq-foot">
+            ${suburb ? html`<div>${L("aq_in")} ${suburb}</div>` : nothing}
+            ${air.updated ? html`<div>${L("aq_updated")} ${this.timeText(air.updated)}</div>` : nothing}
+          </div>`
+        : nothing}`;
+  }
+
+  /** The app's Air quality info page: what air purification does, the PM2.5 indicators and outside air quality. */
+  private renderPsAirInfo(): TemplateResult {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const row = (name: string, range: string, text: string, cls = "") =>
+      html`<div class="ps-kv ps-aq"><div class=${cls}>${name}</div><div class="ps-left">${range ? html`<div>${range}</div>` : nothing}<div class="ps-dim">${text}</div></div></div>`;
+    return html`<div class="ps-page-body ps-aq-info">
+        <div class="ps-headline">${L("aq_info_purify")}</div>
+        <div class="ps-aq-text">${L("aq_info_purify_detail")}</div>
+      </div>
+      ${row(L("pm25"), "", L("aq_info_pm25"))}
+      <div class="ps-section-title small ps-dim">${L("aq_info_indicators")}</div>
+      ${row(L("aq_good"), "0–15 µg/m³", L("aq_info_good"))}
+      ${row(L("aq_moderate"), "16–49 µg/m³", L("aq_info_moderate"))}
+      ${row(L("aq_bad"), "50+ µg/m³", L("aq_info_bad"), "ps-bad")}
+      ${row(L("aq_unknown"), "", L("aq_info_unknown"))}
+      <div class="ps-section-title">${L("outside_air_quality")}</div>
+      <div class="ps-page-body"><div class="ps-aq-text">${L("aq_info_outside")}</div></div>`;
+  }
+
   private psAirRating(pm: number | undefined): string {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (pm === undefined) return L("aq_unknown");
@@ -2435,7 +2522,8 @@ export class VolvoCarCard extends LitElement {
     const phase = this.climatePhase(e);
     const asked = phase === "on" || phase === "starting";
     const interior = getAttr(this.hass, this.carImagesEntity, "interior_1") ?? getAttr(this.hass, this.carImagesEntity, "interior_2");
-    const hasAir = !!(e.air_quality || e.air_purification);
+    const outsideAir = this.outsideAir(e);
+    const hasAir = !!(e.air_quality || e.air_purification || outsideAir.pollutants.length || outsideAir.pollen.length);
     const tab = hasAir ? this.psTab : "climate";
     const headline =
       phase === "on"
@@ -2515,12 +2603,18 @@ export class VolvoCarCard extends LitElement {
               "purify",
             )}
           </div>`
-        : nothing}`;
+        : nothing}
+      ${this.renderPsOutsideAir(e)}`;
     return html`<div class="ps-page">
-      ${this.renderPsHead(L("climate"))}
-      ${typeof interior === "string" ? html`<div class="ps-hero"><img src=${interior} alt="" /></div>` : nothing}
-      ${tabs}
-      ${tab === "air" ? airBody : climateBody}
+      ${this.renderPsHead(
+        tab === "air" && this.psAirInfo ? L("aq_info_title") : L("climate"),
+        tab === "air" ? () => (this.psAirInfo = !this.psAirInfo) : undefined,
+      )}
+      ${tab === "air" && this.psAirInfo
+        ? this.renderPsAirInfo()
+        : html`${typeof interior === "string" ? html`<div class="ps-hero"><img src=${interior} alt="" /></div>` : nothing}
+            ${tabs}
+            ${tab === "air" ? airBody : climateBody}`}
       ${this.renderConfirmHint()}
     </div>`;
   }

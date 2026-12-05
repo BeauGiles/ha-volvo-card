@@ -645,6 +645,53 @@ export const polestarExtraStyles = css`
     padding: 22px 16px 4px;
     font-size: 20px;
   }
+  .ps-section-title.small {
+    padding-top: 28px;
+    font-size: 16px;
+  }
+  .ps-dim {
+    color: var(--ps-sub);
+  }
+  .ps-kv > div.ps-left {
+    text-align: left;
+  }
+  .ps-bad {
+    color: var(--error-color, #e5533d);
+  }
+  .ps-kv.ps-aq {
+    font-size: 15px;
+    padding: 12px 16px;
+  }
+  .ps-aq-val {
+    color: var(--ps-sub);
+    font-size: 14px;
+  }
+  .ps-aq-text {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .ps-aq-foot {
+    padding: 22px 16px 16px;
+    font-size: 14px;
+    color: var(--ps-sub);
+  }
+  .ps-aq-info .ps-headline {
+    font-size: 26px;
+    line-height: 1.15;
+    margin-bottom: 12px;
+  }
+  .ps-info {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--ps-track);
+    background: transparent;
+    color: inherit;
+    font: italic 600 16px/1 serif;
+    cursor: pointer;
+    padding: 0;
+    justify-self: end;
+  }
   .ps-meta {
     text-align: right;
     font-size: 14px;
