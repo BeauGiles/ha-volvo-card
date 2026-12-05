@@ -549,7 +549,12 @@ labels:
     runs for the last 5 minutes."; the car's climate temperature setting replaces 22°C when it has one), then the
     climate timers. Air quality shows PM2.5 with the app's rating (Good up to 15, Moderate up to 49, Bad from 50
     µg/m³, Unknown with no reading), the reading and when it was taken ("at 13:50"), with Start/Stop for the air
-    purifier when the car has one. While only air purification runs, the Climate tile and the
+    purifier when the car has one. Below that, as in the app, Outside air quality (each pollutant's rating and
+    concentration) and Outside pollen (each pollen type, None to Very high), then the suburb and when the provider
+    updated it. These come from the attributes of the car's Weather condition sensor (Volvo C3 0.5.16b10 and
+    Polestar C3 0.6.11b9 or later) and only show what the provider has for that place. The **i** at the top right
+    opens the app's Air quality info: what the air purifier does, the PM2.5 indicators and what outside air quality
+    is. While only air purification runs, the Climate tile and the
     status line under the name say "Purifying", the tile lights up, and the page opens on Air quality.
   - **Location:** the address on two lines, since when it's parked and the outside temperature, the map, and a
     Flash bar whose ^ opens Lights and horn, and Horn. The weather icon comes from the car's own Weather condition sensor
@@ -858,7 +863,9 @@ The wording can be changed under `labels`: `climate_timers`, `next_climate_timer
 `timer_pending`, `every_day`, `add_timer`, `new_timer`, `edit_timer`, `ready_at`, `repeat_weekly`, `timer_on`,
 `save`, `delete`, `delete_confirm`, `pick_a_day`, `no_free_slot` and `every`. Day names follow `locale`. On the
 Polestar layout, `climate_info` changes the note under Start and Stop (`{temp}` is the temperature), and `aq_bad`
-and `aq_unknown` the air quality ratings.
+and `aq_unknown` the air quality ratings. `outside_air_quality`, `outside_pollen`, `aq_in`, `aq_updated`,
+`pollen_none` to `pollen_very_high`, and `aq_info_title` and the other `aq_info_` labels change the outside air
+quality and pollen lists and the info page.
 
 ## Outside weather
 

@@ -410,6 +410,26 @@ export interface VolvoCardLabels {
   tomorrow?: string;
   /** "23°C outside" at the top of the Volvo layout's Climate panel. */
   outside?: string;
+  outside_air_quality?: string;
+  outside_pollen?: string;
+  aq_in?: string;
+  aq_updated?: string;
+  aq_info_title?: string;
+  aq_info_purify?: string;
+  aq_info_purify_detail?: string;
+  aq_info_pm25?: string;
+  aq_info_indicators?: string;
+  aq_info_good?: string;
+  aq_info_moderate?: string;
+  aq_info_bad?: string;
+  aq_info_unknown?: string;
+  aq_info_outside?: string;
+  pollen_none?: string;
+  pollen_very_low?: string;
+  pollen_low?: string;
+  pollen_moderate?: string;
+  pollen_high?: string;
+  pollen_very_high?: string;
 }
 
 export interface VolvoCardConfig {
