@@ -199,6 +199,7 @@ export interface VolvoCardImages {
 export interface VolvoCardOverlay {
   cable_bottom?: string;
   cable_width?: string;
+  /** No longer used: the charging glow is drawn at the charge port (see renderChargeGlow). Kept so old configs still load. */
   pulse_left?: string;
   pulse_top?: string;
   /** Moves the charge port end (flap, socket and plug) within the cable drawing, in its 340 × 232 units: right and

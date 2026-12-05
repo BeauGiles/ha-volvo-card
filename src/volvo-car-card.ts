@@ -808,7 +808,7 @@ export class VolvoCarCard extends LitElement {
     return html`
       <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
-          ${charging && !overhead ? this.renderPulse() : nothing}
+          ${charging && !overhead ? this.renderChargeGlow() : nothing}
           <div
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};`}
@@ -3271,6 +3271,30 @@ export class VolvoCarCard extends LitElement {
     )}`;
   }
 
+  /** While charging: green rings spreading from the charge port, under the car picture so they glow out around the
+   *  car rather than over it. Same frame and port position as the cable drawing, so they stay on the port for every
+   *  model and card size. */
+  private renderChargeGlow(): TemplateResult {
+    const overlay = resolveOverlay(this.model, this.config.overlay);
+    const x = 349 + overlay.port_x;
+    const y = 10.5 + overlay.port_y;
+    return html`<svg
+      class="cable charge-glow"
+      viewBox="0 0 340 232"
+      aria-hidden="true"
+      style="bottom: ${overlay.cable_bottom}; width: ${overlay.cable_width};"
+    >
+      <defs>
+        <radialGradient id="charge-glow-fill">
+          <stop offset="0%" stop-color="rgb(40, 220, 90)" stop-opacity="1"></stop>
+          <stop offset="55%" stop-color="rgb(40, 220, 90)" stop-opacity="0.75"></stop>
+          <stop offset="100%" stop-color="rgb(40, 220, 90)" stop-opacity="0"></stop>
+        </radialGradient>
+      </defs>
+      ${[0, 2, 4].map((delay) => svg`<circle class="pulse-ring" cx=${x} cy=${y} r="70" fill="url(#charge-glow-fill)" style=${`animation-delay:${delay}s`}></circle>`)}
+    </svg>`;
+  }
+
   private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
     // A home charger or AC post has a Type 2 plug; a DC fast charger the bigger CCS2 one.
@@ -3352,17 +3376,6 @@ export class VolvoCarCard extends LitElement {
       <path class="cable-rib" d="M 326 -12 V 32 M 332 12.5 H 337"></path>`;
   }
 
-  private renderPulse(): TemplateResult {
-    const overlay = resolveOverlay(this.model, this.config.overlay);
-    return html`
-      <div class="pulse-container" style="left: ${overlay.pulse_left}; top: ${overlay.pulse_top};">
-        <span class="pulse" style="animation-delay: 0s"></span>
-        <span class="pulse" style="animation-delay: 2s"></span>
-        <span class="pulse" style="animation-delay: 4s"></span>
-      </div>
-    `;
-  }
-
   static styles = [polestarStyles, polestarExtraStyles, css`
     @font-face {
       font-family: "Hedvig Letters Sans";
@@ -3393,33 +3406,14 @@ export class VolvoCarCard extends LitElement {
       color: var(--primary-text-color);
     }
 
-    /* z-index stacking: car image(0) -> pulse(1) -> cable(2) -> text(3)
-       The car image has an opaque background (photo + fallback color), so a
-       pulse placed behind it (a lower z-index) is fully hidden, not just
-       occluded by the car silhouette. It has to sit above the image to be
-       visible at all. */
-    .pulse-container {
-      position: absolute;
-      inset: 0;
+    /* The charging glow: rings spreading from the charge port, under the car picture (see renderChargeGlow). */
+    .cable.charge-glow {
       z-index: 0;
-      pointer-events: none;
-      /* left/top are set inline per-model — see resolveOverlay() in overlays.ts */
-      width: 0;
-      height: 0;
     }
-    .pulse {
-      position: absolute;
-      left: -35px;
-      top: -35px;
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      background: radial-gradient(
-        circle,
-        rgba(40, 220, 90, 1) 0%,
-        rgba(40, 220, 90, 1) 58%,
-        rgba(40, 220, 90, 1) 72%
-      );
+    .cable .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: scale(0.1);
       animation: volvoChargingPulse 6s ease-out infinite;
     }
     @keyframes volvoChargingPulse {
