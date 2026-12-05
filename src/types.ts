@@ -402,6 +402,9 @@ export interface VolvoCardLabels {
   climate_info?: string;
   aq_bad?: string;
   aq_unknown?: string;
+  /** The Climate tile's next timer while nothing runs: "Today 14:00", "Tomorrow 07:00". */
+  today?: string;
+  tomorrow?: string;
 }
 
 export interface VolvoCardConfig {

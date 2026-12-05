@@ -828,7 +828,9 @@ timer, earliest in the day first, as the Polestar app lists them:
 - an on/off switch, which turns the timer on or off in the car; a timer that's off is greyed out
 
 Empty slots aren't shown. When the car has the Next climate timer sensor, the line under the heading says when the
-next timer has the car ready ("Next Tue 07:00"); tap it for its history.
+next timer has the car ready ("Next Tue 07:00"); tap it for its history. While nothing runs, the Climate tile says when the next
+timer has the car ready ("Today 14:00", "Tomorrow 07:00", "Wednesday 07:00") instead of "Not running", in both
+layouts (labels `today` and `tomorrow`).
 
 Tap a timer to edit it, as in the Volvo and Polestar apps: the time the car should be ready, the days (M T W T F S S,
 at least one), Repeat weekly, and On. **Save** sends it to the car with the integration's `set_climate_timer`

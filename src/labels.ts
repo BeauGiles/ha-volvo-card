@@ -180,6 +180,8 @@ export const DEFAULT_LABELS: TextLabels = {
   climate_info: "Runs for 30 minutes at {temp}. The air purifier runs for the last 5 minutes.",
   aq_bad: "Bad",
   aq_unknown: "Unknown",
+  today: "Today",
+  tomorrow: "Tomorrow",
 };
 
 export function label(labels: VolvoCardLabels | undefined, key: keyof TextLabels): string {

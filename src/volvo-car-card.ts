@@ -1658,7 +1658,7 @@ export class VolvoCarCard extends LitElement {
                       ? L("climate_failed")
                       : purifying
                         ? L("purifying")
-                        : L("climate_not_running")}
+                        : this.nextTimerDay(e) ?? L("climate_not_running")}
               </div>
             </div>`
           : nothing}
@@ -1979,7 +1979,7 @@ export class VolvoCarCard extends LitElement {
               ? L("climate_failed")
               : this.isPurifying(e)
                 ? L("purifying")
-                : L("climate_not_running");
+                : this.nextTimerDay(e) ?? L("climate_not_running");
     let chargeValue: string;
     if (charging) {
       const at = this.chargeDoneAt();
@@ -2732,6 +2732,25 @@ export class VolvoCarCard extends LitElement {
     const time = this.timeText(d);
     if (d.toDateString() === new Date().toDateString()) return time;
     return `${dayName((d.getDay() + 6) % 7, this.locale)} ${time}`;
+  }
+
+  /** When the next climate timer has the car ready, for the Climate tile while nothing runs: "Today 14:00",
+   *  "Tomorrow 07:00", "Wednesday 07:00". Null without a next timer, or with `show_climate_timers: false`. */
+  private nextTimerDay(e: VolvoCardEntities): string | null {
+    if (this.config.show_climate_timers === false) return null;
+    const t = Date.parse(getState(this.hass, this.nextTimerSensor(e)) ?? "");
+    if (!Number.isFinite(t)) return null;
+    const d = new Date(t);
+    const today = new Date();
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const day =
+      d.toDateString() === today.toDateString()
+        ? L("today")
+        : d.toDateString() === tomorrow.toDateString()
+          ? L("tomorrow")
+          : dayName((d.getDay() + 6) % 7, this.locale, "long");
+    return `${day} ${this.timeText(d)}`;
   }
 
   /** The car's climate timer switches, empty slots included; none with `show_climate_timers: false`. */
