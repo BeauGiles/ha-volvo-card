@@ -157,7 +157,7 @@ figures out which stats to show based on which entities you give it, so the same
 you drive a gas XC60 or an electric EX30.
 
 The car render is pulled automatically for your specific vehicle from your Volvo account (see
-[The image backend](installation.md#the-image-backend-required-separately--not-part-of-the-hacs-install) below),
+[the image backend](official-volvo-integration.md#car-pictures-the-image-backend)),
 cropped the same way as in the app, alongside a headline range/battery stat, a secondary fuel/
 electric stat, lock/charging status text, and (for PHEV/BEV) a charging pulse animation and
 charge-cable overlay when plugged in.

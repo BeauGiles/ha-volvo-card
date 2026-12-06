@@ -47,10 +47,11 @@ It also works with Home Assistant's official Volvo integration, as the card it's
 
 ## Documentation
 
-- [Installation](docs/installation.md): HACS or by hand, and the image backend for your own car pictures
+- [Installation](docs/installation.md): HACS or by hand, and adding the card to a dashboard
 - [Configuration](docs/configuration.md): every card option, setting up from the car's device, warnings, the address row and translations
 - [Volvo C3 and Polestar C3](docs/integrations.md): what the card uses from each integration
 - [Appearance](docs/appearance.md): the Polestar layout, app-style header, background, font, pictures and the cable overlay
 - [Controls, climate timers and weather](docs/controls.md): the controls and tiles, climate timers and outside weather
 - [Screenshots](docs/screenshots.md): every state in light and dark, and the card gallery
+- [Using the official Volvo integration](docs/official-volvo-integration.md): the car pictures setup it needs
 - [History and development](docs/history.md): where the card comes from, and building it
