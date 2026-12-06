@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+### Changed
+
+- Climate shows what the car is doing instead of guessing from the outside temperature: "Cooling to 22°C",
+  "Heating to 22°C" or "Ventilating" on the Polestar layout, "Cooling · 12 min left" on the climate tile, and the
+  matching `climate: app` animation. It reads the new Climate action sensor and the Climate switch's `action` and
+  `target_temperature`, from Volvo C3 0.6.0b2 or Polestar C3 0.7.0b2. With an older integration it guesses as before.
+
 ## 1.0.1
 
 ### Fixed

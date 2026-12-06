@@ -53,8 +53,9 @@ heating, blue cooling, or air cleaning while only air purification runs. It work
 isn't drawn over the overhead view). It needs Volvo C3's Car images sensor, which has the animation frames
 (`top_view_component_heating`, `…_cooling` and `…_aircleaning`); without them the card shows its usual picture.
 
-The card picks heating below 18 °C outside and cooling above, from the car's outside temperature sensor
-(`device:` finds it, or set `entities.exterior_temperature`). Set `climate_effect: heating` or `cooling` to fix it.
+The card plays what the car reports (the Climate action sensor, Volvo C3 0.6.0b2 or later). Without it, or while the
+car is only ventilating, it picks heating below 18 °C outside and cooling above, from the car's outside temperature
+sensor (`device:` finds it, or set `entities.exterior_temperature`). Set `climate_effect: heating` or `cooling` to fix it.
 
 ```yaml
 images:
@@ -123,8 +124,10 @@ see Polestar's picture at full size (and re-fit the cable to match).
 
 - Charge and range in large type top left, over a bar filled to the charge level (with a mark at the charge limit),
   the car's name, and a line saying what it's doing: "Ready to use", "Plugged in", "Charging · done at 14:20",
-  "Charging done", or "Cooling to 22°C" while climate runs (from `climate_target_temperature` when the car has it,
-  else 22; "Heating to" when it's colder outside). While charging, the battery and range turn the accent colour and
+  "Charging done", or "Cooling to 22°C", "Heating to 22°C" or "Ventilating" while climate runs, as the car reports
+  it (the Climate action sensor, Volvo C3 0.6.0b2 or Polestar C3 0.7.0b2 or later). The temperature is the one the
+  car reports while it runs, else `climate_target_temperature`, else 22. With an older integration it says "Heating
+  to" when it's colder outside than the target, "Cooling to" otherwise. While charging, the battery and range turn the accent colour and
   the name and status give way to when it'll be done and the charging power, as in the app.
 - The car from above on the right, nose up (`exterior_top_transparent`, or `images.views.parked`). On a Polestar 2,
   open doors are drawn swung out in the accent colour, open windows as a line along the glass, and an open boot or

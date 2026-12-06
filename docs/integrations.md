@@ -54,6 +54,7 @@ Entity names come from the car's name in Home Assistant (for example `sensor.xc4
 | `charging_type` | `sensor.<car>_charging_type` |
 | `charge_schedule_start` / `charge_schedule` | `time.<car>_charge_schedule_start` / `switch.<car>_charge_schedule` |
 | `climate_time_left` | `sensor.<car>_climate_time_remaining` |
+| `climate_action` | `sensor.<car>_climate_action` |
 | `warnings` | a list of the car's warning `binary_sensor.*` (and `update.<car>_software_update`) |
 
 ```yaml
@@ -122,6 +123,7 @@ Entity IDs depend on when the car was added, so check **Developer Tools → Stat
 | `charging_type` | `sensor.<car>_charging_type` |
 | `charge_schedule_start` / `charge_schedule` | `time.<car>_charge_timer_start` / `switch.<car>_charge_timer` |
 | `climate_time_left` | `sensor.<car>_climate_time_remaining` |
+| `climate_action` | `sensor.<car>_climate_action` |
 | `warnings` | a list of the car's warning `binary_sensor.*` (and `update.<car>_software_update`) |
 
 ```yaml

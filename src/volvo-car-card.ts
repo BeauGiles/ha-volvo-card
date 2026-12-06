@@ -471,6 +471,8 @@ export class VolvoCarCard extends LitElement {
     let effect: string;
     if (this.climateIsOn(e)) {
       effect = images.climate_effect ?? "auto";
+      const action = this.climateAction(e);
+      if (effect === "auto" && (action === "heating" || action === "cooling")) effect = action;
       if (effect === "auto") {
         const t = numState(this.hass, e.exterior_temperature);
         const unit = getAttr(this.hass, e.exterior_temperature, "unit_of_measurement");
@@ -1258,6 +1260,30 @@ export class VolvoCarCard extends LitElement {
 
   /** Climate as the tiles show it. "starting" also covers the short gap after the command comes back but
    *  before the car reports climate running; "failed" is a start that gave up (see trackClimateStart). */
+  /** What the running climate is doing, as the car reports it: the Climate action sensor, else the Climate switch's
+   *  `action` attribute. Undefined when it isn't running or the integration doesn't say (before Volvo C3 0.6.0b2 /
+   *  Polestar C3 0.7.0b2). */
+  private climateAction(e: VolvoCardEntities): "heating" | "cooling" | "ventilating" | undefined {
+    const known = (v: unknown) => (v === "heating" || v === "cooling" || v === "ventilating" ? v : undefined);
+    if (e.climate_action) {
+      const state = getState(this.hass, e.climate_action);
+      if (state === "off") return undefined;
+      if (known(state)) return known(state);
+    }
+    return e.climatisation ? known(getAttr(this.hass, e.climatisation, "action")) : undefined;
+  }
+
+  /** The temperature the running climate aims for: the Climate switch's `target_temperature` (what the car reports
+   *  while it runs), else the Climate target temperature setting, else 22°C (a Polestar 2 and an XC40 always use 22). */
+  private climateTarget(e: VolvoCardEntities): { value: number; unit: string } {
+    const reported = e.climatisation ? getAttr(this.hass, e.climatisation, "target_temperature") : undefined;
+    if (typeof reported === "number") return { value: reported, unit: "°C" };
+    const set = numState(this.hass, e.climate_target_temperature);
+    if (set !== undefined)
+      return { value: set, unit: getAttr(this.hass, e.climate_target_temperature, "unit_of_measurement") ?? "°C" };
+    return { value: 22, unit: "°C" };
+  }
+
   private climatePhase(e: VolvoCardEntities): "on" | "starting" | "failed" | "off" {
     if (this.climateIsOn(e)) return "on";
     if (this.climateFailedAt !== null) return "failed";
@@ -1555,7 +1581,9 @@ export class VolvoCarCard extends LitElement {
     const hasClimatePanel = hasFan && (hasAir || hasTimers);
     const extras = this.extraActions(e).filter((x) => !(hasClimatePanel && hasAir && x.id === e.air_purification));
     const climateLeft = climateOn ? this.timeLeftText(e.climate_time_left) : null;
-    const climateRunning = climateLeft ? `${L("climate_running")} · ${climateLeft}` : L("climate_running");
+    const climateDoing = climateOn ? this.climateAction(e) : undefined;
+    const climateWord = climateDoing ? L(climateDoing) : L("climate_running");
+    const climateRunning = climateLeft ? `${climateWord} · ${climateLeft}` : climateWord;
 
     let chargeSub = "";
     if (kind !== "ice") {
@@ -1827,10 +1855,13 @@ export class VolvoCarCard extends LitElement {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (this.isDriving()) return L("in_use");
     if (this.climatePhase(e) === "on") {
-      const target = numState(this.hass, e.climate_target_temperature) ?? 22;
+      const action = this.climateAction(e);
+      if (action === "ventilating") return L("ventilating");
+      const { value: target, unit } = this.climateTarget(e);
+      // The car says whether it heats or cools; on an older integration, guess from the outside temperature.
       const outside = numState(this.hass, e.exterior_temperature);
-      const unit = getAttr(this.hass, e.climate_target_temperature, "unit_of_measurement") ?? "°C";
-      return `${outside !== undefined && outside < target ? L("heating_to") : L("cooling_to")} ${round(target)}${unit}`;
+      const heating = action ? action === "heating" : outside !== undefined && outside < target;
+      return `${heating ? L("heating_to") : L("cooling_to")} ${round(target)}${unit}`;
     }
     if (this.isPurifying(e)) return L("purifying");
     if (chargeState === "charging") {
@@ -2516,8 +2547,8 @@ export class VolvoCarCard extends LitElement {
   private psClimateInfo(e: VolvoCardEntities): string {
     const id = e.climatisation ?? e.start_climatisation ?? e.climate_active;
     if (!id || this.hass.entities?.[id]?.platform !== "polestar") return "";
-    const set = numState(this.hass, e.climate_target_temperature);
-    const temp = set !== undefined ? `${round(set)}${getAttr(this.hass, e.climate_target_temperature, "unit_of_measurement") ?? "°C"}` : "22°C";
+    const { value, unit } = this.climateTarget(e);
+    const temp = `${round(value)}${unit}`;
     return label(this.config.labels, "climate_info").replace("{temp}", temp);
   }
 
