@@ -293,10 +293,12 @@ declare global {
   }
 }
 
-/** A first car for a new card: the door lock of a Volvo C3, Polestar C3 or Volvo integration car. */
+/** A first car for a new card (and the card picker's preview): the door lock of a Volvo C3, Polestar C3 or Volvo
+ *  integration car. A Volvo comes before a Polestar, as this is the Volvo card. */
 export function firstCarLock(hass: HomeAssistant | undefined): string | undefined {
   const locks = Object.values(hass?.entities ?? {}).filter(
     (x) => x.entity_id.startsWith("lock.") && INTEGRATIONS.includes(x.platform ?? ""),
   );
-  return (locks.find((x) => x.translation_key === "lock") ?? locks[0])?.entity_id;
+  const rank = (x: (typeof locks)[number]) => (x.platform === "polestar" ? 2 : 0) + (x.translation_key === "lock" ? 0 : 1);
+  return [...locks].sort((a, b) => rank(a) - rank(b))[0]?.entity_id;
 }
