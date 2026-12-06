@@ -17,6 +17,12 @@ type: custom:volvo-car-card
 device: lock.xc40_lock   # any entity of the car, or its device id
 ```
 
+**Requirements:** Home Assistant with [Volvo C3](https://github.com/BeauGiles/ha-volvo-c3) or
+[Polestar C3](https://github.com/BeauGiles/ha-polestar-c3). Climate timers and the outside weather need Volvo C3
+0.6.0 or Polestar C3 0.7.0 or later. Home Assistant's official Volvo integration works too, with a little setup:
+see [Using the official Volvo integration](docs/official-volvo-integration.md). What's changed:
+[CHANGELOG](CHANGELOG.md).
+
 <img src="assets/card-picker.jpg" alt="A new card as it starts out: an XC40, parked and locked, with the app-style header, controls and address" width="280">
 
 ## What it does
