@@ -122,8 +122,8 @@ layouts (labels `today` and `tomorrow`).
 
 Tap a timer to edit it, as in the Volvo and Polestar apps: the time the car should be ready (on your Home
 Assistant clock, 24 hour or 12 hour, from **Profile → Time format**), the days (M T W T F S S,
-at least one), Repeat weekly, and On. **Save** sends it to the car with the integration's `set_climate_timer`
-action, and **Delete** (tap twice) removes it with `delete_climate_timer`. **Add**, at the right of the heading, opens the same editor for
+at least one), Repeat weekly, and On. **Save** sends it to the car with the integration's `change_climate_timer`
+action (`set_climate_timer` for a new timer), and **Delete** (tap twice) removes it with `delete_climate_timer`. **Add**, at the right of the heading, opens the same editor for
 the first empty slot, and is greyed out when every slot holds a timer. If the car or the integration turns a change
 down, the editor stays open and says why.
 

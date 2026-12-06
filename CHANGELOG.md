@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+### Fixed
+
+- Saving a timer you edited changes that timer, instead of adding a new one. The editor now uses the
+  integration's `change_climate_timer` action for existing timers. Needs Volvo C3 0.6.0b1 or Polestar C3 0.7.0b1
+  or later.
+
 ## 1.0.0
 
 The first release. The card started as a fork of a card for Home Assistant's official Volvo integration and is now
