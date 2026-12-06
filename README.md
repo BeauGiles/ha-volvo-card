@@ -59,5 +59,6 @@ It also works with Home Assistant's official Volvo integration, as the card it's
 - [Appearance](docs/appearance.md): the Polestar layout, app-style header, background, font, pictures and the cable overlay
 - [Controls, climate timers and weather](docs/controls.md): the controls and tiles, climate timers and outside weather
 - [Screenshots](docs/screenshots.md): every state in light and dark, and the card gallery
+- [Live gallery](https://beaugiles.github.io/ha-volvo-card/gallery/): try every state of the card in your browser, no Home Assistant needed
 - [Using the official Volvo integration](docs/official-volvo-integration.md): the car pictures setup it needs
 - [History and development](docs/history.md): where the card comes from, and building it
