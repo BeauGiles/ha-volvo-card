@@ -1261,8 +1261,8 @@ export class VolvoCarCard extends LitElement {
   /** Climate as the tiles show it. "starting" also covers the short gap after the command comes back but
    *  before the car reports climate running; "failed" is a start that gave up (see trackClimateStart). */
   /** What the running climate is doing, as the car reports it: the Climate action sensor, else the Climate switch's
-   *  `action` attribute. Undefined when it isn't running or the integration doesn't say (before Volvo C3 0.6.0b2 /
-   *  Polestar C3 0.7.0b2). */
+   *  `action` attribute. Undefined when it isn't running or the integration doesn't say (before Volvo C3 0.6.0 /
+   *  Polestar C3 0.7.0). */
   private climateAction(e: VolvoCardEntities): "heating" | "cooling" | "ventilating" | undefined {
     const known = (v: unknown) => (v === "heating" || v === "cooling" || v === "ventilating" ? v : undefined);
     if (e.climate_action) {
@@ -4207,6 +4207,9 @@ export class VolvoCarCard extends LitElement {
       white-space: nowrap;
     }
     .outside .wx {
+      /* A box of its own, so its bottom edge is its baseline: HA's ha-svg-icon is vertical-align: middle inside a
+         plain inline ha-icon, which on top of the -0.2em left the icon below the numbers. */
+      display: inline-flex;
       --mdc-icon-size: 1.15em;
       margin-right: 4px;
       vertical-align: -0.2em;

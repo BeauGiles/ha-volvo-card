@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3
+
+### Fixed
+
+- The weather icon by the outside temperature lines up with the numbers instead of sitting a few pixels low.
+
+### Changed
+
+- The docs name the released Volvo C3 0.6.0 and Polestar C3 0.7.0 instead of their betas.
+
 ## 1.0.2
 
 ### Changed

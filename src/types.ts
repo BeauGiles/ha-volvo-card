@@ -123,7 +123,7 @@ export interface VolvoCardEntities {
   /** "on" once the car says climate is running (Volvo C3 / Polestar C3's Climate active sensor). Until then a
    *  started climate shows as "Starting…". */
   climate_active?: string;
-  /** What the running climate is doing: heating, cooling or ventilating (Volvo C3 0.6.0b2 / Polestar C3 0.7.0b2
+  /** What the running climate is doing: heating, cooling or ventilating (Volvo C3 0.6.0 / Polestar C3 0.7.0
    *  Climate action sensor). Polestar layout: "Cooling to 22°C"; picks the `climate: app` animation. Without it the
    *  card guesses from the outside temperature. */
   climate_action?: string;
