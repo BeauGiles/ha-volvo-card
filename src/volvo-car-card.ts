@@ -2971,7 +2971,7 @@ export class VolvoCarCard extends LitElement {
     };
   }
 
-  /** The integration that owns a timer switch: its `set_climate_timer` and `delete_climate_timer` actions live there. */
+  /** The integration that owns a timer switch: its climate timer actions live there. */
   private timerDomain(entity: string): string {
     const platform = this.hass.entities?.[entity]?.platform;
     if (platform === "polestar" || platform === "volvo_au") return platform;
@@ -3006,7 +3006,8 @@ export class VolvoCarCard extends LitElement {
     if (!/^\d{1,2}:\d{2}$/.test(edit.time)) return this.patchTimerEdit({ error: L("ready_at") });
     if (!edit.days.length) return this.patchTimerEdit({ error: L("pick_a_day") });
     const [h, m] = edit.time.split(":");
-    void this.runTimerAction("set_climate_timer", {
+    // A new timer goes in the car's first empty slot; an existing one is changed in place.
+    void this.runTimerAction(edit.isNew ? "set_climate_timer" : "change_climate_timer", {
       ready_at: `${h.padStart(2, "0")}:${m}:00`,
       weekdays: WEEKDAYS.filter((d) => edit.days.includes(d)),
       repeat: edit.repeat,
