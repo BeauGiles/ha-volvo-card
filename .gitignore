@@ -3,3 +3,4 @@ build/
 *.log
 ref/
 v60.png
+gallery/out/

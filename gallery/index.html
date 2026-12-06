@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<!--
+  The card's gallery: every state the card can show, for a Volvo XC40 and a Polestar 2, with made-up data. The cards
+  work: lock, climate, charging and the other controls change the made-up car, so the dialogs and panels can be tried.
+
+  Serve the repo root (python3 -m http.server) and open /gallery/. ?car=xc40|p2 picks the car, ?theme=light|dark the
+  theme. ?scene=<name> shows one fixed scene (see SCENES) without the page around it: that's what gallery/shoot.mjs
+  photographs for the README.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volvo Car Card gallery</title>
+<style>
+  body { margin: 0; padding: 16px; font: 14px Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body.dark { background: #111111; color: #dddddd; color-scheme: dark; --primary-text-color: #e1e1e1;
+    --secondary-text-color: #9b9b9b; --card-background-color: #1c1c1c; --ha-card-background: #1c1c1c;
+    --divider-color: #2f2f2f; }
+  body.light { background: #ececec; color: #222222; color-scheme: light; --primary-text-color: #212121;
+    --secondary-text-color: #727272; --card-background-color: #ffffff; --ha-card-background: #ffffff;
+    --divider-color: #e0e0e0; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
+  header h1 { font-size: 18px; font-weight: 600; margin: 0 12px 0 0; }
+  header a { padding: 6px 14px; border-radius: 999px; border: 1px solid #666; color: inherit; text-decoration: none; }
+  header a.on { background: #e8e8e8; color: #111; border-color: #e8e8e8; }
+  body.light header a.on { background: #222; color: #fff; border-color: #222; }
+  header .spacer { flex: 1; }
+  .hint { opacity: .65; margin: 6px 0 0; font-size: 13px; }
+  h2 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; opacity: .7; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 380px); gap: 16px; align-items: start; }
+  .cap { font-size: 12px; margin: 0 0 6px 2px; opacity: .85; }
+  .cap b { display: block; font-size: 13px; opacity: 1; }
+  #scene { display: inline-flex; gap: 16px; align-items: flex-start; }
+  #scene.grid3 { display: inline-grid; grid-template-columns: repeat(3, 380px); }
+  #scene .wrap { width: 380px; }
+</style>
+<script>
+  // Just enough of Home Assistant's own elements for the card to render outside it.
+  customElements.define("ha-card", class extends HTMLElement {
+    connectedCallback() {
+      this.style.display = "block";
+      this.style.background = "var(--ha-card-background)";
+      this.style.borderRadius = "12px";
+      this.style.overflow = "hidden";
+    }
+  });
+  customElements.define("ha-icon", class extends HTMLElement {});
+  customElements.define("ha-switch", class extends HTMLElement {});
+</script>
+<script type="module">
+import "../volvo-car-card.js";
+
+// ---- The cars' pictures (the Volvo and Polestar picture services, as the integrations' Car images sensors give them).
+const VQ = "?market=kr&client=volvo-c3-visualization&bg=00000000&w=1920";
+const VEXT = "https://cas.volvocars.com/image/dynamic/MY23_2217/536/exterior-v5/RB/73400/RN8000/R150/FN02/TC06/2G03/_/TP05/LR02/JT02/GR08/T101/TJ02/NP02/TM04/_/CB04/EV02/JB0A/T222/LF05/_/VP07/FH01/_/_/_/_/_/_/default.png";
+const VTOP = "https://cas.volvocars.com/image/stateful/MY23_2217/536/top-view-v1/RB/2/73400/RN8000/NC11/FN02/TP05/CB04/EV02/T222/LF05/";
+const VOVL = "https://cas.volvocars.com/image/stateful/overlay/MY23_2217/536/top-view-v1/";
+const frames = (name) => [1, 2, 3, 4].map((n) => `${VOVL}${name}.png${VQ}&state=frame${n}`);
+const xc40Images = {
+  exterior_back: `${VEXT}${VQ}&angle=6`,
+  exterior_side_left: `${VEXT}${VQ}&angle=7`,
+  exterior_side_right: `${VEXT}${VQ}&angle=1`,
+  exterior_front: `${VEXT}${VQ}&angle=3`,
+  top_view_complete_default: `${VTOP}default.png${VQ}`,
+  top_view_component_basecar: `${VTOP}basecar.png${VQ}`,
+  top_view_component_roof: `${VTOP}roof.png${VQ}`,
+  top_view_component_fuelportclosed: `${VTOP}fuelportclosed.png${VQ}`,
+  top_view_component_fuelportopen: `${VTOP}fuelportopen.png${VQ}`,
+  top_view_component_heating: frames("heating"),
+  top_view_component_cooling: frames("cooling"),
+  top_view_component_aircleaning: frames("aircleaning"),
+  top_view_component_chargingcable_charging: `${VOVL}CB04/chargingcable.png${VQ}&state=charging`,
+  top_view_component_chargingcable_plugged: `${VOVL}CB04/chargingcable.png${VQ}&state=plugged`,
+  paint_colour: "#677F9C",
+};
+for (const part of ["lfd", "rfd", "lbd", "rbd", "bd", "lmcd", "rmcd", "lmod", "rmod"])
+  for (const s of ["o", "c"]) xc40Images[`top_view_component_${part}${s}`] = `${VTOP}${part}${s}.png${VQ}`;
+for (const w of ["lfd", "rfd", "lbd", "rbd"])
+  for (const s of ["o", "c"]) xc40Images[`top_view_component_window_window${w}${s}`] = `${VOVL}window.png${VQ}&state=window${w}${s}`;
+xc40Images.top_view_component_window_windowroof = `${VOVL}window.png${VQ}&state=windowroof`;
+
+const PS = "https://car-images.polestar.com/534/2026/summary-transparent/FD/74800/001170/RM8000/_/_/XPLUSS/_/000553/2/000179/default/";
+const p2Images = {
+  exterior_side_left: `${PS}0.png`,
+  exterior_back: `${PS}4.png`,
+  exterior_front_three_quarters_transparent: `${PS}1.png`,
+  exterior_front_transparent: `${PS}2.png`,
+  exterior_rear_three_quarters_transparent: `${PS}3.png`,
+  exterior_rear_transparent: `${PS}4.png`,
+  exterior_side_transparent: `${PS}0.png`,
+  exterior_top_transparent: `${PS}5.png`,
+  paint_colour: "#d6d1c8",
+};
+
+
+// ---- A made-up Home Assistant: one device per card, so each card's car can be in its own state. Entities carry the
+// integrations' translation keys, so the card finds them from the device alone, as it does in Home Assistant.
+const CARS = {
+  xc40: { name: "XC40 Twin", model: "XC40 (2023)", platform: "volvo_au", images: xc40Images, range: 380 },
+  p2: { name: "Polestar 2 LRDM", model: "Polestar 2", platform: "polestar", images: p2Images, range: 450 },
+};
+const HOUR = 3600e3;
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+const DOORS = ["door_fl", "door_fr", "door_rl", "door_rr"];
+const WINDOWS = ["window_fl", "window_fr", "window_rl", "window_rr"];
+
+/**
+ * A car's entities in a state. `s`:
+ *   soc, range, locked (default true), open: [door_fl, window_fr, tailgate, hood, sunroof, ...],
+ *   charge: "plugged" | "charging" | "done" | "scheduled" | "error", kw, climate: true, purifying: true,
+ *   outside (°C), weather, driving: true, offline: true, warnings: [tyre_warning, service_warning, ...]
+ */
+function carEntities(car, s) {
+  const plugged = ["plugged", "charging", "done", "scheduled", "error"].includes(s.charge);
+  const open = new Set(s.open ?? []);
+  const warnings = new Set(s.warnings ?? []);
+  const status = { charging: "charging", done: "done", scheduled: "scheduled", error: "error" }[s.charge] ?? "idle";
+  const out = [
+    ["lock", "lock", s.locked === false ? "unlocked" : "locked"],
+    ["sensor", "battery_soc", String(s.soc ?? 82), { unit_of_measurement: "%" }],
+    ["sensor", "range_km", String(s.range ?? Math.round(((s.soc ?? 82) / 100) * car.range * 1.1)), { unit_of_measurement: "km" }],
+    ["number", "target_soc", "90", { unit_of_measurement: "%", min: 50, max: 100, step: 5 }],
+    ["number", "charge_current_limit", "32", { unit_of_measurement: "A", min: 6, max: 32, step: 1 }],
+    ["sensor", "charger_connection", plugged ? "connected" : "disconnected"],
+    ["sensor", "charging_status", status],
+    ["sensor", "charging_power", s.charge === "charging" ? String(s.kw ?? 11) : "0", { unit_of_measurement: "kW" }],
+    ["sensor", "time_to_full", s.charge === "charging" ? "45" : "0", { unit_of_measurement: "min" }],
+    ["switch", "charging", s.charge === "charging" ? "on" : "off"],
+    ["switch", "charging_schedule", s.charge === "scheduled" ? "on" : "off"],
+    ["time", "charge_schedule_start", "23:00:00"],
+    ["time", "charge_schedule_end", "06:00:00"],
+    ["switch", "climatization", s.climate ? "on" : "off"],
+    ["binary_sensor", "climate_active", s.climate ? "on" : "off"],
+    ["sensor", "climate_time_remaining", s.climate ? "24" : "0", { unit_of_measurement: "min" }],
+    ["switch", "air_purification", s.purifying ? "on" : "off"],
+    ["number", "climate_target_temperature", "21", { unit_of_measurement: "°C", min: 16, max: 28, step: 0.5 }],
+    ["sensor", "exterior_temperature", String(s.outside ?? 22), { unit_of_measurement: "°C" }],
+    ["sensor", "weather_condition", s.weather ?? "sunny"],
+    ["device_tracker", "location", s.driving ? "not_home" : "home", { latitude: -33.86, longitude: 151.21 }],
+    ["sensor", "location_address", "1 Example St, Suburb NSW 2000"],
+    ["sensor", "odometer", "18342", { unit_of_measurement: "km" }],
+    ["sensor", "trip_meter_auto", "42.6", { unit_of_measurement: "km" }],
+    ["sensor", "avg_consumption", "17.4", { unit_of_measurement: "kWh/100km" }],
+    ["sensor", "days_to_service", warnings.has("service_warning") ? "0" : "212", { unit_of_measurement: "d" }],
+    ["sensor", "distance_to_service", "12800", { unit_of_measurement: "km" }],
+    ["binary_sensor", "in_use", s.driving ? "on" : "off"],
+    ["binary_sensor", "online", s.offline ? "off" : "on", s.offline ? { last_seen: ago(26 * HOUR) } : {}],
+    ["button", "flash", "unknown"],
+    ["button", "honk", "unknown"],
+    ["button", "honk_flash", "unknown"],
+    ["button", "window_close", "unknown"],
+    ...DOORS.map((d) => ["binary_sensor", d, open.has(d) ? "on" : "off"]),
+    ...WINDOWS.map((w) => ["binary_sensor", w, open.has(w) ? "on" : "off"]),
+    ["binary_sensor", "tailgate", open.has("tailgate") ? "on" : "off"],
+    ["binary_sensor", "hood", open.has("hood") ? "on" : "off"],
+    ["binary_sensor", "sunroof", open.has("sunroof") ? "on" : "off"],
+    ["binary_sensor", "tyre_warning", warnings.has("tyre_warning") ? "on" : "off"],
+    ["binary_sensor", "service_warning", warnings.has("service_warning") ? "on" : "off"],
+    ["binary_sensor", "washer_fluid_warning", warnings.has("washer_fluid_warning") ? "on" : "off"],
+    ["sensor", "fl_tyre_pressure", warnings.has("tyre_warning") ? "1.9" : "2.5", { unit_of_measurement: "bar" }],
+    ["sensor", "fr_tyre_pressure", "2.5", { unit_of_measurement: "bar" }],
+    ["sensor", "rl_tyre_pressure", "2.6", { unit_of_measurement: "bar" }],
+    ["sensor", "rr_tyre_pressure", "2.6", { unit_of_measurement: "bar" }],
+    ["sensor", "car_images", "ok", car.images],
+  ];
+  const friendly = {
+    tyre_warning: "Tyre warning", service_warning: "Service warning", washer_fluid_warning: "Washer fluid warning",
+  };
+  for (const row of out) if (friendly[row[1]]) row[3] = { ...(row[3] ?? {}), friendly_name: `${car.name} ${friendly[row[1]]}` };
+  return out;
+}
+
+const TIMERS = [
+  ["07:00", ["monday", "tuesday", "wednesday", "thursday", "friday"], true, "on"],
+  ["08:30", ["saturday", "sunday"], true, "off"],
+];
+
+let hass = {
+  states: {},
+  entities: {},
+  devices: {},
+  locale: { language: "en-AU", time_format: "24", number_format: "language" },
+  language: "en-AU",
+  themes: { darkMode: true },
+  config: { unit_system: { length: "km", temperature: "°C" }, time_zone: "Australia/Sydney" },
+  callWS: async () => ({}),
+};
+const cards = [];
+let seq = 0;
+
+/** Adds one car to `hass` in the given state; returns its lock entity, which the card is pointed at. */
+function addCar(key, s = {}) {
+  const car = CARS[key];
+  const dev = `dev${++seq}`;
+  const slug = `${key}_${seq}`;
+  hass.devices[dev] = { name: car.name, model: car.model };
+  const put = (id, state, attributes, tk, changed) => {
+    hass.states[id] = { entity_id: id, state, attributes: attributes ?? {}, last_changed: changed ?? ago(2 * HOUR) };
+    hass.entities[id] = { entity_id: id, device_id: dev, translation_key: tk, platform: car.platform };
+  };
+  // What's open was opened a few minutes ago: open for long, the card would count it as a warning.
+  const opening = new Set([...DOORS, ...WINDOWS, "tailgate", "hood", "sunroof"]);
+  for (const [domain, tk, state, attributes] of carEntities(car, s))
+    put(`${domain}.${slug}_${tk}`, state, attributes, tk, opening.has(tk) && state === "on" ? ago(4 * 60e3) : undefined);
+  for (let i = 1; i <= 4; i++) {
+    const t = (s.timers ?? TIMERS)[i - 1];
+    const id = `switch.${slug}_climate_timer_${i}`;
+    if (t) put(id, t[3], { slot: i, ready_at: t[0], weekdays: t[1], repeat: t[2] }, "climate_timer");
+    else put(id, "unknown", { slot: i, empty: true }, "climate_timer");
+  }
+  return { lock: `lock.${slug}_lock`, car };
+}
+
+/** What the made-up car does when the card asks it to: locks lock, switches switch, timers are saved. */
+function setState(id, state, attrs) {
+  const old = hass.states[id];
+  if (!old) return;
+  hass = { ...hass, states: { ...hass.states, [id]: { ...old, state, attributes: { ...old.attributes, ...attrs }, last_changed: new Date().toISOString() } } };
+}
+hass.callService = async (domain, service, data = {}) => {
+  const ids = [data.entity_id ?? []].flat();
+  for (const id of ids) {
+    if (domain === "lock") setState(id, service === "lock" ? "locked" : "unlocked");
+    else if (["switch", "homeassistant"].includes(domain) && service.startsWith("turn_")) setState(id, service === "turn_on" ? "on" : "off");
+    else if (service === "toggle") setState(id, hass.states[id]?.state === "on" ? "off" : "on");
+    else if (domain === "number" && service === "set_value") setState(id, String(data.value));
+    else if (service === "set_climate_timer") setState(id, "on", { ready_at: data.ready_at ?? data.time, weekdays: data.weekdays ?? [], repeat: !!data.repeat, empty: false });
+    else if (service === "delete_climate_timer") setState(id, "unknown", { empty: true, ready_at: undefined });
+    // The climate switch also starts the climate, as the car would.
+    if (id.endsWith("_climatization")) setState(id.replace(/^switch\.(.*)_climatization$/, "binary_sensor.$1_climate_active"), hass.states[id].state);
+  }
+  for (const c of cards) c.hass = hass;
+};
+
+const APP = { header: "app", controls: true, background: "car" };
+const PSL = { layout: "polestar" };
+
+// ---- The gallery: a section per kind of state, a card per scenario. `after` runs on the card once it's drawn.
+const GALLERY = {
+  xc40: [
+    ["Parked", [
+      { name: "Locked", s: {} },
+      { name: "Unlocked", s: { locked: false } },
+      { name: "Low battery", note: "12%", s: { soc: 12 } },
+      { name: "Classic header", note: "header: classic", s: {}, cfg: { header: "classic" } },
+      { name: "No car background", note: "background not set", s: {}, cfg: { background: undefined } },
+    ]],
+    ["Open", [
+      { name: "Driver's door and boot", s: { locked: false, open: ["door_fl", "tailgate"] } },
+      { name: "Every door", s: { locked: false, open: DOORS } },
+      { name: "Windows and sunroof", s: { open: ["window_fl", "window_rr", "sunroof"] } },
+      { name: "Bonnet", s: { open: ["hood"] } },
+    ]],
+    ["Charging", [
+      { name: "Plugged in", s: { charge: "plugged" } },
+      { name: "Charging, AC", s: { charge: "charging", soc: 64 } },
+      { name: "Charging, DC", s: { charge: "charging", soc: 41, kw: 132 } },
+      { name: "Scheduled", note: "23:00 to 06:00", s: { charge: "scheduled" } },
+      { name: "Done", s: { charge: "done", soc: 90 } },
+      { name: "Charge panel", note: "tap Charge", s: { charge: "charging", soc: 64 }, after: (c) => tap(c, ".tile") },
+    ]],
+    ["Climate", [
+      { name: "Climate on, heating", s: { climate: true, outside: 6, weather: "rainy" } },
+      { name: "Climate on, cooling", s: { climate: true, outside: 34, weather: "sunny" } },
+      { name: "Air purification", s: { purifying: true } },
+      { name: "Climate panel and timers", note: "tap Climate", s: {}, after: (c) => tap(c, ".tile", 1) },
+    ]],
+    ["Other states", [
+      { name: "Driving", s: { driving: true } },
+      { name: "Offline", s: { offline: true } },
+      { name: "Warnings", s: { warnings: ["tyre_warning", "washer_fluid_warning"] } },
+      { name: "Service due", s: { warnings: ["service_warning"] } },
+    ]],
+  ],
+  p2: [
+    ["Polestar layout", [
+      { name: "Parked", s: {}, cfg: PSL },
+      { name: "Charging", s: { charge: "charging", soc: 63, range: 450 }, cfg: PSL },
+      { name: "Open", s: { locked: false, open: ["door_fr", "window_fl"] }, cfg: PSL },
+      { name: "Climate on", s: { climate: true, outside: 6, weather: "cloudy" }, cfg: PSL },
+      { name: "Driving", s: { driving: true }, cfg: PSL },
+    ]],
+    ["Polestar layout pages", [
+      { name: "Exterior", s: { open: ["door_fr"] }, cfg: PSL, after: (c) => c.psOpen?.("exterior") },
+      { name: "Climate", s: {}, cfg: PSL, after: (c) => c.psOpen?.("climate") },
+      { name: "Charge", s: { charge: "charging", soc: 63 }, cfg: PSL, after: (c) => c.psOpen?.("charge") },
+      { name: "Location", s: {}, cfg: PSL, after: (c) => c.psOpen?.("location") },
+      { name: "Car", s: { warnings: ["tyre_warning"] }, cfg: PSL, after: (c) => c.psOpen?.("car") },
+    ]],
+    ["Volvo layout", [
+      { name: "Parked", s: {} },
+      { name: "Open", s: { locked: false, open: ["door_fr", "window_fl"] } },
+      { name: "Charging", s: { charge: "charging", soc: 63, range: 450 } },
+      { name: "Climate on", s: { climate: true, outside: 6, weather: "rainy" } },
+      { name: "Offline", s: { offline: true } },
+    ]],
+  ],
+};
+
+/** Clicks the nth element matching `sel` in a card, as a person would. */
+function tap(card, sel, n = 0) {
+  card.shadowRoot?.querySelectorAll(sel)[n]?.click();
+}
+
+// ---- The fixed scenes gallery/shoot.mjs photographs for the README.
+const SCENES = {
+  // The README's first picture: the XC40 charging, and the overhead view with a door and the boot open.
+  xc40: [
+    { car: "xc40", s: { charge: "charging", soc: 64 }, cfg: APP },
+    { car: "xc40", s: { soc: 93, locked: false, open: ["door_fl", "tailgate"] }, cfg: APP },
+  ],
+  // The README's second picture: the Polestar 2 in the Polestar layout while charging, and in the Volvo layout.
+  polestar: [
+    { car: "p2", s: { charge: "charging", soc: 63, range: 450 }, cfg: PSL },
+    { car: "p2", s: { soc: 91, range: 450, locked: false, open: ["door_fr", "window_fl"] }, cfg: APP },
+  ],
+  // A new card as it starts out: one XC40, parked.
+  picker: [{ car: "xc40", s: {}, cfg: APP }],
+  parked: [{ car: "xc40", s: {}, cfg: APP }],
+  "plugged-in": [{ car: "xc40", s: { charge: "plugged" }, cfg: APP }],
+  charging: [{ car: "xc40", s: { charge: "charging", soc: 64 }, cfg: APP }],
+  overview: [
+    { car: "xc40", s: {}, cfg: APP, caption: "Parked" },
+    { car: "xc40", s: { charge: "plugged" }, cfg: APP, caption: "Plugged in" },
+    { car: "xc40", s: { charge: "charging", soc: 64 }, cfg: APP, caption: "Charging" },
+    { car: "xc40", s: { soc: 93, locked: false, open: ["door_fl", "tailgate"] }, cfg: APP, caption: "Open" },
+    { car: "xc40", s: { soc: 78, climate: true, outside: 6, weather: "rainy" }, cfg: APP, caption: "Climate on" },
+    { car: "p2", s: { charge: "charging", soc: 63, range: 450 }, cfg: PSL, caption: "Polestar layout" },
+  ],
+};
+
+// ---- The page.
+const params = new URLSearchParams(location.search);
+const theme = params.get("theme") === "light" ? "light" : "dark";
+document.body.className = theme;
+hass.themes = { darkMode: theme === "dark" };
+
+/** A card for one scenario, with its caption above it. */
+function makeCard(carKey, s, cfg, caption, note) {
+  const { lock, car } = addCar(carKey, s);
+  const wrap = document.createElement("div");
+  wrap.className = "wrap";
+  if (caption) {
+    const p = document.createElement("p");
+    p.className = "cap";
+    p.innerHTML = `<b></b>`;
+    p.firstChild.textContent = caption;
+    if (note) p.append(note);
+    wrap.append(p);
+  }
+  const card = document.createElement("volvo-car-card");
+  const config = { type: "custom:volvo-car-card", device: lock, name: car.name, ...APP, ...(cfg ?? {}) };
+  for (const k of Object.keys(config)) if (config[k] === undefined) delete config[k];
+  card.setConfig(config);
+  wrap.append(card);
+  cards.push(card);
+  return wrap;
+}
+
+const sceneName = params.get("scene");
+if (sceneName && SCENES[sceneName]) {
+  const root = document.createElement("div");
+  root.id = "scene";
+  if (sceneName === "overview") root.className = "grid3";
+  document.body.append(root);
+  for (const item of SCENES[sceneName]) root.append(makeCard(item.car, item.s, item.cfg, item.caption));
+  for (const c of cards) c.hass = hass;
+  // Tells shoot.mjs how big the scene is, once its pictures have loaded.
+  window.addEventListener("load", () =>
+    setTimeout(() => {
+      const r = root.getBoundingClientRect();
+      document.title = `ready ${Math.ceil(r.width + 32)}x${Math.ceil(r.height + 32)}`;
+    }, 2500),
+  );
+} else {
+  const carKey = params.get("car") === "p2" ? "p2" : "xc40";
+  const link = (q, text, on) => `<a href="?${new URLSearchParams(q)}" class="${on ? "on" : ""}">${text}</a>`;
+  const header = document.createElement("header");
+  header.innerHTML = `<h1>Volvo Car Card</h1>
+    ${link({ car: "xc40", theme }, CARS.xc40.name, carKey === "xc40")}
+    ${link({ car: "p2", theme }, CARS.p2.name, carKey === "p2")}
+    <span class="spacer"></span>
+    ${link({ car: carKey, theme: theme === "dark" ? "light" : "dark" }, theme === "dark" ? "Light" : "Dark", false)}`;
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "Made-up data. The cards work: lock, climate, charging and the timers change the made-up car.";
+  document.body.append(header, hint);
+  const later = [];
+  for (const [title, items] of GALLERY[carKey]) {
+    const h = document.createElement("h2");
+    h.textContent = title;
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    document.body.append(h, grid);
+    for (const item of items) {
+      const wrap = makeCard(carKey, item.s, item.cfg, item.name, item.note);
+      grid.append(wrap);
+      if (item.after) later.push([cards[cards.length - 1], item.after]);
+    }
+  }
+  for (const c of cards) c.hass = hass;
+  setTimeout(() => later.forEach(([c, f]) => f(c)), 300);
+  window.addEventListener("load", () =>
+    setTimeout(() => {
+      document.title = `ready ${document.documentElement.scrollWidth}x${document.documentElement.scrollHeight}`;
+    }, 3000),
+  );
+}
+window.gallery = { hass: () => hass, cards };
+</script>
+</head>
+<body></body>
+</html>
