@@ -1,6 +1,6 @@
 {
   "name": "volvo-car-card",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A Home Assistant Lovelace card for Volvo integration vehicles (ICE, PHEV, BEV).",
   "license": "MIT",
   "type": "module",
