@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 ### Added
 
@@ -19,6 +19,7 @@ All in the visual editor:
 
 - In a Sections dashboard the card has a smallest size, so it can't be squeezed until it's cut off.
 - With both charging times shown, the Polestar layout's Charge page also says the time left.
+- The card redraws only when something it shows changes, instead of on every change in Home Assistant.
 
 ### Fixed
 
@@ -38,10 +39,6 @@ All in the visual editor:
 - The charging power no longer starts its own line with a dot.
 - Tapping the fuel level opens its history on cars with a fuel level sensor.
 - The Charge and Climate tiles, the maintenance banner and the Polestar layout's name work from the keyboard.
-
-### Changed
-
-- The card redraws only when something it shows changes, instead of on every change in Home Assistant.
 
 ## 1.0.3
 
