@@ -1,6 +1,9 @@
 import { LitElement, html, nothing, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { HomeAssistant, VolvoCardConfig } from "./types";
+import { HomeAssistant, VolvoCardConfig, VolvoCardEntities, VolvoCardOverlay, VolvoCustomItem } from "./types";
+import { entitiesFromDevice } from "./device";
+import { resolveOverlay } from "./overlays";
+import { ACTIONS, ENTITY_GROUPS, HIDEABLE, OPEN_WARN_MINUTES, customItems, isHidden } from "./options";
 
 /** Integrations whose cars the card sets itself up from (`device:`). */
 const INTEGRATIONS = ["volvo_au", "polestar", "volvo"];
@@ -16,11 +19,11 @@ interface FormData {
   show_actions?: boolean;
   show_climate_timers?: boolean;
   locale?: string;
-  background_mode?: "theme" | "car" | "custom";
-  background_light?: string;
-  background_dark?: string;
-  accent_mode?: "auto" | "car" | "custom";
-  accentColor?: string;
+  background_mode?: BackgroundMode;
+  background_light?: string | RGB;
+  background_dark?: string | RGB;
+  accent_mode?: AccentMode;
+  accentColor?: string | RGB;
   fontFamily?: string;
   view_parked?: string;
   view_plugged_in?: string;
@@ -28,7 +31,66 @@ interface FormData {
   view_climate?: string;
   show_openings?: boolean;
   fallback?: string;
+  charge_time?: "both" | "left" | "done" | "none";
+  show_power?: boolean;
+  open_warn_minutes?: number;
+  low_battery_warning?: number;
+  custom_buttons?: string[];
+  custom_readings?: string[];
+  warnings?: string[];
+  climate_timers?: string[];
+  fuel_tank_capacity_l?: number;
+  cable_custom?: boolean;
+  /** `shown_<group>`, `entity_<setting>`, `cable_<setting>` and `custom_buttons_name_<n>` and the like. */
+  [key: string]: unknown;
 }
+
+type RGB = [number, number, number];
+type BackgroundMode = "theme" | "car" | "custom" | "css";
+type AccentMode = "auto" | "car" | "custom" | "css";
+
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function toRgb(hex: string | undefined): RGB | undefined {
+  const m = HEX.exec(hex ?? "");
+  if (!m) return undefined;
+  const full = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as RGB;
+}
+
+/** A colour from the form: the picker gives [r, g, b], the text field any CSS. */
+function toCss(value: unknown): string | undefined {
+  if (Array.isArray(value)) return `#${value.map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
+  return typeof value === "string" && value ? value : undefined;
+}
+
+/** The cable's sliders: [setting, label, min, max, step, unit]. Lengths are a share of the card's width. */
+const CABLE: [keyof VolvoCardOverlay, string, number, number, number, string][] = [
+  ["cable_bottom", "Cable height", 0, 50, 0.1, "%"],
+  ["cable_width", "Cable length", 30, 90, 0.1, "%"],
+  ["port_x", "Plug left or right", -80, 80, 1, ""],
+  ["port_y", "Plug up or down", -80, 80, 1, ""],
+  ["port_angle", "Plug angle", -90, 90, 1, "°"],
+  ["port_tilt", "Flap angle", -90, 90, 1, "°"],
+  ["back_scale", "Car size from behind", 0.5, 1.5, 0.01, "×"],
+];
+
+/** An overlay value as its slider's number. Older settings in px are for a 340 px card. */
+function sliderValue(value: string | number | undefined): number | undefined {
+  if (typeof value === "number") return value;
+  const m = /^(-?[\d.]+)\s*(px|%)$/.exec(value ?? "");
+  if (!m) return undefined;
+  return Math.round((m[2] === "px" ? (Number(m[1]) / 340) * 100 : Number(m[1])) * 10) / 10;
+}
+
+/** The groups of tick boxes for what's shown, with their options. */
+const SHOWN: [string, string, Record<string, string>][] = [
+  ["buttons", "Button bar", HIDEABLE.buttons],
+  ["actions", "Commands", ACTIONS as Record<string, string>],
+  ["tiles", "Tiles", HIDEABLE.tiles],
+  ["picture", "On the picture", HIDEABLE.picture],
+  ["below", "Below the tiles", HIDEABLE.below],
+];
 
 const LABELS: Record<string, string> = {
   device: "Car",
@@ -41,10 +103,24 @@ const LABELS: Record<string, string> = {
   show_climate_timers: "Climate timers",
   locale: "Language for plurals (e.g. en-GB)",
   background_mode: "Card background",
+  charge_time: "Charging time",
+  show_power: "Charging power",
+  open_warn_minutes: "Warn when something is left open for",
+  low_battery_warning: "Warn when unplugged at or below (0 for never)",
+  custom_buttons: "Your buttons",
+  custom_readings: "Your readings",
+  warnings: "Warnings",
+  climate_timers: "Climate timer switches",
+  fuel_tank_capacity_l: "Fuel tank size",
+  cable_custom: "Adjust the charging cable",
+  model: "Model",
+  ...Object.fromEntries(SHOWN.map(([group, title]) => [`shown_${group}`, title])),
+  ...Object.fromEntries(ENTITY_GROUPS.flatMap((g) => g.roles.map(([role, name]) => [`entity_${role}`, name]))),
+  ...Object.fromEntries(CABLE.map(([key, name]) => [`cable_${key}`, name])),
   background_light: "Light mode colour",
   background_dark: "Dark mode colour",
   accent_mode: "Accent colour",
-  accentColor: "Accent (CSS colour)",
+  accentColor: "Accent",
   fontFamily: "Font (CSS font-family)",
   view_parked: "Parked",
   view_plugged_in: "Plugged in",
@@ -55,8 +131,16 @@ const LABELS: Record<string, string> = {
 };
 
 const HELPERS: Record<string, string> = {
+  shown_actions: "Unticked commands are gone from the … menu and from the Polestar layout's pages.",
+  open_warn_minutes: "Doors, the boot and the bonnet warn at once while the car is locked.",
+  custom_buttons: "Buttons, scripts, scenes and switches ask for a second tap. Anything else, such as a select, opens.",
+  custom_readings: "Tap one on the card for its history.",
+  warnings: "Leave empty for the car's own.",
+  climate_timers: "Leave empty for the car's own.",
+  cable_custom: "For a car whose cable doesn't meet the charge port. Shows on the card while the car is plugged in.",
+  model: "Leave empty for the car's own. It picks the cable's place and the accent colour.",
   layout: "Polestar app: big charge and range, the car from above, and four tiles that each open a page.",
-  background_mode: "Paint colour works it out from the car's paint (Volvo C3 only).",
+  background_mode: "Paint colour works it out from the car's paint (Volvo C3 only). CSS takes anything else, such as a gradient.",
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
   show_climate_timers: "The car's climate timers, with an editor, in the Climate tile's panel (Polestar layout: the Climate page). Needs the Climate timers option of Volvo C3 or Polestar C3.",
@@ -64,17 +148,19 @@ const HELPERS: Record<string, string> = {
   fallback: "Shown when the car's own pictures can't be loaded.",
 };
 
-/** The visual editor: the common settings as a form. Everything else (entities, labels, overlay tuning) stays in
- *  YAML, and the editor keeps any of it that's already there. */
+/** The visual editor: every setting but the wording (`labels`) and a few picture links, as a form. Those stay in YAML,
+ *  and the editor keeps any of it that's already there. */
 @customElement("volvo-car-card-editor")
 export class VolvoCarCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private config?: VolvoCardConfig;
-  /** "Custom" was picked but no colour is set yet. The config can't hold that, so it's remembered here; without it the
-   *  choice would snap back before the colour fields could show. */
-  @state() private picking = { background: false, accent: false };
+  /** Choices the config can't hold by themselves ("Custom" with no colour yet, the cable's sliders not moved yet).
+   *  Without them the choice would snap back before its fields could show. */
+  @state() private picked: { background?: BackgroundMode; accent?: AccentMode; cable?: boolean } = {};
 
   public setConfig(config: VolvoCardConfig): void {
+    // Home Assistant hands back what this editor just sent. Anything else (undo, the YAML editor) starts over.
+    if (JSON.stringify(config) !== JSON.stringify(this.config)) this.picked = {};
     this.config = config;
   }
 
@@ -99,10 +185,69 @@ export class VolvoCarCardEditor extends LitElement {
       .sort();
   }
 
+  /** What the card finds by itself from the car's device. */
+  private found(c: VolvoCardConfig): VolvoCardEntities {
+    return this.hass && c.device ? entitiesFromDevice(this.hass, c.device).entities : {};
+  }
+
+  /** The commands to list: those the car has, or all of them until there's a car. */
+  private shownOptions(group: string, all: Record<string, string>, c: VolvoCardConfig): [string, string][] {
+    const options = Object.entries(all);
+    if (group === "tiles" && c.layout !== "polestar") return options.filter(([k]) => k === "tile_charge" || k === "tile_climate");
+    if (group === "below" && c.layout === "polestar") return options.filter(([k]) => k !== "address");
+    if (group !== "actions") return options;
+    const has = { ...this.found(c), ...(c.entities ?? {}) } as Record<string, unknown>;
+    const own = options.filter(([k]) => has[k]);
+    return own.length ? own : options;
+  }
+
+  private carModel(c: VolvoCardConfig): string | undefined {
+    const id = this.deviceId(c.device);
+    return c.model || (id ? this.hass?.devices?.[id]?.model ?? undefined : undefined)?.replace(/\s*\(\d{4}\)\s*$/, "");
+  }
+
+  private extraForm(c: VolvoCardConfig): FormData {
+    const out: FormData = {
+      charge_time: c.charge_time ?? "both",
+      show_power: c.show_power ?? true,
+      open_warn_minutes: c.open_warn_minutes ?? OPEN_WARN_MINUTES,
+      low_battery_warning: c.low_battery_warning ?? 0,
+      warnings: c.entities?.warnings ?? [],
+      climate_timers: c.entities?.climate_timers ?? [],
+      fuel_tank_capacity_l: c.entities?.fuel_tank_capacity_l,
+      model: c.model,
+      cable_custom: this.picked.cable ?? !!Object.keys(c.overlay ?? {}).length,
+    };
+    for (const [group, , all] of SHOWN) {
+      out[`shown_${group}`] = this.shownOptions(group, all, c).map(([k]) => k).filter((k) => !isHidden(c, k));
+    }
+    for (const list of ["custom_buttons", "custom_readings"] as const) {
+      const items = customItems(c[list]);
+      out[list] = items.map((x) => x.entity);
+      items.forEach((x, i) => {
+        out[`${list}_name_${i}`] = x.name;
+        out[`${list}_icon_${i}`] = x.icon;
+      });
+    }
+    for (const g of ENTITY_GROUPS) for (const [role] of g.roles) out[`entity_${role}`] = c.entities?.[role] || undefined;
+    const overlay = resolveOverlay(this.carModel(c), c.overlay);
+    for (const [key] of CABLE) out[`cable_${key}`] = sliderValue(overlay[key]);
+    return out;
+  }
+
   private toForm(c: VolvoCardConfig): FormData {
     const bg = c.background;
     const views = c.images?.views ?? {};
+    const plain = (v: string | undefined) => v === undefined || HEX.test(v);
+    const light = typeof bg === "object" ? bg.light : bg === "car" ? undefined : bg;
+    const dark = typeof bg === "object" ? bg.dark : bg === "car" ? undefined : bg;
+    const backgroundMode: BackgroundMode =
+      this.picked.background ?? (!bg ? "theme" : bg === "car" ? "car" : plain(light) && plain(dark) ? "custom" : "css");
+    const accent = c.accentColor === "car" ? undefined : c.accentColor;
+    const accentMode: AccentMode =
+      this.picked.accent ?? (!c.accentColor ? "auto" : c.accentColor === "car" ? "car" : plain(accent) ? "custom" : "css");
     return {
+      ...this.extraForm(c),
       device: this.deviceId(c.device),
       name: c.name,
       layout: c.layout === "polestar" ? "polestar" : "default",
@@ -112,11 +257,11 @@ export class VolvoCarCardEditor extends LitElement {
       show_actions: c.show_actions ?? true,
       show_climate_timers: c.show_climate_timers ?? true,
       locale: c.locale,
-      background_mode: !bg ? (this.picking.background ? "custom" : "theme") : bg === "car" ? "car" : "custom",
-      background_light: typeof bg === "object" ? bg.light : typeof bg === "string" && bg !== "car" ? bg : undefined,
-      background_dark: typeof bg === "object" ? bg.dark : typeof bg === "string" && bg !== "car" ? bg : undefined,
-      accent_mode: !c.accentColor ? (this.picking.accent ? "custom" : "auto") : c.accentColor === "car" ? "car" : "custom",
-      accentColor: c.accentColor && c.accentColor !== "car" ? c.accentColor : undefined,
+      background_mode: backgroundMode,
+      background_light: backgroundMode === "custom" ? toRgb(light) : light,
+      background_dark: backgroundMode === "custom" ? toRgb(dark) : dark,
+      accent_mode: accentMode,
+      accentColor: accentMode === "custom" ? toRgb(accent) : accent,
       fontFamily: c.fontFamily,
       view_parked: views.parked,
       view_plugged_in: views.plugged_in,
@@ -146,18 +291,19 @@ export class VolvoCarCardEditor extends LitElement {
     set("show_actions", d.show_actions === false ? false : undefined);
     set("show_climate_timers", d.show_climate_timers === false ? false : undefined);
     set("locale", d.locale);
+    const [light, dark] = [toCss(d.background_light), toCss(d.background_dark)];
     set(
       "background",
       d.background_mode === "car"
         ? "car"
-        : d.background_mode === "custom" && (d.background_light || d.background_dark)
-          ? {
-              ...(d.background_dark ? { dark: d.background_dark } : {}),
-              ...(d.background_light ? { light: d.background_light } : {}),
-            }
+        : (d.background_mode === "custom" || d.background_mode === "css") && (light || dark)
+          ? { ...(dark ? { dark } : {}), ...(light ? { light } : {}) }
           : undefined,
     );
-    set("accentColor", d.accent_mode === "custom" ? d.accentColor : d.accent_mode === "car" ? "car" : undefined);
+    set(
+      "accentColor",
+      d.accent_mode === "car" ? "car" : d.accent_mode === "custom" || d.accent_mode === "css" ? toCss(d.accentColor) : undefined,
+    );
     set("fontFamily", d.fontFamily);
 
     const images = { ...(old.images ?? {}) };
@@ -179,10 +325,78 @@ export class VolvoCarCardEditor extends LitElement {
     else delete images.fallback;
     if (Object.keys(images).length) c.images = images;
     else delete c.images;
+    this.extraConfig(d, old, c, set);
     return c;
   }
 
+  private extraConfig(
+    d: FormData,
+    old: VolvoCardConfig,
+    c: VolvoCardConfig,
+    set: <K extends keyof VolvoCardConfig>(key: K, value: VolvoCardConfig[K] | undefined | "") => void,
+  ): void {
+    set("charge_time", d.charge_time === "both" ? undefined : d.charge_time);
+    set("show_power", d.show_power === false ? false : undefined);
+    set("open_warn_minutes", d.open_warn_minutes === OPEN_WARN_MINUTES ? undefined : d.open_warn_minutes);
+    set("low_battery_warning", d.low_battery_warning || undefined);
+    set("model", d.model as string | undefined);
+
+    // Only what was on offer can have been unticked; anything else in `hide:` stays.
+    const offered = SHOWN.flatMap(([group, , all]) => this.shownOptions(group, all, old).map(([k]) => [group, k]));
+    const names = offered.map(([, k]) => k);
+    const hide = [
+      ...(old.hide ?? []).filter((k) => !names.includes(k)),
+      ...offered.filter(([group, k]) => !((d[`shown_${group}`] as string[] | undefined) ?? []).includes(k)).map(([, k]) => k),
+    ];
+    set("hide", hide.length ? hide : undefined);
+
+    for (const list of ["custom_buttons", "custom_readings"] as const) {
+      const before = customItems(old[list]);
+      const ids = (d[list] ?? []).filter(Boolean);
+      // The name and icon fields are numbered by the list as it was, so they only apply while it hasn't changed.
+      const same = ids.length === before.length && ids.every((id, i) => id === before[i].entity);
+      const items = ids.map((entity, i): VolvoCustomItem => {
+        const from = same
+          ? { name: d[`${list}_name_${i}`] as string, icon: d[`${list}_icon_${i}`] as string }
+          : before.find((x) => x.entity === entity);
+        return { entity, ...(from?.name ? { name: from.name } : {}), ...(from?.icon ? { icon: from.icon } : {}) };
+      });
+      set(list, items.length ? items : undefined);
+    }
+
+    const entities = { ...(old.entities ?? {}) } as Record<string, unknown>;
+    const put = (key: string, value: unknown) => {
+      const empty = !value || (Array.isArray(value) && !value.length);
+      const was = entities[key];
+      // An empty setting in YAML ("" or []) turns that sensor off; a blank picker leaves it so.
+      if (!empty) entities[key] = value;
+      else if (!(was === "" || (Array.isArray(was) && !was.length))) delete entities[key];
+    };
+    for (const g of ENTITY_GROUPS) for (const [role] of g.roles) put(role, d[`entity_${role}`]);
+    put("warnings", d.warnings);
+    put("climate_timers", d.climate_timers);
+    put("fuel_tank_capacity_l", d.fuel_tank_capacity_l);
+    // Without a car the card needs `entities`, even while it's still empty.
+    if (Object.keys(entities).length || !c.device) c.entities = entities as VolvoCardEntities;
+    else delete c.entities;
+
+    const overlay = { ...(old.overlay ?? {}) } as Record<string, unknown>;
+    if (d.cable_custom) {
+      const preset = resolveOverlay(this.carModel(c), undefined);
+      const before = resolveOverlay(this.carModel(old), old.overlay);
+      for (const [key, , , , , unit] of CABLE) {
+        const value = d[`cable_${key}`] as number | undefined;
+        if (value === undefined || value === sliderValue(before[key])) continue;
+        if (value === sliderValue(preset[key])) delete overlay[key];
+        else overlay[key] = unit === "%" ? `${value}%` : value;
+      }
+    }
+    if (d.cable_custom && Object.keys(overlay).length) c.overlay = overlay as VolvoCardOverlay;
+    else delete c.overlay;
+  }
+
   private schema(d: FormData): unknown[] {
+    const c = this.config!;
     const pictures = this.pictureNames(d.device);
     const picker = (extra: { value: string; label: string }[] = []) => ({
       select: {
@@ -194,10 +408,21 @@ export class VolvoCarCardEditor extends LitElement {
     const select = (options: [string, string][]) => ({
       select: { mode: "dropdown", options: options.map(([value, label]) => ({ value, label })) },
     });
+    const section = (title: string, icon: string, schema: unknown[]) => ({ type: "expandable", name: "", title, icon, schema });
+    const grid = (schema: unknown[]) => ({ type: "grid", name: "", schema });
+    const colour = (mode: unknown) => (mode === "custom" ? { color_rgb: {} } : { text: {} });
+    const own = (list: "custom_buttons" | "custom_readings", filter: object) => [
+      { name: list, selector: { entity: { multiple: true, reorder: true, ...filter } } },
+      ...(d[list] ?? []).map((_, i) =>
+        grid([
+          { name: `${list}_name_${i}`, selector: { text: {} } },
+          { name: `${list}_icon_${i}`, selector: { icon: {} } },
+        ]),
+      ),
+    ];
     return [
       {
         name: "device",
-        required: true,
         selector: { device: { filter: INTEGRATIONS.map((integration) => ({ integration })) } },
       },
       { name: "name", selector: { text: {} } },
@@ -223,7 +448,60 @@ export class VolvoCarCardEditor extends LitElement {
         ],
       },
       ]),
-      { name: "show_climate_timers", selector: { boolean: {} } },
+      section(
+        "What's shown",
+        "mdi:eye",
+        [
+          // The Volvo layout's buttons and tiles come with the button bar; the Polestar one has no button bar.
+          ...SHOWN.filter(
+            ([group]) =>
+              (group !== "buttons" || (d.layout !== "polestar" && d.controls)) &&
+              (group !== "tiles" || d.layout === "polestar" || d.controls) &&
+              (group !== "actions" || d.layout === "polestar" || d.controls),
+          ).map(([group, , all]) => ({
+            name: `shown_${group}`,
+            selector: {
+              select: {
+                multiple: true,
+                mode: "list",
+                options: this.shownOptions(group, all, c).map(([value, label]) => ({ value, label })),
+              },
+            },
+          })),
+          { name: "show_climate_timers", selector: { boolean: {} } },
+        ],
+      ),
+      section("Charging and alerts", "mdi:ev-station", [
+        {
+          name: "charge_time",
+          selector: select([
+            ["both", "Time left and finish time"],
+            ["left", "Time left"],
+            ["done", "Finish time"],
+            ["none", "Neither"],
+          ]),
+        },
+        { name: "show_power", selector: { boolean: {} } },
+        {
+          name: "open_warn_minutes",
+          selector: { number: { min: 0, max: 120, step: 1, mode: "slider", unit_of_measurement: "min" } },
+        },
+        {
+          name: "low_battery_warning",
+          selector: { number: { min: 0, max: 80, step: 5, mode: "slider", unit_of_measurement: "%" } },
+        },
+      ]),
+      section("Your own buttons and readings", "mdi:plus-box-multiple", [
+        ...own("custom_buttons", {
+          filter: {
+            domain: [
+              "button", "input_button", "script", "scene", "automation", "switch", "input_boolean", "light", "fan",
+              "select", "input_select", "number", "input_number", "cover", "climate",
+            ],
+          },
+        }),
+        ...own("custom_readings", {}),
+      ]),
       {
         type: "expandable",
         name: "",
@@ -232,22 +510,22 @@ export class VolvoCarCardEditor extends LitElement {
         schema: [
           {
             name: "background_mode",
-            selector: select([["theme", "Theme default"], ["car", "Paint colour"], ["custom", "Custom"]]),
+            selector: select([["theme", "Theme default"], ["car", "Paint colour"], ["custom", "Custom"], ["css", "CSS"]]),
           },
-          ...(d.background_mode === "custom"
+          ...(d.background_mode === "custom" || d.background_mode === "css"
             ? [
                 {
                   type: "grid",
                   name: "",
                   schema: [
-                    { name: "background_light", selector: { text: {} } },
-                    { name: "background_dark", selector: { text: {} } },
+                    { name: "background_light", selector: colour(d.background_mode) },
+                    { name: "background_dark", selector: colour(d.background_mode) },
                   ],
                 },
               ]
             : []),
-          { name: "accent_mode", selector: select([["auto", "Automatic"], ["car", "Paint colour"], ["custom", "Custom"]]) },
-          ...(d.accent_mode === "custom" ? [{ name: "accentColor", selector: { text: {} } }] : []),
+          { name: "accent_mode", selector: select([["auto", "Automatic"], ["car", "Paint colour"], ["custom", "Custom"], ["css", "CSS"]]) },
+          ...(d.accent_mode === "custom" || d.accent_mode === "css" ? [{ name: "accentColor", selector: colour(d.accent_mode) }] : []),
           { name: "fontFamily", selector: { text: {} } },
           { name: "locale", selector: { text: {} } },
         ],
@@ -264,18 +542,60 @@ export class VolvoCarCardEditor extends LitElement {
           { name: "view_climate", selector: picker([{ value: "app", label: "app (Volvo app animation)" }]) },
           { name: "show_openings", selector: { boolean: {} } },
           { name: "fallback", selector: { text: {} } },
+          { name: "model", selector: { text: {} } },
+          { name: "cable_custom", selector: { boolean: {} } },
+          ...(d.cable_custom
+            ? CABLE.map(([key, , min, max, step, unit]) => ({
+                name: `cable_${key}`,
+                selector: { number: { min, max, step, mode: "slider", ...(unit ? { unit_of_measurement: unit } : {}) } },
+              }))
+            : []),
         ],
       },
+      section("Entities", "mdi:format-list-bulleted", [
+        ...ENTITY_GROUPS.map((g) =>
+          section(g.title, g.icon, [
+            ...g.roles.map(([role, , domain]) => ({ name: `entity_${role}`, selector: { entity: { filter: { domain } } } })),
+            ...(g.title === "Fuel and engine"
+              ? [{ name: "fuel_tank_capacity_l", selector: { number: { min: 0, max: 150, step: 1, mode: "box", unit_of_measurement: "L" } } }]
+              : []),
+            ...(g.title === "Climate and air"
+              ? [{ name: "climate_timers", selector: { entity: { multiple: true, filter: { domain: "switch" } } } }]
+              : []),
+            ...(g.title === "Tyres and service"
+              ? [{ name: "warnings", selector: { entity: { multiple: true, filter: { domain: ["binary_sensor", "update"] } } } }]
+              : []),
+          ]),
+        ),
+      ]),
     ];
   }
 
   private changed(ev: CustomEvent<{ value: FormData }>): void {
     ev.stopPropagation();
     const d = ev.detail.value;
-    this.picking = { background: d.background_mode === "custom", accent: d.accent_mode === "custom" };
+    this.picked = { background: d.background_mode, accent: d.accent_mode, cable: !!d.cable_custom };
     const config = this.toConfig(d);
     this.config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+
+  /** Names the numbered name and icon fields after their entity. */
+  private label(name: string): string {
+    const m = /^(custom_buttons|custom_readings)_(name|icon)_(\d+)$/.exec(name);
+    if (!m) return LABELS[name] ?? name;
+    const id = customItems(this.config?.[m[1] as "custom_buttons"])[Number(m[3])]?.entity ?? "";
+    const entity = this.hass?.states[id]?.attributes?.friendly_name ?? id;
+    return `${m[2] === "name" ? "Name" : "Icon"}: ${entity}`;
+  }
+
+  /** Under a blank entity picker: what the card found by itself. */
+  private helper(name: string): string | undefined {
+    if (!name.startsWith("entity_") || !this.config) return HELPERS[name];
+    const role = name.slice(7) as keyof VolvoCardEntities;
+    const auto = this.found(this.config)[role];
+    if (this.config.entities?.[role] === "") return "Turned off in YAML";
+    return typeof auto === "string" ? `Found: ${auto}` : undefined;
   }
 
   protected render(): TemplateResult | typeof nothing {
@@ -285,8 +605,8 @@ export class VolvoCarCardEditor extends LitElement {
       .hass=${this.hass}
       .data=${data}
       .schema=${this.schema(data)}
-      .computeLabel=${(s: { name: string }) => LABELS[s.name] ?? s.name}
-      .computeHelper=${(s: { name: string }) => HELPERS[s.name]}
+      .computeLabel=${(s: { name: string }) => this.label(s.name)}
+      .computeHelper=${(s: { name: string }) => this.helper(s.name)}
       @value-changed=${this.changed}
     ></ha-form>`;
   }

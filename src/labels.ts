@@ -8,6 +8,7 @@ export const DEFAULT_LABELS: TextLabels = {
   lock_unknown: "Lock unknown",
   scheduled: "Scheduled",
   paused: "Charging paused",
+  low_battery: "Battery low, not plugged in",
   charging: "Charging",
   lock: "Lock",
   unlock: "Unlock",

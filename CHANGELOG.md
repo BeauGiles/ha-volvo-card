@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+All in the visual editor:
+
+- **What's shown:** each button, command, tile, chip, the maintenance banner and the address can be turned off (`hide`).
+- **Charging:** show the time left, the finish time, both or neither (`charge_time`), and the power or not (`show_power`).
+- **Alerts:** how long something can stay open before it's a warning (`open_warn_minutes`), and a warning when the
+  battery is low and the car isn't plugged in (`low_battery_warning`).
+- **Your own buttons and readings** from any entities (`custom_buttons`, `custom_readings`).
+- A picker for every entity, showing what the card found by itself.
+- Colour pickers for the background and accent, and sliders for the cable and charge port.
+
+### Changed
+
+- In a Sections dashboard the card has a smallest size, so it can't be squeezed until it's cut off.
+- With both charging times shown, the Polestar layout's Charge page also says the time left.
+
 ### Fixed
 
 - The charging time left counts down between the car's updates, so it agrees with "Done at". It used to repeat the

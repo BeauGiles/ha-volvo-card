@@ -137,6 +137,37 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   to override it. With the Vehicle info sensor turned on (both integrations leave it off), the card also reads the
   tank size (for the fuel %) and the powertrain from it.
 
+## Choosing what's shown
+
+All of this is in the visual editor. In YAML:
+
+```yaml
+hide: [button_engine, honk, address]   # parts to leave out
+charge_time: both            # both (default), left, done or none
+show_power: true             # the charging power, and AC or DC
+open_warn_minutes: 10        # how long something can stay open before it's a warning
+low_battery_warning: 20      # warn at or below this % while not plugged in (unset or 0: never)
+custom_buttons:              # your own buttons: an entity, or one with a name and icon
+  - script.preheat_garage
+  - entity: select.zappi_charge_mode
+    name: Zappi
+    icon: mdi:ev-station
+custom_readings:
+  - sensor.solar_power
+```
+
+`hide` takes:
+
+- **Button bar:** `button_lock`, `button_climate`, `button_engine`, `button_more`.
+- **Tiles:** `tile_charge`, `tile_climate`, and in the Polestar layout `tile_exterior` and `tile_location`.
+- **On the picture:** `warnings`, `air_quality`, `charge_target`, `openings`, `offline`.
+- **Below the tiles:** `maintenance`, `address`.
+- **Commands**, wherever they are: `flash`, `honk`, `honk_flash`, `lock_reduced`, `unlock_boot`, `open_boot`,
+  `close_boot`, `open_windows`, `close_windows`, `open_sunroof`, `close_sunroof`, `air_purification`.
+
+Your own buttons, scripts, scenes, automations, switches, lights and fans ask for a second tap, like the card's. Anything
+else (a select, a number, a cover) opens so you can choose. Readings open their history.
+
 ## Address row
 
 The Volvo API gives GPS coordinates (the integration's `device_tracker`) but no address.
