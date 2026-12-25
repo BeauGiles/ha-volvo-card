@@ -30,6 +30,13 @@ export function numState(hass: HomeAssistant, entityId?: string): number | undef
   return Number.isNaN(n) ? undefined : n;
 }
 
+/** Locked, unlocked, or unknown when the lock has no usable state: a car that dropped offline isn't "unlocked". */
+export function lockState(hass: HomeAssistant, entityId?: string): "locked" | "unlocked" | "unknown" {
+  const s = getState(hass, entityId);
+  if (!s || s === "unavailable" || s === "unknown") return "unknown";
+  return s === "locked" ? "locked" : "unlocked";
+}
+
 export function round(n: number | undefined): number {
   return Math.round(n ?? 0);
 }
@@ -78,7 +85,8 @@ export function isCharging(hass: HomeAssistant, entities: VolvoCardEntities): bo
  * a pending schedule, so they're read from the entity's own text rather than
  * folded into "scheduled". Polestar C3 adds "charge_level_is_good_to_go" (read
  * as done) and discharging to a home or devices, or an error (read as idle:
- * plugged in, nothing pending).
+ * plugged in, nothing pending). A paused session is its own state, and a status sensor with nothing
+ * to say (unknown, unavailable) is idle: plugged in is all the card knows then.
  */
 export function deriveChargeState(
   hass: HomeAssistant,
@@ -89,6 +97,8 @@ export function deriveChargeState(
   if (!isConnected(hass, entities)) return "idle";
   if (isCharging(hass, entities)) return "charging";
   const s = (getState(hass, entities.charging_status) || "").toLowerCase();
+  if (entities.charging_status && (!s || s === "unknown" || s === "unavailable")) return "idle";
+  if (/paused/.test(s)) return "paused";
   if (/schedul/.test(s)) return "scheduled"; // "scheduled charging will complete" is still pending
   if (/\bdone\b|complete|finished|good_to_go/.test(s)) return "done";
   if (/\bidle\b|discharg|error|fault/.test(s)) return "idle";
@@ -121,26 +131,28 @@ export function statusKey(
   chargeState: ChargeState,
   kind: VehicleKind
 ): StatusKey {
+  const lock = lockState(hass, entities.lock);
   if (kind === "ice") {
-    const isLocked = getState(hass, entities.lock) === "locked";
-    if (entities.lock && isHome(hass, entities) && !isLocked) return "unlocked";
-    return isLocked ? "locked" : "";
+    if (!entities.lock) return "";
+    if (lock === "unknown") return "lock_unknown";
+    if (lock === "unlocked") return isHome(hass, entities) ? "unlocked" : "";
+    return "locked";
   }
 
-  const isLocked = getState(hass, entities.lock) === "locked";
+  const isLocked = lock === "locked";
   const battery = numState(hass, entities.battery) ?? 0;
   const isFullyCharged = battery >= 100;
 
-  if (entities.lock && isHome(hass, entities) && !isLocked) return "unlocked";
+  if (lock === "unlocked" && isHome(hass, entities)) return "unlocked";
   // "Done" only shows on the Charge tile, not up here — repeating it over the car photo
   // is redundant, so a finished session just falls through to the plain locked/unlocked
   // text below, the same way idle does.
   if (chargeState === "scheduled") {
     return isFullyCharged && isLocked ? "locked" : "scheduled";
   }
-  if (chargeState === "charging") return "charging";
+  if (chargeState === "charging" || chargeState === "paused") return chargeState;
   if (isLocked) return "locked";
-  return "";
+  return entities.lock && lock === "unknown" ? "lock_unknown" : "";
 }
 
 /** Engine status entities say "on" (the official Volvo integration) or "running"/"starting"

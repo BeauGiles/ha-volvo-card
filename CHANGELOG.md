@@ -7,6 +7,23 @@
 - The charging time left counts down between the car's updates, so it agrees with "Done at". It used to repeat the
   sensor's last value, which can be up to an hour old.
 - "Done at" and the time left are hidden once that time has passed, until the car sends a new estimate.
+- A lock that's unavailable or unknown says "Lock unknown" instead of "Unlocked".
+- A battery level or range the car hasn't given shows as a dash instead of 0.
+- The visual editor's Custom background and accent colour can be picked; they used to snap back to the default.
+- The charge limit and current follow the car again after you've moved the slider, and go back, saying so, when the
+  change can't be sent.
+- Plugged in and not charging, the Charge panel (Polestar layout: the Charge page) offers "Start charging".
+- Dismissing the maintenance banner on one car no longer brings back another's, and it stays dismissed when Home
+  Assistant restarts. It comes back when the service becomes overdue, or for the next service.
+- A service warning without days or distance to go says "Maintenance due", not "Maintenance overdue".
+- A paused charge says "Charging paused", and an unknown charging status "Plugged in", instead of "Scheduled".
+- The charging power no longer starts its own line with a dot.
+- Tapping the fuel level opens its history on cars with a fuel level sensor.
+- The Charge and Climate tiles, the maintenance banner and the Polestar layout's name work from the keyboard.
+
+### Changed
+
+- The card redraws only when something it shows changes, instead of on every change in Home Assistant.
 
 ## 1.0.3
 

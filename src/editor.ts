@@ -70,6 +70,9 @@ const HELPERS: Record<string, string> = {
 export class VolvoCarCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private config?: VolvoCardConfig;
+  /** "Custom" was picked but no colour is set yet. The config can't hold that, so it's remembered here; without it the
+   *  choice would snap back before the colour fields could show. */
+  @state() private picking = { background: false, accent: false };
 
   public setConfig(config: VolvoCardConfig): void {
     this.config = config;
@@ -109,10 +112,10 @@ export class VolvoCarCardEditor extends LitElement {
       show_actions: c.show_actions ?? true,
       show_climate_timers: c.show_climate_timers ?? true,
       locale: c.locale,
-      background_mode: !bg ? "theme" : bg === "car" ? "car" : "custom",
+      background_mode: !bg ? (this.picking.background ? "custom" : "theme") : bg === "car" ? "car" : "custom",
       background_light: typeof bg === "object" ? bg.light : typeof bg === "string" && bg !== "car" ? bg : undefined,
       background_dark: typeof bg === "object" ? bg.dark : typeof bg === "string" && bg !== "car" ? bg : undefined,
-      accent_mode: !c.accentColor ? "auto" : c.accentColor === "car" ? "car" : "custom",
+      accent_mode: !c.accentColor ? (this.picking.accent ? "custom" : "auto") : c.accentColor === "car" ? "car" : "custom",
       accentColor: c.accentColor && c.accentColor !== "car" ? c.accentColor : undefined,
       fontFamily: c.fontFamily,
       view_parked: views.parked,
@@ -268,7 +271,9 @@ export class VolvoCarCardEditor extends LitElement {
 
   private changed(ev: CustomEvent<{ value: FormData }>): void {
     ev.stopPropagation();
-    const config = this.toConfig(ev.detail.value);
+    const d = ev.detail.value;
+    this.picking = { background: d.background_mode === "custom", accent: d.accent_mode === "custom" };
+    const config = this.toConfig(d);
     this.config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
