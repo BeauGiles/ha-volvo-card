@@ -370,23 +370,45 @@ export class VolvoCarCard extends LitElement {
     return Math.round(unit === "h" ? n * 60 : unit === "s" ? n / 60 : n);
   }
 
-  /** Clock time when charging will be done, counted from when the sensor last changed. */
-  private chargeDoneAt(): string | null {
+  /**
+   * When charging will be done (ms), or null when unknown or already past. Counted from when the sensor last
+   * changed: the cars only update it in steps of 15 to 60 minutes, so its value is soon out of date.
+   */
+  private chargeEnd(): number | null {
     const id = this.ents.charging_time_left;
     const minutes = this.minutesLeft();
     if (!id || minutes === null) return null;
-    const since = this.hass.states[id]?.last_changed;
-    const base = since ? new Date(since).getTime() : Date.now();
-    return this.timeText(new Date(base + minutes * 60_000));
+    const now = Date.now();
+    const since = Date.parse(this.hass.states[id]?.last_changed ?? "");
+    // A browser clock running behind Home Assistant's mustn't add time.
+    const end = (Number.isFinite(since) ? Math.min(since, now) : now) + minutes * 60_000;
+    return end > now ? end : null;
+  }
+
+  /** Clock time when charging will be done. */
+  private chargeDoneAt(): string | null {
+    const end = this.chargeEnd();
+    return end === null ? null : this.timeText(new Date(end));
   }
 
   private get appHeader(): boolean {
     return this.config.header === "app";
   }
 
-  /** "1 h 17 min left" from a minutes sensor; a non-numeric state is shown as-is. */
+  /** "1 h 17 min left", counting down to the same time as "Done at"; a non-numeric state is shown as-is. */
   private chargingTimeLeft(): string | null {
-    return this.timeLeftText(this.ents.charging_time_left);
+    const id = this.ents.charging_time_left;
+    if (!Number.isFinite(Number(getState(this.hass, id)))) return this.timeLeftText(id);
+    const end = this.chargeEnd();
+    return end === null ? null : this.minutesLeftText(Math.ceil((end - Date.now()) / 60_000));
+  }
+
+  /** "12 min left" / "1 h 5 min left". */
+  private minutesLeftText(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    const text = h > 0 ? `${h} h ${m} min` : `${m} ${minutesWord(this.config.labels, m, this.locale)}`;
+    return `${text} ${label(this.config.labels, "time_left")}`.trim();
   }
 
   /** "12 min left" / "1 h 5 min left" from any sensor in minutes (or h / s), or null when there's nothing left. */
@@ -395,18 +417,10 @@ export class VolvoCarCard extends LitElement {
     const raw = getState(this.hass, id);
     if (raw === undefined || raw === "" || raw === "unknown" || raw === "unavailable") return null;
     const n = Number(raw);
-    let text: string;
-    if (Number.isFinite(n)) {
-      const unit = this.hass.states[id]?.attributes?.unit_of_measurement;
-      const minutes = Math.round(unit === "h" ? n * 60 : unit === "s" ? n / 60 : n);
-      if (minutes <= 0) return null;
-      const h = Math.floor(minutes / 60);
-      const m = minutes % 60;
-      text = h > 0 ? `${h} h ${m} min` : `${m} ${minutesWord(this.config.labels, m, this.locale)}`;
-    } else {
-      text = raw;
-    }
-    return `${text} ${label(this.config.labels, "time_left")}`.trim();
+    if (!Number.isFinite(n)) return `${raw} ${label(this.config.labels, "time_left")}`.trim();
+    const unit = this.hass.states[id]?.attributes?.unit_of_measurement;
+    const minutes = Math.round(unit === "h" ? n * 60 : unit === "s" ? n / 60 : n);
+    return minutes > 0 ? this.minutesLeftText(minutes) : null;
   }
 
   /** "AC" / "DC" from the charging type sensor, or null when it says none or isn't set. */

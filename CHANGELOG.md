@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The charging time left counts down between the car's updates, so it agrees with "Done at". It used to repeat the
+  sensor's last value, which can be up to an hour old.
+- "Done at" and the time left are hidden once that time has passed, until the car sends a new estimate.
+
 ## 1.0.3
 
 ### Fixed
