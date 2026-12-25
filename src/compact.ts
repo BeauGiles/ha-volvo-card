@@ -15,8 +15,8 @@ export const COMPACT_REAR: CompactBox = { x: 5.25, y: -16, width: 231, height: 1
 /** Polestar's rear picture is shot closer than Volvo's, so it's drawn smaller to come out the same size. */
 export const COMPACT_REAR_POLESTAR: CompactBox = { x: 28, y: -1, width: 187, height: 105.2 };
 export const COMPACT_TOP: CompactBox = { x: 66.5, y: -21, width: 70, height: 150.7, turned: true };
-/** Polestar's overhead picture already lies sideways, nose left. */
-export const COMPACT_TOP_POLESTAR: CompactBox = { x: 17.5, y: 1, width: 164.5, height: 92.5 };
+/** Polestar's overhead picture already lies sideways, nose left. Centred on y 54, midway between the lane lines. */
+export const COMPACT_TOP_POLESTAR: CompactBox = { x: 17.5, y: 7.75, width: 164.5, height: 92.5 };
 
 /** The battery level at and under which the bar turns orange while unplugged, unless `low_battery_warning` says. */
 export const COMPACT_LOW_BATTERY = 20;

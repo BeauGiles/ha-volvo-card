@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+### Fixed
+
+- Compact layout: a Polestar seen from above sat a little high. It's now midway between the lane lines while driving, and
+  in the same place with something open.
+
 ## 1.3.0
 
 ### Added
