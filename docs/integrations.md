@@ -53,6 +53,13 @@ Entity names come from the car's name in Home Assistant (for example `sensor.xc4
 | `charge_current_limit` | `number.<car>_charge_current_limit` |
 | `charging_type` | `sensor.<car>_charging_type` |
 | `charge_schedule_start` / `charge_schedule` | `time.<car>_charge_schedule_start` / `switch.<car>_charge_schedule` |
+| `charge_schedule_end` | `time.<car>_charge_schedule_stop` |
+| `target_soc_mode` | `select.<car>_target_soc_setting_type` |
+| `climate_target_temperature` | `number.<car>_climate_temperature` |
+| `heat_front_left`, ... | `select.<car>_front_left_seat`, ... |
+| `cold_battery` | `sensor.<car>_cold_battery_status` |
+| `trips_this_month` / `distance_this_month` | `sensor.<car>_trips_this_month` / `_distance_this_month` |
+| `cabin_air_filter` | `sensor.<car>_cabin_air_filter` |
 | `climate_time_left` | `sensor.<car>_climate_time_remaining` |
 | `climate_action` | `sensor.<car>_climate_action` |
 | `warnings` | a list of the car's warning `binary_sensor.*` (and `update.<car>_software_update`) |
@@ -122,6 +129,11 @@ Entity IDs depend on when the car was added, so check **Developer Tools → Stat
 | `charge_current_limit` | `number.<car>_charging_amp_limit` |
 | `charging_type` | `sensor.<car>_charging_type` |
 | `charge_schedule_start` / `charge_schedule` | `time.<car>_charge_timer_start` / `switch.<car>_charge_timer` |
+| `charge_schedule_end` | `time.<car>_charge_timer_stop` |
+| `target_soc_mode` | `select.<car>_target_soc_setting_type` |
+| `climate_target_temperature` | `number.<car>_climate_target_temperature` |
+| `heat_front_left`, ... | `select.<car>_climate_front_left_seat`, ... |
+| `cold_battery` | `sensor.<car>_cold_battery_status` |
 | `climate_time_left` | `sensor.<car>_climate_time_remaining` |
 | `climate_action` | `sensor.<car>_climate_action` |
 | `warnings` | a list of the car's warning `binary_sensor.*` (and `update.<car>_software_update`) |

@@ -65,6 +65,15 @@ export interface VolvoCardEntities {
   /** `number.*` entity for the charge-limit target (%). Tapping the Charge tile opens a
    *  slider for it (and/or `charge_current_limit`) instead of that entity's history. */
   target_soc?: string;
+  /** `select.*` for the charge limit's mode: `daily`, `long_trip` or `custom` (cars with charge limit presets). */
+  target_soc_mode?: string;
+  /** Whether the battery is, or is about to be, cold (Volvo C3 / Polestar C3's Cold battery sensor). A warning. */
+  cold_battery?: string;
+  /** Volvo C3: this month's trips and distance, under the address; and the cabin air filter's condition, in the
+   *  Climate panel. */
+  trips_this_month?: string;
+  distance_this_month?: string;
+  cabin_air_filter?: string;
   /** `number.*` entity for the charge current limit (A). See `target_soc`. */
   charge_current_limit?: string;
   /** Unlock-boot/tailgate action shown in the "…" menu. Either a `lock.*` entity
@@ -101,8 +110,15 @@ export interface VolvoCardEntities {
   charging_switch?: string;
   /** `time.*` entity with the charge schedule's end time (Polestar layout: "11:00–14:00"). */
   charge_schedule_end?: string;
-  /** `number.*` climate target temperature. Polestar layout: "Cooling to 22°C" (22 when unset). */
+  /** `number.*` climate target temperature, set in the Climate panel or page. Polestar layout: "Cooling to 22°C"
+   *  (22 when unset). */
   climate_target_temperature?: string;
+  /** `select.*` heating levels (`off`, `level1` to `level3`) the climate uses, set in the Climate panel or page. */
+  heat_front_left?: string;
+  heat_front_right?: string;
+  heat_rear_left?: string;
+  heat_rear_right?: string;
+  heat_steering_wheel?: string;
   /** Polestar layout's Car page and Exterior page. */
   lock_reduced?: string;
   odometer?: string;
@@ -156,9 +172,9 @@ export interface VolvoCardEntities {
   /** Days and distance to the next service, added to the service warning: "Service required · 12 days · 800 km". */
   days_to_service?: string;
   distance_to_service?: string;
-  /** When the car last failed to apply a charging or climate timer change (a timestamp). A warning for 24 hours. */
   /** Polestar C3's Last command sensor: lets the card say "Done" once the car confirms a command. */
   last_command?: string;
+  /** When the car last failed to apply a charging or climate timer change (a timestamp). A warning for 24 hours. */
   charging_error?: string;
   /** The car's connection: Volvo C3 / Polestar C3's Connection sensor (its `offline_since` attribute), and the
    *  Online / Available sensor. While the car is offline the card says so and since when. */
@@ -219,6 +235,8 @@ export interface VolvoCardOverlay {
   /** Shrinks (below 1) the plugged-in picture from behind, about where the car meets the ground, for a car whose
    *  rear picture is shot closer than Volvo's (Polestar's is about 1.4 times closer). 1 leaves it as it is. */
   back_scale?: number;
+  /** Raises that picture, as a percentage of the card, to leave room under the car for the status text. */
+  back_raise?: number;
 }
 
 export interface VolvoCardLabels {
@@ -235,6 +253,10 @@ export interface VolvoCardLabels {
   lock?: string;
   unlock?: string;
   climate?: string;
+  /** The lock while the car hasn't answered yet, or jammed. */
+  locking?: string;
+  unlocking?: string;
+  jammed?: string;
   /** Header sub-labels and the charging-time suffix. */
   electric?: string;
   fuel?: string;
@@ -255,6 +277,49 @@ export interface VolvoCardLabels {
   charge_done_at?: string;
   charge_plugged_in?: string;
   charge_not_plugged_in?: string;
+  /** The charger or the car reports a fault, and the car says it won't reach the target in time. */
+  charge_fault?: string;
+  charge_wont_finish?: string;
+  /** The charge limit's mode, and what it means for the slider. */
+  mode_daily?: string;
+  mode_long_trip?: string;
+  mode_custom?: string;
+  limit_locked?: string;
+  limit_to_custom?: string;
+  /** A charge limit or schedule change that the car hasn't confirmed, or turned down. */
+  waiting_for_car?: string;
+  waiting_car_offline?: string;
+  car_refused?: string;
+  /** The charge schedule editor. */
+  edit_schedule?: string;
+  end?: string;
+  same_times?: string;
+  /** Climate settings: the temperature and the heating levels. */
+  climate_settings?: string;
+  temperature?: string;
+  heat_front_left?: string;
+  heat_front_right?: string;
+  heat_rear_left?: string;
+  heat_rear_right?: string;
+  heat_steering_wheel?: string;
+  heat_off?: string;
+  heat_on?: string;
+  heat_level?: string;
+  next_start_only?: string;
+  /** Cold battery warnings. */
+  cold?: string;
+  cold_and_low_soc?: string;
+  cold_predicted?: string;
+  cold_and_low_soc_predicted?: string;
+  /** Volvo C3: "34 trips · 812 km", "This month", and the cabin air filter. */
+  trip?: string;
+  trips?: string;
+  this_month?: string;
+  cabin_air_filter?: string;
+  filter_excellent?: string;
+  filter_good?: string;
+  filter_moderate?: string;
+  filter_poor?: string;
   climate_running?: string;
   climate_not_running?: string;
   purifying?: string;
@@ -298,10 +363,6 @@ export interface VolvoCardLabels {
   pm25?: string;
   aq_good?: string;
   aq_moderate?: string;
-  aq_sensitive?: string;
-  aq_unhealthy?: string;
-  aq_very_unhealthy?: string;
-  aq_hazardous?: string;
   at?: string;
   lights_and_horn?: string;
   horn?: string;
@@ -386,7 +447,6 @@ export interface VolvoCardLabels {
   tyre_very_low?: string;
   tyre_high?: string;
   days?: string;
-  due_now?: string;
   maintenance_overdue?: string;
   maintenance_due?: string;
   dismiss?: string;
@@ -404,8 +464,6 @@ export interface VolvoCardLabels {
   /** Climate timers section. */
   climate_timers?: string;
   next_climate_timer?: string;
-  timer_repeats?: string;
-  timer_once?: string;
   timer_pending?: string;
   every_day?: string;
   add_timer?: string;
@@ -543,4 +601,16 @@ export interface VolvoCardConfig {
 
 export type ChargeState = "idle" | "scheduled" | "paused" | "charging" | "done";
 export type VehicleKind = "hybrid" | "bev" | "ice" | "unknown";
-export type StatusKey = "unlocked" | "locked" | "lock_unknown" | "scheduled" | "paused" | "charging" | "";
+export type ChargeNote = "charge_fault" | "charge_wont_finish";
+export type LockState = "locked" | "unlocked" | "locking" | "unlocking" | "jammed" | "unknown";
+export type StatusKey =
+  | "unlocked"
+  | "locked"
+  | "locking"
+  | "unlocking"
+  | "jammed"
+  | "lock_unknown"
+  | "scheduled"
+  | "paused"
+  | "charging"
+  | "";

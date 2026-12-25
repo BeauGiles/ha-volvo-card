@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+
+- **Seat and steering wheel heating, and the climate temperature**, in the Climate tile's panel and on the Polestar
+  layout's Climate page. Tap a seat to step through its levels.
+- **Charge schedule times you can change.** Tap them for an editor with a start and an end.
+- **Charge limit mode**: Daily, Long trip or Custom, on cars that have it. When the car sets the limit itself, the
+  card says so instead of just leaving the slider out.
+- **"Waiting for car" and "Car refused the change"** by the charge limit and the charge schedule. The charge current
+  shows a refusal too.
+- **Cold battery warning**, when the battery is or may get cold.
+- Volvo C3 only: **this month's trips and distance** under the address (`hide: [trips]` leaves it out), the **cabin air
+  filter**'s condition, and Volvo's own **charging cable on the car from above**, with the charge flap open and a green
+  glow while charging.
+- The lock shows "Locking…", "Unlocking…" and "Lock jammed".
+- The visual editor has a picker for each of the new entities.
+
+### Fixed
+
+- `images.exterior_side_left` and `images.exterior_back` work without `views.driving` and `views.climate`.
+- The built-in Hedvig Letters Sans font loads. Cards without Volvo Novum or a `fontFamily` showed the browser's plain
+  sans-serif font before, so their text looks a little different now.
+- The visual editor keeps `device` when the car isn't in the registry.
+- Volvo C3's climate temperature is found from `device:`, and half degrees aren't rounded.
+- Charging says "Won't finish in time" or "Charging fault" when that's the case, and charging with the car unlocked at
+  home reads "Charging", with "Unlocked" above it.
+- With every window and a door open, the Polestar layout's Exterior tile names the door.
+- A command that fails says so for every control, and no longer logs an error in the browser.
+- On narrow cards, and on a Polestar 2 at any width, the charging text no longer runs into the cable.
+
+### Changed
+
+- The − and + buttons on the Polestar layout send one command when you stop tapping, not one for each tap.
+- A Polestar 2's picture from behind sits a little higher. If you set your own `overlay.cable_bottom` for one, add 8.1%
+  to it, or set `overlay.back_raise: 0`.
+- Removed the unused labels `aq_sensitive`, `aq_unhealthy`, `aq_very_unhealthy`, `aq_hazardous`, `due_now`,
+  `timer_repeats` and `timer_once`.
+
 ## 1.1.0
 
 ### Added

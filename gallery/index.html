@@ -45,8 +45,43 @@
       this.style.overflow = "hidden";
     }
   });
-  customElements.define("ha-icon", class extends HTMLElement {});
-  customElements.define("ha-switch", class extends HTMLElement {});
+  // Simple stand-ins for Home Assistant's icons and switch, enough to see and use the card. They draw in a shadow root,
+  // as the real ones do: children added while the card's template is being made would upset it.
+  const ICONS = {
+    "mdi:lock-question": '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M10.5 14a1.5 1.5 0 1 1 2.2 1.3c-.5.3-.7.5-.7 1M12 18.4v.1"/>',
+    "mdi:map-marker-distance": '<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h9a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h9"/>',
+    "mdi:pencil-outline": '<path d="M4 20l1-4L16 5l3 3L8 19z"/>',
+    "mdi:steering": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3.5 10.5L10 12M20.5 10.5L14 12M12 14v7"/>',
+    "mdi:car-seat-heater": '<path d="M7 3l3 11h7M7 3a2 2 0 0 0-2 2l3 12h9M13 4c-1 1.5 1 2.500 0 4M17 4c-1 1.5 1 2.500 0 4"/>',
+  };
+  customElements.define("ha-icon", class extends HTMLElement {
+    static observedAttributes = ["icon"];
+    #root = this.attachShadow({ mode: "open" });
+    attributeChangedCallback() {
+      const d = ICONS[this.getAttribute("icon")];
+      this.#root.innerHTML = d
+        ? `<style>:host{display:inline-flex}</style><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)">${d}</svg>`
+        : "";
+    }
+  });
+  customElements.define("ha-switch", class extends HTMLElement {
+    #on = false;
+    #root = this.attachShadow({ mode: "open" });
+    get checked() { return this.#on; }
+    set checked(v) { this.#on = !!v; this.draw(); }
+    connectedCallback() {
+      this.tabIndex = 0;
+      this.setAttribute("role", "switch");
+      this.onclick = () => { this.checked = !this.#on; this.dispatchEvent(new Event("change")); };
+      this.onkeydown = (ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); this.click(); } };
+      this.draw();
+    }
+    draw() {
+      this.setAttribute("aria-checked", String(this.#on));
+      this.style.cssText = `display:inline-block;width:38px;height:22px;border-radius:11px;cursor:pointer;background:${this.#on ? "var(--volvo-accent-color,#f3722c)" : "rgba(127,127,127,.45)"}`;
+      this.#root.innerHTML = `<i style="display:block;width:16px;height:16px;margin:3px;border-radius:50%;background:#fff;transform:translateX(${this.#on ? 16 : 0}px)"></i>`;
+    }
+  });
 </script>
 <script type="module">
 import "../volvo-car-card.js";
@@ -108,33 +143,58 @@ const WINDOWS = ["window_fl", "window_fr", "window_rl", "window_rr"];
 /**
  * A car's entities in a state. `s`:
  *   soc, range, locked (default true), open: [door_fl, window_fr, tailgate, hood, sunroof, ...],
- *   charge: "plugged" | "charging" | "done" | "scheduled" | "error", kw, climate: true, purifying: true,
+ *   charge: "plugged" | "charging" | "done" | "scheduled" | "error", kw, dc: true, climate: true, purifying: true,
+ *   lock: a lock state, mode: "daily" | "long_trip" | "custom", heating: true, cold: a cold battery state, trips: true,
+ *   sync: the schedule's sync_status, pendingTarget, refused: a setting's name, set: { key: [state, attributes] },
  *   outside (°C), weather, driving: true, offline: true, warnings: [tyre_warning, service_warning, ...]
  */
 function carEntities(car, s) {
+  const polestar = car.platform === "polestar";
   const plugged = ["plugged", "charging", "done", "scheduled", "error"].includes(s.charge);
   const open = new Set(s.open ?? []);
   const warnings = new Set(s.warnings ?? []);
   const status = { charging: "charging", done: "done", scheduled: "scheduled", error: "error" }[s.charge] ?? "idle";
   const out = [
-    ["lock", "lock", s.locked === false ? "unlocked" : "locked"],
+    ["lock", "lock", s.lock ?? (s.locked === false ? "unlocked" : "locked")],
     ["sensor", "battery_soc", String(s.soc ?? 82), { unit_of_measurement: "%" }],
     ["sensor", "range_km", String(s.range ?? Math.round(((s.soc ?? 82) / 100) * car.range * 1.1)), { unit_of_measurement: "km" }],
-    ["number", "target_soc", "90", { unit_of_measurement: "%", min: 50, max: 100, step: 5 }],
+    // On a Polestar the limit can't be set in the daily and long trip modes; on a Volvo setting it switches to custom.
+    ["number", "target_soc", polestar && s.mode && s.mode !== "custom" ? "unavailable" : "90",
+      { unit_of_measurement: "%", min: 50, max: 100, step: 5, ...(s.pendingTarget ? { pending_target: s.pendingTarget } : {}) }],
+    ...(s.mode ? [["select", "target_soc_setting_type", s.mode, { options: ["daily", "long_trip", "custom"] }]] : []),
     ["number", "charge_current_limit", "32", { unit_of_measurement: "A", min: 6, max: 32, step: 1 }],
     ["sensor", "charger_connection", plugged ? "connected" : "disconnected"],
     ["sensor", "charging_status", status],
+    ["sensor", "charging_type", s.charge === "charging" ? (s.dc ? "dc" : "ac") : "none"],
     ["sensor", "charging_power", s.charge === "charging" ? String(s.kw ?? 11) : "0", { unit_of_measurement: "kW" }],
-    ["sensor", "time_to_full", s.charge === "charging" ? "45" : "0", { unit_of_measurement: "min" }],
+    ["sensor", "time_to_full", s.charge === "charging" ? "45" : "0", { unit_of_measurement: "min" }, ago(0)],
     ["switch", "charging", s.charge === "charging" ? "on" : "off"],
-    ["switch", "charging_schedule", s.charge === "scheduled" ? "on" : "off"],
-    ["time", "charge_schedule_start", "23:00:00"],
-    ["time", "charge_schedule_end", "06:00:00"],
+    ["switch", polestar ? "charge_timer" : "charging_schedule", s.charge === "scheduled" ? "on" : "off", { sync_status: s.sync ?? "synced" }],
+    ["time", polestar ? "charge_timer_start" : "charge_schedule_start", "23:00:00"],
+    ["time", polestar ? "charge_timer_stop" : "charge_schedule_stop", "06:00:00"],
+    ["sensor", "charging_error", s.refused ? ago(5 * 60e3) : "unknown", s.refused ? { setting: s.refused, error: "car" } : {}],
     ["switch", "climatization", s.climate ? "on" : "off"],
     ["binary_sensor", "climate_active", s.climate ? "on" : "off"],
     ["sensor", "climate_time_remaining", s.climate ? "24" : "0", { unit_of_measurement: "min" }],
     ["switch", "air_purification", s.purifying ? "on" : "off"],
-    ["number", "climate_target_temperature", "21", { unit_of_measurement: "°C", min: 16, max: 28, step: 0.5 }],
+    ["sensor", "climate_action", !s.climate ? "off" : (s.outside ?? 22) < 21 ? "heating" : "cooling"],
+    ...(s.heating
+      ? [
+          ["number", polestar ? "climate_target_temperature" : "climate_temperature", "21", { unit_of_measurement: "°C", min: 16, max: 28, step: 0.5 }],
+          ...["front_left_seat", "front_right_seat", "rear_left_seat", "rear_right_seat", "steering_wheel"].map((k, i) => [
+            "select", polestar ? `climate_${k}` : k, ["level2", "off", "off", "off", "level3"][i],
+            { options: polestar ? (k === "steering_wheel" ? ["unspecified", "off", "level3"] : ["unspecified", "off", "level1", "level2", "level3"]) : ["off", "level1", "level2", "level3"] },
+          ]),
+        ]
+      : []),
+    ["sensor", "cold_battery_status", s.cold ?? "normal"],
+    ...(s.trips && !polestar
+      ? [
+          ["sensor", "trips_this_month", "34"],
+          ["sensor", "distance_this_month", "812", { unit_of_measurement: "km" }],
+          ["sensor", "cabin_air_filter", "good"],
+        ]
+      : []),
     ["sensor", "exterior_temperature", String(s.outside ?? 22), { unit_of_measurement: "°C" }],
     ["sensor", "weather_condition", s.weather ?? "sunny"],
     ["device_tracker", "location", s.driving ? "not_home" : "home", { latitude: -33.86, longitude: 151.21 }],
@@ -167,6 +227,11 @@ function carEntities(car, s) {
   const friendly = {
     tyre_warning: "Tyre warning", service_warning: "Service warning", washer_fluid_warning: "Washer fluid warning",
   };
+  for (const row of out) {
+    const [state, attributes] = s.set?.[row[1]] ?? [];
+    if (state !== undefined) row[2] = state;
+    if (attributes) row[3] = { ...(row[3] ?? {}), ...attributes };
+  }
   for (const row of out) if (friendly[row[1]]) row[3] = { ...(row[3] ?? {}), friendly_name: `${car.name} ${friendly[row[1]]}` };
   return out;
 }
@@ -225,7 +290,17 @@ hass.callService = async (domain, service, data = {}) => {
     else if (["switch", "homeassistant"].includes(domain) && service.startsWith("turn_")) setState(id, service === "turn_on" ? "on" : "off");
     else if (service === "toggle") setState(id, hass.states[id]?.state === "on" ? "off" : "on");
     else if (domain === "number" && service === "set_value") setState(id, String(data.value));
-    else if (service === "set_climate_timer") setState(id, "on", { ready_at: data.ready_at ?? data.time, weekdays: data.weekdays ?? [], repeat: !!data.repeat, empty: false });
+    else if (domain === "select" && service === "select_option") {
+      setState(id, data.option);
+      // Polestar C3 only offers the limit in custom mode.
+      const target = id.replace(/^select\.(.*)_target_soc_setting_type$/, "number.$1_target_soc");
+      if (id.startsWith("select.p2_") && target !== id) setState(target, data.option === "custom" ? "90" : "unavailable");
+    } else if (service === "set_charge_timer") {
+      const m = /^switch\.(.*)_(charging_schedule|charge_timer)$/.exec(id);
+      const key = m[2] === "charge_timer" ? "charge_timer" : "charge_schedule";
+      if (data.start_time) setState(`time.${m[1]}_${key}_start`, data.start_time);
+      if (data.stop_time) setState(`time.${m[1]}_${key}_stop`, data.stop_time);
+    } else if (service === "set_climate_timer" || service === "change_climate_timer") setState(id, "on", { ready_at: data.ready_at ?? data.time, weekdays: data.weekdays ?? [], repeat: !!data.repeat, empty: false });
     else if (service === "delete_climate_timer") setState(id, "unknown", { empty: true, ready_at: undefined });
     // The climate switch also starts the climate, as the car would.
     if (id.endsWith("_climatization")) setState(id.replace(/^switch\.(.*)_climatization$/, "binary_sensor.$1_climate_active"), hass.states[id].state);
@@ -242,6 +317,11 @@ const GALLERY = {
     ["Parked", [
       { name: "Locked", s: {} },
       { name: "Unlocked", s: { locked: false } },
+      { name: "Locking", note: "waiting for the car", s: { lock: "locking" } },
+      { name: "Nothing from the car", note: "every reading unavailable",
+        s: { lock: "unavailable", set: Object.fromEntries(["battery_soc", "range_km", "charger_connection", "charging_status"].map((k) => [k, ["unavailable"]])) } },
+      { name: "This month's trips", s: { trips: true } },
+      { name: "Cold battery", s: { cold: "cold_and_low_soc", soc: 18, outside: -12, weather: "snowy" } },
       { name: "Low battery", note: "12%", s: { soc: 12 } },
       { name: "Classic header", note: "header: classic", s: {}, cfg: { header: "classic" } },
       { name: "No car background", note: "background not set", s: {}, cfg: { background: undefined } },
@@ -255,16 +335,23 @@ const GALLERY = {
     ["Charging", [
       { name: "Plugged in", s: { charge: "plugged" } },
       { name: "Charging, AC", s: { charge: "charging", soc: 64 } },
-      { name: "Charging, DC", s: { charge: "charging", soc: 41, kw: 132 } },
+      { name: "Charging, DC", s: { charge: "charging", soc: 41, kw: 132, dc: true } },
       { name: "Scheduled", note: "23:00 to 06:00", s: { charge: "scheduled" } },
       { name: "Done", s: { charge: "done", soc: 90 } },
+      { name: "Charging, unlocked", s: { charge: "charging", soc: 64, locked: false } },
+      { name: "Charging with a door open", s: { charge: "charging", soc: 64, locked: false, open: ["door_rl"] } },
+      { name: "Won't finish in time", s: { charge: "plugged", set: { charging_status: ["smart_charging_will_not_finish"] } } },
+      { name: "Charging fault", s: { charge: "error" } },
       { name: "Charge panel", note: "tap Charge", s: { charge: "charging", soc: 64 }, after: (c) => tap(c, ".tile") },
+      { name: "Charge limit mode", note: "waiting for the car", s: { charge: "plugged", mode: "daily", pendingTarget: 80, sync: "syncing" }, after: (c) => tap(c, ".tile") },
+      { name: "Changes the car refused", s: { charge: "plugged", refused: "target_soc", sync: "error" }, after: (c) => tap(c, ".tile") },
     ]],
     ["Climate", [
       { name: "Climate on, heating", s: { climate: true, outside: 6, weather: "rainy" } },
       { name: "Climate on, cooling", s: { climate: true, outside: 34, weather: "sunny" } },
       { name: "Air purification", s: { purifying: true } },
       { name: "Climate panel and timers", note: "tap Climate", s: {}, after: (c) => tap(c, ".tile", 1) },
+      { name: "Seat heating and temperature", note: "tap Climate", s: { heating: true, trips: true, climate: true, outside: 6 }, after: (c) => tap(c, ".tile", 1) },
     ]],
     ["Other states", [
       { name: "Driving", s: { driving: true } },
@@ -280,11 +367,15 @@ const GALLERY = {
       { name: "Open", s: { locked: false, open: ["door_fr", "window_fl"] }, cfg: PSL },
       { name: "Climate on", s: { climate: true, outside: 6, weather: "cloudy" }, cfg: PSL },
       { name: "Driving", s: { driving: true }, cfg: PSL },
+      { name: "Every window and a door open", s: { locked: false, open: ["door_fr", ...WINDOWS] }, cfg: PSL },
+      { name: "Lock not saying", s: { lock: "unavailable" }, cfg: PSL },
     ]],
     ["Polestar layout pages", [
       { name: "Exterior", s: { open: ["door_fr"] }, cfg: PSL, after: (c) => c.psOpen?.("exterior") },
       { name: "Climate", s: {}, cfg: PSL, after: (c) => c.psOpen?.("climate") },
       { name: "Charge", s: { charge: "charging", soc: 63 }, cfg: PSL, after: (c) => c.psOpen?.("charge") },
+      { name: "Climate settings", s: { heating: true }, cfg: PSL, after: (c) => c.psOpen?.("climate") },
+      { name: "Charge limit mode", s: { charge: "plugged", mode: "daily", sync: "retrying_car_offline" }, cfg: PSL, after: (c) => c.psOpen?.("charge") },
       { name: "Location", s: {}, cfg: PSL, after: (c) => c.psOpen?.("location") },
       { name: "Car", s: { warnings: ["tyre_warning"] }, cfg: PSL, after: (c) => c.psOpen?.("car") },
     ]],
@@ -292,6 +383,7 @@ const GALLERY = {
       { name: "Parked", s: {} },
       { name: "Open", s: { locked: false, open: ["door_fr", "window_fl"] } },
       { name: "Charging", s: { charge: "charging", soc: 63, range: 450 } },
+      { name: "Charging, DC", s: { charge: "charging", soc: 41, kw: 132, dc: true } },
       { name: "Climate on", s: { climate: true, outside: 6, weather: "rainy" } },
       { name: "Offline", s: { offline: true } },
     ]],
@@ -315,8 +407,6 @@ const SCENES = {
     { car: "p2", s: { charge: "charging", soc: 63, range: 450 }, cfg: PSL },
     { car: "p2", s: { soc: 91, range: 450, locked: false, open: ["door_fr", "window_fl"] }, cfg: APP },
   ],
-  // A new card as it starts out: one XC40, parked.
-  picker: [{ car: "xc40", s: {}, cfg: APP }],
   parked: [{ car: "xc40", s: {}, cfg: APP }],
   "plugged-in": [{ car: "xc40", s: { charge: "plugged" }, cfg: APP }],
   charging: [{ car: "xc40", s: { charge: "charging", soc: 64 }, cfg: APP }],

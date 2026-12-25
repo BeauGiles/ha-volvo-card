@@ -6,16 +6,17 @@
 
 `controls: true` adds the row of buttons from the Volvo Cars app under the car photo, plus two tiles:
 
-Every command the card sends (lock, unlock, climate on and off, remote start and stop, each "…" chip, and on the
+Nearly every command the card sends (lock, unlock, climate on and off, remote start and stop, each "…" chip, and on the
 Polestar layout the bars, their ^ choices, the purifier and the charge schedule switch) asks for a second tap within 4
 seconds: "Tap again to confirm: Unlock". After the second tap the same spot says "Sending: Unlock", then "Sent: Unlock"
 once Home Assistant has taken the command, or "Didn't send: Unlock · car offline" if it refused it, with the reason
 when the integration gives one. "Sent" means the integration accepted it, not that the car has done it. With Polestar
 C3's Last command sensor (`last_command`, found by `device:`), "Sent" turns into "Done: Unlock" once the car reports
-it carried the command out. Sliders and the charge limit steppers are settings, not commands, and
-change straight away.
+it carried the command out. Sliders, the − and + buttons, the charge limit mode, heating levels and the charge
+schedule's times are settings, not commands, and change without a second tap.
 
-- **Lock / unlock** (`lock`).
+- **Lock / unlock** (`lock`). Shows "Locking…" or "Unlocking…" until the car answers, and "Lock jammed" if it says
+  so. While the lock is unavailable the button is greyed out.
 - **Climate** (`start_climatisation` / `stop_climatisation`, or `climatisation` for integrations
   that expose it as a single switch — see [Using Volvo C3](integrations.md#using-volvo-c3-instead-of-the-official-volvo-integration)).
   The official integration has no climate-status entity, so without `climatisation` the card tracks
@@ -33,11 +34,12 @@ change straight away.
   buttons, Polestar C3's Open/Close windows and Open/Close tailgate). A chip whose
   entity is unavailable is left out.
 - **Charge tile**: "Done at 19:58" while charging (needs `charging_time_left`), otherwise
-  "Plugged in" / "Unplugged". Tapping it opens a panel with sliders for `target_soc` /
+  "Plugged in" / "Unplugged", or "Charging fault" / "Won't finish in time". Tapping it opens a panel with sliders for `target_soc` /
   `charge_current_limit`, the charge schedule (`charge_schedule`, with its times from `charge_schedule_start` /
   `charge_schedule_end`) as a switch, and while the cable is in, Start or Stop charging or, when the schedule is on, Override
   charge schedule to charge now (`charging_switch`, the car's Charging switch). With none of these it opens the charging status history. In the Polestar layout,
   that's a bar at the bottom of the Charge page; while charging on a schedule, Override charge schedule is under its ^.
+  See [Charge settings](#charge-settings).
 - **Climate tile**: running / not running / purifying, with the icon and title in the accent color while
   running — matching the fan button's own "on" highlight, not just the text. With `air_purification`, tapping it
   opens a panel with Start/Stop climate and Purify air/Stop purifying, and Purify air leaves the "…" menu. Without
@@ -89,6 +91,26 @@ labels:
 
 Slider bounds (`min`/`max`/`step`) come from each `number.*` entity itself — same as HA's own
 more-info dialog — so there's nothing to configure beyond pointing at the right entity.
+
+### Charge settings
+
+In the Charge tile's panel, and on the Polestar layout's Charge page:
+
+- **Charge limit mode** (`target_soc_mode`): Daily, Long trip or Custom, on cars that have it. On a Polestar the limit
+  can only be changed in Custom, so in the other modes the card says that instead of showing the slider. On a Volvo,
+  changing the limit switches to Custom.
+- **Charge schedule times.** Tap them to change the start and end. With Volvo C3 and Polestar C3 both go to the car in
+  one `set_charge_timer` command; other integrations' two `time.*` entities are set one after the other.
+- **Waiting for car** shows by a charge limit or schedule change until the car confirms it, and **Car refused the
+  change** when it turned one down in the last day (from the `charging_error` sensor and the schedule's
+  `sync_status`).
+
+### Climate settings
+
+In the Climate tile's panel, and on the Polestar layout's Climate page: the temperature
+(`climate_target_temperature`), and a button for each heated seat and the steering wheel (`heat_front_left`,
+`heat_front_right`, `heat_rear_left`, `heat_rear_right`, `heat_steering_wheel`). Tap one to step through Off, 1, 2 and
+3. A Volvo uses changes the next time the climate starts. What the car doesn't have isn't shown.
 
 ### "Scheduled" vs "Done" vs plain idle
 
@@ -144,8 +166,7 @@ entities:
   next_climate_timer: sensor.xc40_abc123_next_climate_timer
 ```
 
-The wording can be changed under `labels`: `climate_timers`, `next_climate_timer`, `timer_repeats`, `timer_once`,
-`timer_pending`, `every_day`, `add_timer`, `new_timer`, `edit_timer`, `ready_at`, `repeat_weekly`, `timer_on`,
+The wording can be changed under `labels`: `climate_timers`, `next_climate_timer`, `timer_pending`, `every_day`, `add_timer`, `new_timer`, `edit_timer`, `ready_at`, `repeat_weekly`, `timer_on`,
 `save`, `delete`, `delete_confirm`, `pick_a_day`, `no_free_slot`, `every`, `am` and `pm`. Day names follow `locale`. On the
 Polestar layout, `climate_info` changes the note under Start and Stop (`{temp}` is the temperature), and `aq_bad`
 and `aq_unknown` the air quality ratings. `outside_air_quality`, `outside_pollen`, `aq_in`, `aq_updated`,

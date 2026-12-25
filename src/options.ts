@@ -24,6 +24,7 @@ export const HIDEABLE = {
   below: {
     maintenance: "Maintenance banner",
     address: "Address",
+    trips: "This month's trips",
   },
 } as const;
 
@@ -86,11 +87,13 @@ export const ENTITY_GROUPS: { title: string; icon: string; roles: [keyof VolvoCa
       ["charging_type", "Charging type (AC or DC)", [s]],
       ["charging_switch", "Start and stop charging", ["switch"]],
       ["target_soc", "Charge limit", ["number", "input_number"]],
+      ["target_soc_mode", "Charge limit mode", ["select"]],
       ["charge_current_limit", "Charge current", ["number", "input_number"]],
       ["charge_schedule", "Charge schedule on or off", ["switch"]],
       ["charge_schedule_start", "Charge schedule start", ["time"]],
       ["charge_schedule_end", "Charge schedule end", ["time"]],
       ["charging_error", "Last charging error", [s]],
+      ["cold_battery", "Cold battery", [s]],
     ],
   },
   {
@@ -135,6 +138,12 @@ export const ENTITY_GROUPS: { title: string; icon: string; roles: [keyof VolvoCa
       ["climate_action", "Heating or cooling", [s]],
       ["climate_time_left", "Climate time left", [s]],
       ["climate_target_temperature", "Climate temperature", ["number"]],
+      ["heat_front_left", "Front left seat heating", ["select"]],
+      ["heat_front_right", "Front right seat heating", ["select"]],
+      ["heat_rear_left", "Rear left seat heating", ["select"]],
+      ["heat_rear_right", "Rear right seat heating", ["select"]],
+      ["heat_steering_wheel", "Steering wheel heating", ["select"]],
+      ["cabin_air_filter", "Cabin air filter", [s]],
       ["next_climate_timer", "Next climate timer", [s]],
       ["air_purification", "Purify air", ["switch"]],
       ["air_quality", "Cabin air quality", [s]],
@@ -192,6 +201,8 @@ export const ENTITY_GROUPS: { title: string; icon: string; roles: [keyof VolvoCa
       ["odometer", "Odometer", [s]],
       ["trip_auto", "Last trip", [s]],
       ["trip_manual", "Trip since reset", [s]],
+      ["trips_this_month", "Trips this month", [s]],
+      ["distance_this_month", "Distance this month", [s]],
       ["avg_speed_auto", "Average speed, last trip", [s]],
       ["avg_speed", "Average speed since reset", [s]],
       ["avg_consumption", "Average consumption", [s]],

@@ -286,7 +286,9 @@ export class VolvoCarCardEditor extends LitElement {
       else c[key] = value as VolvoCardConfig[K];
     };
     // Keep `device:` as written (an entity id is fine) unless a different car was picked.
-    set("device", d.device && d.device === this.deviceId(old.device) ? old.device : d.device);
+    // One the registry doesn't have (its integration is off or still loading) shows as empty, so keep that too.
+    const oldId = this.deviceId(old.device);
+    set("device", (d.device ?? "") === (oldId ?? "") ? old.device : d.device);
     set("name", d.name);
     set("layout", d.layout === "polestar" ? "polestar" : undefined);
     set("header", d.header === "classic" ? undefined : d.header);
