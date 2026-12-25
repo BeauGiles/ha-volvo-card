@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+
+- **Compact layout** (`layout: compact`): one short card for a dashboard that isn't about the car. It shows the battery,
+  the range, the car, and one line with the thing most worth knowing, over a bar with a mark at the charge limit. The
+  picture follows the car: from the side when parked, from behind with the cable in, and from above while driving or
+  with something open. An alarm outlines the whole card in red. See
+  [Compact layout](docs/appearance.md#compact-layout).
+- `tap_action` for the compact layout: open a dashboard page, a link or an entity. It has no controls, so a tap never
+  sends anything to the car.
+- The visual editor offers both.
+
 ## 1.2.0
 
 ### Added

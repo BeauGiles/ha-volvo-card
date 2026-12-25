@@ -20,6 +20,7 @@ const SHOTS = [
   ["xc40", "dark", "assets/screenshot-xc40"],
   ["polestar", "dark", "assets/screenshot-polestar-2"],
   ["overview", "dark", "assets/volvo-card-overview"],
+  ["compact", "dark", "assets/screenshot-compact"],
   ...["light", "dark"].flatMap((t) =>
     ["parked", "plugged-in", "charging"].map((s) => [s, t, `assets/${t}-mode-${s}`]),
   ),

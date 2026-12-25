@@ -35,6 +35,17 @@ import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
 import { ACTIONS, OPEN_WARN_MINUTES, customAction, customItems, isHidden } from "./options";
 import { polestarStyles, polestarExtraStyles } from "./polestar-styles";
+import {
+  compactStyles,
+  CompactBox,
+  CompactTone,
+  COMPACT_LOW_BATTERY,
+  COMPACT_REAR,
+  COMPACT_REAR_POLESTAR,
+  COMPACT_SIDE,
+  COMPACT_TOP,
+  COMPACT_TOP_POLESTAR,
+} from "./compact";
 
 /** How long a climate start may take before it counts as not started, how long after the command comes back the
  *  car gets to report climate running, and how long "Didn't start" stays up. */
@@ -335,13 +346,15 @@ export class VolvoCarCard extends LitElement {
 
   /** Rough height for the masonry view, in rows of 50 px. */
   public getCardSize(): number {
+    if (this.config?.layout === "compact") return 3;
     if (this.config?.layout === "polestar") return 12;
     return this.config?.controls ? 12 : 7;
   }
 
   /** Sections view: full width and as tall as it needs to be; no narrower than the text fits, and no shorter than the
-   *  picture (and the buttons and tiles) at that width. */
-  public getGridOptions(): { columns: number; rows: "auto"; min_columns: number; min_rows: number } {
+   *  picture (and the buttons and tiles) at that width. The compact layout is two rows. */
+  public getGridOptions(): { columns: number; rows: number | "auto"; min_columns: number; min_rows: number } {
+    if (this.config?.layout === "compact") return { columns: 12, rows: 2, min_columns: 6, min_rows: 2 };
     const tall = this.config?.layout === "polestar" || !!this.config?.controls;
     return { columns: 12, rows: "auto", min_columns: 6, min_rows: tall ? 9 : 5 };
   }
@@ -921,6 +934,7 @@ export class VolvoCarCard extends LitElement {
     const offline = this.offlineText(e);
     const connected = kind !== "ice" && isConnected(this.hass, e);
     if (this.config.layout === "polestar") return this.renderPolestar(e, kind, chargeState, connected, allWarnings);
+    if (this.config.layout === "compact") return this.renderCompact(e, kind, chargeState, connected);
     const warnings = this.hides("warnings") ? [] : allWarnings.filter((w) => !w.service);
     const maintenance = this.hides("maintenance") ? [] : allWarnings.filter((w) => w.service);
     const charging = kind !== "ice" && isCharging(this.hass, e);
@@ -2415,7 +2429,6 @@ export class VolvoCarCard extends LitElement {
     const onLoad = () => (this.psLoaded = url);
     const topView = top || /exterior_top/.test(this.config.images?.views?.parked ?? "exterior_top_transparent");
     if (!topView) return html`${placeholder}<img class=${loaded ? "" : "hidden"} src=${url} alt="" @load=${onLoad} />`;
-    const open = new Set(this.psOpenRoles(e));
     const polestar2 = /polestar\s*2\b/i.test(this.model ?? "");
     const drawOpen = polestar2 && this.config.images?.show_openings !== false;
     // Plugged in, a cable runs from the charge port on the left rear wing, as in the Polestar app, fading out
@@ -2439,29 +2452,7 @@ export class VolvoCarCard extends LitElement {
               ? svg`<rect class="ps-plug" x="541" y="325" width="30" height="19" rx="5"></rect>`
               : svg`<rect class="ps-plug" x="545" y="328" width="22" height="13" rx="4"></rect>`}`
         : nothing;
-    // Picture coordinates (nose left). Top edge of the picture is the car's right side.
-    const door = (x: number, len: number, right: boolean) =>
-      svg`<rect class="ps-open" x=${x} y=${right ? 113 : 328} width=${len} height="9" rx="4"
-        transform=${`rotate(${right ? -32 : 32} ${x} ${right ? 117 : 332})`}></rect>`;
-    const win = (x1: number, x2: number, right: boolean) =>
-      svg`<line class="ps-open-line" x1=${x1} x2=${x2} y1=${right ? 136 : 314} y2=${right ? 136 : 314}></line>`;
-    const marks = drawOpen
-      ? svg`
-          ${open.has("door_fl") ? door(318, 100, false) : nothing}
-          ${open.has("door_fr") ? door(318, 100, true) : nothing}
-          ${open.has("door_rl") ? door(425, 95, false) : nothing}
-          ${open.has("door_rr") ? door(425, 95, true) : nothing}
-          ${open.has("window_fl") ? win(330, 410, false) : nothing}
-          ${open.has("window_fr") ? win(330, 410, true) : nothing}
-          ${open.has("window_rl") ? win(435, 505, false) : nothing}
-          ${open.has("window_rr") ? win(435, 505, true) : nothing}
-          ${open.has("tailgate")
-            ? svg`<path class="ps-open-area" d="M 540 151 L 612 149 Q 657 152 659 225 Q 657 298 612 301 L 540 299 Q 533 225 540 151 Z"></path>`
-            : nothing}
-          ${open.has("hood")
-            ? svg`<path class="ps-open-area" d="M 268 141 Q 248 225 268 309 L 168 312 Q 122 302 126 225 Q 122 148 168 138 Z"></path>`
-            : nothing}`
-      : nothing;
+    const marks = drawOpen ? this.psOpenMarks(e) : nothing;
     // Turned a quarter clockwise: (x, y) -> (450 - y, x), so the nose points up and the car's left is on the left.
     return html`${placeholder}<svg
         class=${loaded ? "" : "hidden"}
@@ -2475,6 +2466,32 @@ export class VolvoCarCard extends LitElement {
           ${cable}${marks}
         </g>
       </svg>`;
+  }
+
+  /** What's open on a Polestar 2, drawn for Polestar's overhead picture at 800 × 450 (see renderPsCar). */
+  private psOpenMarks(e: VolvoCardEntities): TemplateResult {
+    const open = new Set(this.psOpenRoles(e));
+    // Picture coordinates (nose left). Top edge of the picture is the car's right side.
+    const door = (x: number, len: number, right: boolean) =>
+      svg`<rect class="ps-open" x=${x} y=${right ? 113 : 328} width=${len} height="9" rx="4"
+        transform=${`rotate(${right ? -32 : 32} ${x} ${right ? 117 : 332})`}></rect>`;
+    const win = (x1: number, x2: number, right: boolean) =>
+      svg`<line class="ps-open-line" x1=${x1} x2=${x2} y1=${right ? 136 : 314} y2=${right ? 136 : 314}></line>`;
+    return svg`
+          ${open.has("door_fl") ? door(318, 100, false) : nothing}
+          ${open.has("door_fr") ? door(318, 100, true) : nothing}
+          ${open.has("door_rl") ? door(425, 95, false) : nothing}
+          ${open.has("door_rr") ? door(425, 95, true) : nothing}
+          ${open.has("window_fl") ? win(330, 410, false) : nothing}
+          ${open.has("window_fr") ? win(330, 410, true) : nothing}
+          ${open.has("window_rl") ? win(435, 505, false) : nothing}
+          ${open.has("window_rr") ? win(435, 505, true) : nothing}
+          ${open.has("tailgate")
+            ? svg`<path class="ps-open-area" d="M 540 151 L 612 149 Q 657 152 659 225 Q 657 298 612 301 L 540 299 Q 533 225 540 151 Z"></path>`
+            : nothing}
+          ${open.has("hood")
+            ? svg`<path class="ps-open-area" d="M 268 141 Q 248 225 268 309 L 168 312 Q 122 302 126 225 Q 122 148 168 138 Z"></path>`
+            : nothing}`;
   }
 
   /** The line under the car's name: what it's doing, the way the app says it. */
@@ -2617,6 +2634,198 @@ export class VolvoCarCard extends LitElement {
     this.psWindows = false;
     this.psDialog = null;
     this.psPage = page;
+  }
+
+  /** The compact layout's one line: the first of these that's so. Something urgent, then what stops the readings being
+   *  trusted, then what wants a look, then what the car is doing, and "Locked" when there's nothing else to say. */
+  private compactStatus(e: VolvoCardEntities, kind: VehicleKind, chargeState: ChargeState, connected: boolean): { text: string; tone: CompactTone } {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const urgent = this.hides("warnings")
+      ? undefined
+      : (e.warnings ?? []).find(
+          (id) =>
+            warningActive(this.hass, id) &&
+            ["alarm_triggered", "battery_thermal_event"].includes(this.hass.entities?.[id]?.translation_key ?? ""),
+        );
+    if (urgent) return { text: warningName(this.hass, urgent), tone: "bad" };
+    const offline = this.offlineText(e);
+    if (offline) return { text: offline, tone: "" };
+    // The charge port is open while the cable is in.
+    const open = this.hides("openings") ? "" : this.openingsText(e, 1, new Set(connected ? [e.charge_port] : []));
+    if (open) return { text: open, tone: "warn" };
+    // The lock is the driver's business while the car is in use.
+    if (this.isDriving()) return { text: L("driving"), tone: "" };
+    const lock = lockState(this.hass, e.lock);
+    if (lock === "unlocked" || lock === "jammed") return { text: L(lock), tone: "warn" };
+    if (lock === "locking" || lock === "unlocking") return { text: L(lock), tone: "" };
+    const problem = chargeNote(this.hass, e, kind);
+    if (problem) return { text: L(problem), tone: "warn" };
+    if (chargeState === "charging") return { text: this.compactChargeText(connected, kind), tone: "charge" };
+    const climate = this.climatePhase(e);
+    if (climate === "failed") return { text: L("climate_failed_warning"), tone: "warn" };
+    if (climate === "starting") return { text: L("climate_is_starting"), tone: "climate" };
+    if (climate === "on") {
+      const left = this.timeLeftText(e.climate_time_left);
+      return { text: left ? `${L("climate_on")} · ${left}` : L("climate_on"), tone: "climate" };
+    }
+    if (this.isPurifying(e)) return { text: L("purifying"), tone: "climate" };
+    if (chargeState === "scheduled") return { text: this.scheduleStartText() ?? L("scheduled"), tone: "" };
+    if (chargeState === "paused") return { text: L("paused"), tone: "" };
+    if (chargeState === "done") return { text: L("charging_done"), tone: "" };
+    if (connected) return { text: L("charge_plugged_in"), tone: "" };
+    if (lock === "locked") return { text: L("locked"), tone: "quiet" };
+    return { text: e.lock ? L("lock_unknown") : "", tone: "quiet" };
+  }
+
+  /** "90% at 04:10" while charging to a limit, "Done at 04:10" without one, or the time left, as `charge_time` asks. */
+  private compactChargeText(connected: boolean, kind: VehicleKind): string {
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const target = this.chargeTarget(connected, kind);
+    const at = this.chargeDoneAt();
+    const want = this.config.charge_time ?? "both";
+    if (want !== "none" && want !== "left" && target !== null && at) return `${target}% ${L("at")} ${at}`;
+    return this.chargeTimeText() ?? L("charging");
+  }
+
+  /** The compact layout's car, in a 175 × 114 drawing: from above in use or with something open, from behind while
+   *  plugged in, else from the side. */
+  private renderCompactCar(e: VolvoCardEntities, connected: boolean): TemplateResult | typeof nothing {
+    const picture = (url: string, box: CompactBox) => svg`<image href=${url} x=${box.x} y=${box.y} width=${box.width} height=${box.height}
+      transform=${box.turned ? `rotate(-90 ${box.x + box.width / 2} ${box.y + box.height / 2})` : "rotate(0)"}></image>`;
+    const draw = (inner: unknown) => html`<svg class="c-pic" viewBox="0 0 175 114" aria-hidden="true">${inner}</svg>`;
+    const lanes = this.isDriving() ? svg`<path class="c-lane" d="M 14 14 H 175 M 14 94 H 175"></path>` : nothing;
+
+    // Shown from above only for what's worth saying: the charge port is open while the cable is in.
+    const open = this.psOpenRoles(e).some((role) => role !== "charge_port" || !connected);
+    const layers = open ? this.openingLayers(false) : undefined;
+    const drawn = open && this.drawsOpenings();
+    if (layers) {
+      const marks = this.compactDoorMarks(e);
+      return draw(svg`${lanes}${[...(marks ? [marks] : []), ...layers].reverse().map((u) => picture(u, COMPACT_TOP))}`);
+    }
+    if (drawn || (this.isDriving() && this.drawsCar())) {
+      const { x, y, width } = COMPACT_TOP_POLESTAR;
+      return draw(svg`${lanes}${picture(this.topPicture()!, COMPACT_TOP_POLESTAR)}
+        ${drawn ? svg`<g transform=${`translate(${x} ${y}) scale(${width / 800})`}>${this.psOpenMarks(e)}</g>` : nothing}`);
+    }
+    if (this.isDriving()) {
+      const top = resolveImage(this.hass, this.carImagesEntity, "top_view_complete_default");
+      if (top) return draw(svg`${lanes}${picture(top, COMPACT_TOP)}`);
+    }
+
+    const view = connected ? "exterior_back" : "exterior_side_left";
+    const images = this.config.images ?? {};
+    const src =
+      resolveImage(this.hass, images[view], view) || resolveImage(this.hass, this.carImagesEntity, view) || images.fallback;
+    if (!src) return nothing;
+    if (!connected) return draw(picture(src, COMPACT_SIDE));
+    const polestar = /polestar/i.test(this.model ?? "");
+    // The plug and the start of the cable, fading out: enough to say it's plugged in.
+    return draw(svg`<defs>
+        <linearGradient id="c-lead" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="74">
+          <stop offset="0" stop-color="#8a7a6c"></stop>
+          <stop offset="1" stop-color="#8a7a6c" stop-opacity="0"></stop>
+        </linearGradient>
+      </defs>
+      ${picture(src, polestar ? COMPACT_REAR_POLESTAR : COMPACT_REAR)}
+      <g fill="none" stroke-linecap="round">
+        <path stroke="url(#c-lead)" stroke-width="1.8" d="M 78 47 C 70 47 70 56 70 74"></path>
+        <path stroke="#6b6f76" stroke-width="4" d=${`M 77 47 L ${polestar ? 84 : 86} 46`}></path>
+      </g>`);
+  }
+
+  /** Volvo's open doors are hard to make out this small, so an XC40 / EX40 gets a line along each, in the accent
+   *  colour, on the same 1248 × 2687 canvas as the pictures. Other models' doors are in other places. */
+  private compactDoorMarks(e: VolvoCardEntities): string | undefined {
+    if (!/\b(xc|ex)40\b/i.test(this.model ?? "")) return undefined;
+    const isOpen = (id?: string) => !!id && getState(this.hass, id) === "on";
+    const line = (y: number, right: boolean) => {
+      const x = (n: number) => (right ? 1248 - n : n);
+      return `M ${x(239)} ${y} L ${x(78)} ${y + 339}`;
+    };
+    const d = [
+      isOpen(e.door_fl) && line(1102, false),
+      isOpen(e.door_fr) && line(1102, true),
+      isOpen(e.door_rl) && line(1590, false),
+      isOpen(e.door_rr) && line(1590, true),
+    ].filter(Boolean);
+    if (!d.length) return undefined;
+    const own = this.accentColor();
+    const accent = own.includes("var(") ? VOLVO_ORANGE : own;
+    return `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="2687" viewBox="0 0 1248 2687"><path d="${d.join(" ")}" fill="none" stroke="${accent}" stroke-width="45" stroke-linecap="round"/></svg>`,
+    )}`;
+  }
+
+  /** `layout: compact`: one short card for a dashboard that isn't about the car. The level, the range, the car, and
+   *  the one thing worth saying about it. It has no controls, so a stray tap can't do anything to the car. */
+  private renderCompact(e: VolvoCardEntities, kind: VehicleKind, chargeState: ChargeState, connected: boolean): TemplateResult {
+    const isDark = this.hass.themes?.darkMode ?? true;
+    const background = this.effectiveBackground(isDark);
+    const light = (background ? VolvoCarCard.isLightHexColor(background) : null) ?? !isDark;
+    const style =
+      (background ? `background:${background};` : "") +
+      `--volvo-accent-color:${this.accentColor()};` +
+      (this.config.fontFamily ? `--volvo-font-family:${this.config.fontFamily};` : "");
+
+    // A petrol or diesel car's level is its fuel, when it says; every other car's is the battery.
+    const ice = kind === "ice";
+    const amount = numState(this.hass, e.fuel_amount);
+    const level = ice
+      ? (numState(this.hass, e.fuel_level) ??
+        (amount !== undefined && e.fuel_tank_capacity_l ? (amount / e.fuel_tank_capacity_l) * 100 : undefined))
+      : numState(this.hass, e.battery);
+    const rangeId = ice ? e.distance_to_empty_tank : e.distance_to_empty_battery;
+    const levelText = level === undefined ? NO_VALUE : `${round(level)}%`;
+    const rangeText = `${this.intOrDash(numState(this.hass, rangeId))} ${distanceUnit(this.hass, rangeId)}`;
+
+    const { text, tone } = this.compactStatus(e, kind, chargeState, connected);
+    const offline = tone !== "bad" && !!this.offlineText(e);
+    const target = this.hides("charge_target") ? null : this.chargeTarget(connected, kind);
+    const low = Number(this.config.low_battery_warning ?? COMPACT_LOW_BATTERY);
+    const fill = chargeState === "charging" ? "charge" : level !== undefined && !connected && low > 0 && level <= low ? "warn" : "";
+
+    const action = this.config.tap_action?.action ?? "more-info";
+    const tappable = action !== "none";
+    const spoken = [this.config.name ?? this.model, levelText, rangeText, text].filter(Boolean).join(", ");
+    return html`
+      <ha-card
+        class="compact ${light ? "light" : ""} ${tone === "bad" ? "bad" : ""} ${offline ? "offline" : ""} ${tappable ? "tappable" : ""}"
+        style=${style}
+        role=${!tappable ? "group" : action === "more-info" ? "button" : "link"}
+        tabindex=${tappable ? "0" : nothing}
+        aria-label=${spoken}
+        @click=${tappable ? () => this.compactTap(ice ? (e.fuel_level ?? e.fuel_amount ?? rangeId) : e.battery) : nothing}
+        @keydown=${tappable ? this.keyTap : nothing}
+      >
+        ${this.renderCompactCar(e, connected)}
+        <div class="c-info">
+          ${this.config.name ? html`<div class="c-name">${this.config.name}</div>` : nothing}
+          <div class="c-level">${levelText}<span class="c-range">${rangeText}</span></div>
+          <div class="c-status ${tone}">${text}</div>
+        </div>
+        ${level === undefined
+          ? nothing
+          : html`<div class="c-bar">
+              <div class="c-fill ${fill}" style=${`width:${Math.max(0, Math.min(100, level))}%`}></div>
+              ${target !== null ? html`<div class="c-target" style=${`left:${target}%`}></div>` : nothing}
+            </div>`}
+      </ha-card>
+    `;
+  }
+
+  /** Runs `tap_action`, by default the history of the level. */
+  private compactTap(levelEntity: string | undefined): void {
+    const tap = this.config.tap_action;
+    if (tap?.action === "navigate") {
+      if (!tap.navigation_path) return;
+      history.pushState(null, "", tap.navigation_path);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    } else if (tap?.action === "url") {
+      if (tap.url_path) window.open(tap.url_path, "_blank", "noopener");
+    } else {
+      this.moreInfo(tap?.entity ?? levelEntity);
+    }
   }
 
   private renderPolestar(
@@ -4144,7 +4353,7 @@ export class VolvoCarCard extends LitElement {
       <path class="cable-rib" d="M 326 -12 V 32 M 332 12.5 H 337"></path>`;
   }
 
-  static styles = [polestarStyles, polestarExtraStyles, css`
+  static styles = [polestarStyles, polestarExtraStyles, compactStyles, css`
     :host {
       --volvo-accent-color: #fb6608;
     }
