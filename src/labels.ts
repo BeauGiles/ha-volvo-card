@@ -5,7 +5,9 @@ type TextLabels = Omit<Required<VolvoCardLabels>, "minutes">;
 export const DEFAULT_LABELS: TextLabels = {
   unlocked: "Unlocked",
   locked: "Locked",
+  lock_unknown: "Lock unknown",
   scheduled: "Scheduled",
+  paused: "Charging paused",
   charging: "Charging",
   lock: "Lock",
   unlock: "Unlock",

@@ -96,8 +96,8 @@ The Polestar C3 integration (domain `polestar`) talks to the same backend, so th
 - **Polestar orange by default.** With `model` set to any Polestar (`Polestar 2`, `Polestar 3`, `Polestar 4`,
   `Polestar 5`, or `P2` and so on), the accent is Polestar's orange `#fe7c0c` without setting `accentColor`.
   Polestar doesn't report a paint colour, so `accentColor: car` has no effect.
-- **Charging states.** Polestar's detailed charging status is understood: paused or scheduled sessions show
-  **Scheduled**, "Charge level good to go" shows **Done**, and discharging to a home or devices (V2H, V2L)
+- **Charging states.** Polestar's detailed charging status is understood: paused sessions show **Charging paused**, scheduled
+  ones **Scheduled**, "Charge level good to go" shows **Done**, and discharging to a home or devices (V2H, V2L)
   doesn't count as charging.
 
 Entity IDs depend on when the car was added, so check **Developer Tools → States**. The usual mapping:

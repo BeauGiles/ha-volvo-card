@@ -126,7 +126,7 @@ These show up by themselves with `device:`; with a hand-written config, set the 
   right" (the warning sensor's per-light attributes; past two it adds "+2").
 - **When the service is due.** The service warning reads "Maintenance due · 12 days · 800 km" (`days_to_service`,
   `distance_to_service`), or "Maintenance overdue" once either has run out. In the Volvo layout it's a banner under the
-  button bar, like the Volvo app's; × hides it until the warning changes, and tapping it opens the warning.
+  button bar, like the Volvo app's; × hides it until the service becomes overdue or is done (in that browser, also after a restart), and tapping it opens the warning.
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
   hours, the badge says "Charging change failed" (`charging_error`).
 - **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken

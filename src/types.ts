@@ -222,7 +222,11 @@ export interface VolvoCardOverlay {
 export interface VolvoCardLabels {
   unlocked?: string;
   locked?: string;
+  /** The lock is unavailable or unknown, so the card can't say which it is. */
+  lock_unknown?: string;
   scheduled?: string;
+  /** Plugged in with charging paused. */
+  paused?: string;
   charging?: string;
   lock?: string;
   unlock?: string;
@@ -512,6 +516,6 @@ export interface VolvoCardConfig {
   locale?: string;
 }
 
-export type ChargeState = "idle" | "scheduled" | "charging" | "done";
+export type ChargeState = "idle" | "scheduled" | "paused" | "charging" | "done";
 export type VehicleKind = "hybrid" | "bev" | "ice" | "unknown";
-export type StatusKey = "unlocked" | "locked" | "scheduled" | "charging" | "";
+export type StatusKey = "unlocked" | "locked" | "lock_unknown" | "scheduled" | "paused" | "charging" | "";
