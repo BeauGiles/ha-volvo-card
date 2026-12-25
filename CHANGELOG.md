@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 ### Added
 
@@ -12,12 +12,14 @@ All in the visual editor:
   battery is low and the car isn't plugged in (`low_battery_warning`).
 - **Your own buttons and readings** from any entities (`custom_buttons`, `custom_readings`).
 - A picker for every entity, showing what the card found by itself.
+- The climate animation can be set to heating or cooling (`images.climate_effect`).
 - Colour pickers for the background and accent, and sliders for the cable and charge port.
 
 ### Changed
 
 - In a Sections dashboard the card has a smallest size, so it can't be squeezed until it's cut off.
 - With both charging times shown, the Polestar layout's Charge page also says the time left.
+- The card redraws only when something it shows changes, instead of on every change in Home Assistant.
 
 ### Fixed
 
@@ -37,10 +39,6 @@ All in the visual editor:
 - The charging power no longer starts its own line with a dot.
 - Tapping the fuel level opens its history on cars with a fuel level sensor.
 - The Charge and Climate tiles, the maintenance banner and the Polestar layout's name work from the keyboard.
-
-### Changed
-
-- The card redraws only when something it shows changes, instead of on every change in Home Assistant.
 
 ## 1.0.3
 

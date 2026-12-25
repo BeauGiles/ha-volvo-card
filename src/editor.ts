@@ -29,6 +29,7 @@ interface FormData {
   view_plugged_in?: string;
   view_driving?: string;
   view_climate?: string;
+  climate_effect?: "auto" | "heating" | "cooling";
   show_openings?: boolean;
   fallback?: string;
   charge_time?: "both" | "left" | "done" | "none";
@@ -126,11 +127,13 @@ const LABELS: Record<string, string> = {
   view_plugged_in: "Plugged in",
   view_driving: "Driving",
   view_climate: "Climate running",
+  climate_effect: "Climate animation",
   show_openings: "Show open doors and windows on the overhead view",
   fallback: "Fallback picture URL",
 };
 
 const HELPERS: Record<string, string> = {
+  climate_effect: "Automatic follows what the car is doing.",
   shown_actions: "Unticked commands are gone from the … menu and from the Polestar layout's pages.",
   open_warn_minutes: "Doors, the boot and the bonnet warn at once while the car is locked.",
   custom_buttons: "Buttons, scripts, scenes and switches ask for a second tap. Anything else, such as a select, opens.",
@@ -267,6 +270,7 @@ export class VolvoCarCardEditor extends LitElement {
       view_plugged_in: views.plugged_in,
       view_driving: views.driving,
       view_climate: views.climate,
+      climate_effect: c.images?.climate_effect ?? "auto",
       show_openings: c.images?.show_openings ?? true,
       fallback: c.images?.fallback,
     };
@@ -319,6 +323,8 @@ export class VolvoCarCardEditor extends LitElement {
     }
     if (Object.keys(views).length) images.views = views;
     else delete images.views;
+    if (d.climate_effect === "heating" || d.climate_effect === "cooling") images.climate_effect = d.climate_effect;
+    else delete images.climate_effect;
     if (d.show_openings === false) images.show_openings = false;
     else delete images.show_openings;
     if (d.fallback) images.fallback = d.fallback;
@@ -540,6 +546,10 @@ export class VolvoCarCardEditor extends LitElement {
           { name: "view_plugged_in", selector: picker() },
           { name: "view_driving", selector: picker() },
           { name: "view_climate", selector: picker([{ value: "app", label: "app (Volvo app animation)" }]) },
+          // Only the app's animation has a heating and a cooling version.
+          ...(d.view_climate === "app"
+            ? [{ name: "climate_effect", selector: select([["auto", "Automatic"], ["heating", "Heating"], ["cooling", "Cooling"]]) }]
+            : []),
           { name: "show_openings", selector: { boolean: {} } },
           { name: "fallback", selector: { text: {} } },
           { name: "model", selector: { text: {} } },
