@@ -101,8 +101,8 @@ export function isCharging(hass: HomeAssistant, entities: VolvoCardEntities): bo
  * a pending schedule, so they're read from the entity's own text rather than
  * folded into "scheduled". Polestar C3 adds "charge_level_is_good_to_go" (read
  * as done) and discharging to a home or devices, or an error (read as idle:
- * plugged in, nothing pending). A status that is missing, unavailable or unknown is idle too: nothing says a
- * schedule is waiting.
+ * plugged in, nothing pending). A paused session is its own state, and a status sensor with nothing
+ * to say (unknown, unavailable) is idle: plugged in is all the card knows then.
  */
 export function deriveChargeState(
   hass: HomeAssistant,
@@ -113,7 +113,8 @@ export function deriveChargeState(
   if (!isConnected(hass, entities)) return "idle";
   if (isCharging(hass, entities)) return "charging";
   const s = (getState(hass, entities.charging_status) || "").toLowerCase();
-  if (!s || s === "unavailable" || s === "unknown") return "idle";
+  if (entities.charging_status && (!s || s === "unknown" || s === "unavailable")) return "idle";
+  if (/paused/.test(s)) return "paused";
   if (/schedul/.test(s)) return "scheduled"; // "scheduled charging will complete" is still pending
   if (/\bdone\b|complete|finished|good_to_go/.test(s)) return "done";
   if (/\bidle\b|discharg|error|fault/.test(s)) return "idle";
@@ -167,9 +168,11 @@ export function statusKey(
   chargeState: ChargeState,
   kind: VehicleKind
 ): StatusKey {
-  const isLocked = lockState(hass, entities.lock) === "locked";
+  const lock = lockState(hass, entities.lock);
+  const isLocked = lock === "locked";
   const note = lockNote(hass, entities);
-  if (kind === "ice") return note ?? (isLocked ? "locked" : "");
+  const unknown = entities.lock && lock === "unknown" ? "lock_unknown" : "";
+  if (kind === "ice") return note ?? (isLocked ? "locked" : unknown);
 
   // The power reading follows the status, so while charging it says so; the card puts the lock on the line above.
   if (chargeState === "charging") return "charging";
@@ -181,7 +184,8 @@ export function statusKey(
   if (chargeState === "scheduled") {
     return isFullyCharged && isLocked ? "locked" : "scheduled";
   }
-  return isLocked ? "locked" : "";
+  if (chargeState === "paused") return "paused";
+  return isLocked ? "locked" : unknown;
 }
 
 /** Engine status entities say "on" (the official Volvo integration) or "running"/"starting"

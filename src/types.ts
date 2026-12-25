@@ -21,6 +21,8 @@ export interface HomeAssistant {
   themes?: {
     darkMode: boolean;
   };
+  /** The state as Home Assistant shows it, translated and with its unit. */
+  formatEntityState?(stateObj: unknown): string;
   callService(domain: string, service: string, serviceData?: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -240,16 +242,21 @@ export interface VolvoCardOverlay {
 export interface VolvoCardLabels {
   unlocked?: string;
   locked?: string;
+  /** The lock is unavailable or unknown, so the card can't say which it is. */
+  lock_unknown?: string;
   scheduled?: string;
+  /** The warning when the battery is low and the car isn't plugged in. */
+  low_battery?: string;
+  /** Plugged in with charging paused. */
+  paused?: string;
   charging?: string;
   lock?: string;
   unlock?: string;
   climate?: string;
-  /** The lock while the car hasn't answered yet, jammed, or not saying. */
+  /** The lock while the car hasn't answered yet, or jammed. */
   locking?: string;
   unlocking?: string;
   jammed?: string;
-  lock_unknown?: string;
   /** Header sub-labels and the charging-time suffix. */
   electric?: string;
   fuel?: string;
@@ -506,6 +513,14 @@ export interface VolvoCardLabels {
   pollen_very_high?: string;
 }
 
+/** One of your own buttons or readings (`custom_buttons`, `custom_readings`). */
+export interface VolvoCustomItem {
+  entity: string;
+  /** Defaults to the entity's own name and icon. */
+  name?: string;
+  icon?: string;
+}
+
 export interface VolvoCardConfig {
   type: string;
   name?: string;
@@ -567,14 +582,35 @@ export interface VolvoCardConfig {
   show_actions?: boolean;
   /** Show the car's climate timers (one row per timer, with an on/off switch) when it has any. Defaults to true. */
   show_climate_timers?: boolean;
-  /** Volvo C3: show this month's trips and distance under the address. Defaults to true. */
-  show_trips?: boolean;
+  /** Parts to leave out: the names in HIDEABLE and ACTIONS (options.ts), e.g. ["button_engine", "honk", "address"]. */
+  hide?: string[];
+  /** While charging, show the time left, the time it'll be done, both (default) or neither. */
+  charge_time?: "both" | "left" | "done" | "none";
+  /** Show the charging power, and AC or DC. Defaults to true. */
+  show_power?: boolean;
+  /** Minutes a door, window or flap can stay open before it's a warning. Defaults to 10. */
+  open_warn_minutes?: number;
+  /** Warn when the battery is at or below this % and the car isn't plugged in. Unset or 0: never. */
+  low_battery_warning?: number;
+  /** Your own buttons and readings, from any entities, under the card's own. */
+  custom_buttons?: (string | VolvoCustomItem)[];
+  custom_readings?: (string | VolvoCustomItem)[];
   /** Locale for plural forms and the clock in the Charge tile. Defaults to the HA user language. */
   locale?: string;
 }
 
-export type ChargeState = "idle" | "scheduled" | "charging" | "done";
+export type ChargeState = "idle" | "scheduled" | "paused" | "charging" | "done";
 export type VehicleKind = "hybrid" | "bev" | "ice" | "unknown";
 export type ChargeNote = "charge_fault" | "charge_wont_finish";
 export type LockState = "locked" | "unlocked" | "locking" | "unlocking" | "jammed" | "unknown";
-export type StatusKey = "unlocked" | "locked" | "locking" | "unlocking" | "jammed" | "scheduled" | "charging" | "";
+export type StatusKey =
+  | "unlocked"
+  | "locked"
+  | "locking"
+  | "unlocking"
+  | "jammed"
+  | "lock_unknown"
+  | "scheduled"
+  | "paused"
+  | "charging"
+  | "";

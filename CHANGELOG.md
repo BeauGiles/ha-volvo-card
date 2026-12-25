@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 ### Added
 
@@ -9,40 +9,75 @@
 - **Charge schedule times you can change.** Tap them for an editor with a start and an end.
 - **Charge limit mode**: Daily, Long trip or Custom, on cars that have it. When the car sets the limit itself, the
   card says so instead of just leaving the slider out.
-- **"Waiting for car" and "Car refused the change"** by the charge limit, charge current and charge schedule.
+- **"Waiting for car" and "Car refused the change"** by the charge limit and the charge schedule. The charge current
+  shows a refusal too.
 - **Cold battery warning**, when the battery is or may get cold.
-- Volvo C3 only: **this month's trips and distance** under the address (`show_trips: false` hides it), the **cabin air
+- Volvo C3 only: **this month's trips and distance** under the address (`hide: [trips]` leaves it out), the **cabin air
   filter**'s condition, and Volvo's own **charging cable on the car from above**, with the charge flap open and a green
   glow while charging.
 - The lock shows "Locking…", "Unlocking…" and "Lock jammed".
+- The visual editor has a picker for each of the new entities.
 
 ### Fixed
 
-- A lock that's unavailable or unknown no longer shows as "Unlocked".
-- A missing battery level, range or fuel level shows a dash instead of 0.
-- The charge limit and charge current follow the car again after you change them on the card.
-- Dismissing one car's maintenance banner no longer brings back another car's.
-- The visual editor keeps "Custom" for the background and accent while you pick a colour, and keeps `device` when the
-  car isn't in the registry.
 - `images.exterior_side_left` and `images.exterior_back` work without `views.driving` and `views.climate`.
 - The built-in Hedvig Letters Sans font loads. Cards without Volvo Novum or a `fontFamily` showed the browser's plain
   sans-serif font before, so their text looks a little different now.
+- The visual editor keeps `device` when the car isn't in the registry.
 - Volvo C3's climate temperature is found from `device:`, and half degrees aren't rounded.
-- Charging says "Won't finish in time" or "Charging fault" when that's the case, an unavailable charging status no
-  longer reads "Scheduled", and charging with the car unlocked at home reads "Charging", with "Unlocked" above it.
+- Charging says "Won't finish in time" or "Charging fault" when that's the case, and charging with the car unlocked at
+  home reads "Charging", with "Unlocked" above it.
 - With every window and a door open, the Polestar layout's Exterior tile names the door.
 - A command that fails says so for every control, and no longer logs an error in the browser.
 - On narrow cards, and on a Polestar 2 at any width, the charging text no longer runs into the cable.
 
 ### Changed
 
-- The Charge and Climate tiles, the maintenance banner and the Polestar layout's name box work from the keyboard.
-- The card redraws only when something it shows changes, and tells dashboards its real height.
 - The − and + buttons on the Polestar layout send one command when you stop tapping, not one for each tap.
 - A Polestar 2's picture from behind sits a little higher. If you set your own `overlay.cable_bottom` for one, add 8.1%
   to it, or set `overlay.back_raise: 0`.
 - Removed the unused labels `aq_sensitive`, `aq_unhealthy`, `aq_very_unhealthy`, `aq_hazardous`, `due_now`,
   `timer_repeats` and `timer_once`.
+
+## 1.1.0
+
+### Added
+
+All in the visual editor:
+
+- **What's shown:** each button, command, tile, chip, the maintenance banner and the address can be turned off (`hide`).
+- **Charging:** show the time left, the finish time, both or neither (`charge_time`), and the power or not (`show_power`).
+- **Alerts:** how long something can stay open before it's a warning (`open_warn_minutes`), and a warning when the
+  battery is low and the car isn't plugged in (`low_battery_warning`).
+- **Your own buttons and readings** from any entities (`custom_buttons`, `custom_readings`).
+- A picker for every entity, showing what the card found by itself.
+- The climate animation can be set to heating or cooling (`images.climate_effect`).
+- Colour pickers for the background and accent, and sliders for the cable and charge port.
+
+### Changed
+
+- In a Sections dashboard the card has a smallest size, so it can't be squeezed until it's cut off.
+- With both charging times shown, the Polestar layout's Charge page also says the time left.
+- The card redraws only when something it shows changes, instead of on every change in Home Assistant.
+
+### Fixed
+
+- The charging time left counts down between the car's updates, so it agrees with "Done at". It used to repeat the
+  sensor's last value, which can be up to an hour old.
+- "Done at" and the time left are hidden once that time has passed, until the car sends a new estimate.
+- A lock that's unavailable or unknown says "Lock unknown" instead of "Unlocked".
+- A battery level or range the car hasn't given shows as a dash instead of 0.
+- The visual editor's Custom background and accent colour can be picked; they used to snap back to the default.
+- The charge limit and current follow the car again after you've moved the slider, and go back, saying so, when the
+  change can't be sent.
+- Plugged in and not charging, the Charge panel (Polestar layout: the Charge page) offers "Start charging".
+- Dismissing the maintenance banner on one car no longer brings back another's, and it stays dismissed when Home
+  Assistant restarts. It comes back when the service becomes overdue, or for the next service.
+- A service warning without days or distance to go says "Maintenance due", not "Maintenance overdue".
+- A paused charge says "Charging paused", and an unknown charging status "Plugged in", instead of "Scheduled".
+- The charging power no longer starts its own line with a dot.
+- Tapping the fuel level opens its history on cars with a fuel level sensor.
+- The Charge and Climate tiles, the maintenance banner and the Polestar layout's name work from the keyboard.
 
 ## 1.0.3
 

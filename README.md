@@ -46,7 +46,8 @@ see [Using the official Volvo integration](docs/official-volvo-integration.md). 
 - **Offline.** "Car offline · seen 2 h ago" while the car is offline, so old readings aren't taken for live ones.
 - **Your look.** The Volvo app's orange or Polestar orange, or your car's paint colour; the theme's background,
   the paint's, or your own; your own font. Light and dark.
-- **Visual editor** for the common settings; everything else stays in YAML.
+- **Visual editor** for nearly everything: what's shown, alerts, your own buttons and readings, colours, pictures, the
+  cable's place and every entity. Only the wording (`labels`) and a few picture links stay in YAML.
 
 It also works with Home Assistant's official Volvo integration, as the card it's forked from did; see
 [Where this card comes from](docs/history.md#where-this-card-comes-from).

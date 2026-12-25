@@ -1,7 +1,7 @@
 import { LitElement, html, svg, css, nothing, PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
-import { HomeAssistant, VolvoCardConfig, VolvoCardEntities, VehicleKind, ChargeState, LockState } from "./types";
+import { HomeAssistant, VolvoCardConfig, VolvoCardEntities, VolvoCustomItem, VehicleKind, ChargeState, LockState } from "./types";
 import {
   getState,
   getAttr,
@@ -33,6 +33,7 @@ import { resolveOverlay, modelAccent, fittedPicture, VOLVO_ORANGE } from "./over
 import { firstCarLock } from "./editor";
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
+import { ACTIONS, OPEN_WARN_MINUTES, customAction, customItems, isHidden } from "./options";
 import { polestarStyles, polestarExtraStyles } from "./polestar-styles";
 
 /** How long a climate start may take before it counts as not started, how long after the command comes back the
@@ -52,9 +53,6 @@ const CLIMATE_FRAME_SECONDS = 1;
 const DRAFT_HOLD_MS = 60_000;
 const STEP_SEND_MS = 700;
 
-/** Redraw at least this often while Home Assistant updates, for what only time changes ("seen 5 min ago"). */
-const REDRAW_MS = 30_000;
-
 /** Shown in place of a reading the car isn't giving. */
 const NO_VALUE = "–";
 
@@ -69,7 +67,7 @@ function registerFont(): void {
 registerFont();
 
 interface HeaderMain {
-  /** null: the car isn't saying. */
+  /** Null while the car reports nothing: shown as a dash, not as 0. */
   value: number | null;
   unit: string;
 }
@@ -87,6 +85,8 @@ interface Extra {
 /** One thing the warning chip lists: its text, and the entity tapping it opens. */
 interface WarningItem {
   text: string;
+  /** The service warning: the days or distance to it have run out. */
+  overdue?: boolean;
   entity?: string;
   /** Worth knowing, but nothing wrong with the car: left out of the Car page's health count. */
   note?: boolean;
@@ -119,8 +119,24 @@ interface LockView {
   text: string;
 }
 
-/** Where the card remembers a dismissed maintenance banner: the warning's entity id and when it last changed. */
+/** Where the browser remembers dismissed maintenance banners, for every car: the warning's entity id and whether it
+ *  was due or overdue. */
 const DISMISSED_KEY = "volvo-car-card:dismissed-maintenance";
+/** Tells the other cards on the page that the list above changed. */
+const DISMISSED_EVENT = "volvo-car-card-dismissed";
+
+function readDismissed(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** How often the card redraws by itself, for the countdowns and "seen 5 min ago". */
+const TICK_MS = 30_000;
+
 
 /** The openings the card names one by one, with their label. */
 const OPENING_ROLES: [keyof VolvoCardEntities, "door_fl" | "door_fr" | "door_rl" | "door_rr" | "window_fl" | "window_fr" | "window_rl" | "window_rr" | "sunroof" | "tailgate" | "hood" | "fuel_flap" | "charge_port"][] = [
@@ -141,23 +157,6 @@ const OPENING_ROLES: [keyof VolvoCardEntities, "door_fl" | "door_fr" | "door_rl"
 
 /** Openings that warn at once on a locked car (see openingWarns). */
 const DOOR_LIKE = new Set<keyof VolvoCardEntities>(["door_fl", "door_fr", "door_rl", "door_rr", "tailgate", "hood"]);
-const DISMISSED = {
-  read(): string[] {
-    try {
-      const v = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? "[]");
-      return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
-    } catch {
-      return [];
-    }
-  },
-  write(keys: string[]): void {
-    try {
-      localStorage.setItem(DISMISSED_KEY, JSON.stringify(keys));
-    } catch {
-      /* Not remembered across reloads, but still hidden for now. */
-    }
-  },
-};
 const WINDOW_ROLES: (keyof VolvoCardEntities)[] = ["window_fl", "window_fr", "window_rl", "window_rr"];
 const roleName = (role: keyof VolvoCardEntities) => OPENING_ROLES.find(([r]) => r === role)![1];
 
@@ -194,9 +193,6 @@ interface HeaderSub {
   label: string;
 }
 
-/** An open door, window or flap becomes a warning after this long (unless the car is locked: then at once). */
-const OPEN_WARN_MS = 10 * 60 * 1000;
-
 /** A failed service call's whole message, for the editors. */
 function errorText(err: unknown): string {
   const message = typeof err === "object" && err && "message" in err ? (err as { message: unknown }).message : err;
@@ -223,9 +219,8 @@ export class VolvoCarCard extends LitElement {
   @state() private timerEdit: TimerEdit | null = null;
   /** The charge schedule being edited (see renderScheduleEditor), or null. */
   @state() private scheduleEdit: ScheduleEdit | null = null;
-  /** Live slider positions while dragging, keyed by entity_id — kept separate from hass
-   *  state so the thumb doesn't jump back to the last-known value between input events
-   *  and the service call actually landing. */
+  /** Slider and stepper values on their way to the car, by entity id, so the thumb doesn't jump back while it answers
+   *  (see settleDrafts for when they end). */
   @state() private sliderDraft: Record<string, Draft> = {};
   private draftSeq = 0;
   private stepTimers = new Map<string, { timer: number; send: () => void }>();
@@ -237,8 +232,12 @@ export class VolvoCarCard extends LitElement {
   private armTimer?: number;
 
   @state() private warningsOpen = false;
-  /** Maintenance banners closed with ×, as "entity id@last changed": one comes back when its warning changes. */
-  @state() private dismissed: string[] = DISMISSED.read();
+  /** Maintenance banners closed with ×, as "entity id@due" or "@overdue" (see dismissKey). */
+  @state() private dismissed: string[] = readDismissed();
+  private onDismissed = () => (this.dismissed = readDismissed());
+  /** Every entity the last render could have read (see shouldUpdate). */
+  private watched: string[] = [];
+  private tick?: ReturnType<typeof setInterval>;
   /** What the "…" menu action waiting for its second tap is called ("Open windows"). */
   private armedLabel = "";
   /** What the second tap just confirmed, picked up by the next withPending so it can say "Sending…" and "Sent". */
@@ -263,9 +262,6 @@ export class VolvoCarCard extends LitElement {
   private startAttemptAt: number | null = null;
   private lastTryingAt = 0;
   private climateTimer?: ReturnType<typeof setTimeout>;
-  /** The entities the card reads, for shouldUpdate, and when it last drew. */
-  private watchedCache?: { registry: unknown; config: unknown; ids: string[] };
-  private drawnAt = 0;
   private deviceCache?: { entities: unknown; device?: string; setup: DeviceSetup };
 
   public setConfig(config: VolvoCardConfig): void {
@@ -294,7 +290,15 @@ export class VolvoCarCard extends LitElement {
       const tank = [a.tank_size_l, a.fuel_tank_volume, a.propulsion_fuel_tank_volume].map(Number).find((n) => n > 0);
       if (tank) e.fuel_tank_capacity_l = tank;
     }
+    // A hidden command is one the car doesn't have. Purify air stays: the card still says when it's running.
+    for (const role of Object.keys(ACTIONS) as (keyof VolvoCardEntities)[]) {
+      if (role !== "air_purification" && this.hides(role)) delete e[role];
+    }
     return e;
+  }
+
+  private hides(part: string): boolean {
+    return isHidden(this.config, part);
   }
 
   /** The Vehicle info sensor's attributes (empty while it's disabled, as it is by default). */
@@ -329,15 +333,17 @@ export class VolvoCarCard extends LitElement {
     return this.config.images?.car_images ?? this.deviceSetup.carImages;
   }
 
-  /** Its height for masonry dashboards, in rows of about 50 px. */
+  /** Rough height for the masonry view, in rows of 50 px. */
   public getCardSize(): number {
     if (this.config?.layout === "polestar") return 12;
-    return 8 + (this.config?.controls ? 4 : 0);
+    return this.config?.controls ? 12 : 7;
   }
 
-  /** Sections dashboards: the full width of a section, no narrower than half, and as tall as it needs. */
-  public getGridOptions(): { columns: number; min_columns: number; rows: "auto" } {
-    return { columns: 12, min_columns: 6, rows: "auto" };
+  /** Sections view: full width and as tall as it needs to be; no narrower than the text fits, and no shorter than the
+   *  picture (and the buttons and tiles) at that width. */
+  public getGridOptions(): { columns: number; rows: "auto"; min_columns: number; min_rows: number } {
+    const tall = this.config?.layout === "polestar" || !!this.config?.controls;
+    return { columns: 12, rows: "auto", min_columns: 6, min_rows: tall ? 9 : 5 };
   }
 
   /** The visual editor (src/editor.ts). HA loads ha-form lazily, so load a built-in card's editor first. */
@@ -392,9 +398,9 @@ export class VolvoCarCard extends LitElement {
     const dteTank = numState(this.hass, e.distance_to_empty_tank);
     const battery = numState(this.hass, e.battery);
     const whole = (n: number | undefined) => (n === undefined ? null : round(n));
-    // A hybrid's total needs both; adding a missing one as 0 would understate it.
-    const total =
-      dteBattery === undefined || (kind === "hybrid" && dteTank === undefined) ? undefined : dteBattery + (dteTank ?? 0);
+    // The total is only a total when every range the car has is known.
+    const missing = (e.distance_to_empty_battery && dteBattery === undefined) || (e.distance_to_empty_tank && dteTank === undefined);
+    const total = missing ? null : round((dteBattery ?? 0) + (dteTank ?? 0));
 
     const tankUnit = distanceUnit(this.hass, e.distance_to_empty_tank);
     const batteryUnit = distanceUnit(this.hass, e.distance_to_empty_battery);
@@ -402,13 +408,13 @@ export class VolvoCarCard extends LitElement {
       return { value: whole(dteTank), unit: tankUnit };
     }
     if (this.rangeFirst && kind !== "hybrid") {
-      return { value: whole(total), unit: batteryUnit };
+      return { value: total, unit: batteryUnit };
     }
-    if (chargeState === "scheduled" || this.appHeader) {
+    if (chargeState === "scheduled" || chargeState === "paused" || this.appHeader) {
       return { value: whole(battery), unit: "%" };
     }
-    // idle or charging: total range (battery-only vehicles simply have dteTank = 0)
-    return { value: whole(total), unit: batteryUnit };
+    // idle or charging: total range (battery-only vehicles simply have no tank range)
+    return { value: total, unit: batteryUnit };
   }
 
   private headerSub1(kind: VehicleKind, chargeState: ChargeState): HeaderSub | null {
@@ -439,7 +445,7 @@ export class VolvoCarCard extends LitElement {
     if (this.rangeFirst) {
       return { icon: "none", value: `${this.intOrDash(battery)}%`, label: "" };
     }
-    if (chargeState === "scheduled" || this.appHeader) {
+    if (chargeState === "scheduled" || chargeState === "paused" || this.appHeader) {
       return { icon: "lightning", value: `${this.intOrDash(dteBattery)} ${batteryUnit}`, label: label(this.config.labels, "electric") };
     }
     return null;
@@ -480,23 +486,54 @@ export class VolvoCarCard extends LitElement {
     return Math.round(unit === "h" ? n * 60 : unit === "s" ? n / 60 : n);
   }
 
-  /** Clock time when charging will be done, counted from when the sensor last changed. */
-  private chargeDoneAt(): string | null {
+  /**
+   * When charging will be done (ms), or null when unknown or already past. Counted from when the sensor last
+   * changed: the cars only update it in steps of 15 to 60 minutes, so its value is soon out of date.
+   */
+  private chargeEnd(): number | null {
     const id = this.ents.charging_time_left;
     const minutes = this.minutesLeft();
     if (!id || minutes === null) return null;
-    const since = this.hass.states[id]?.last_changed;
-    const base = since ? new Date(since).getTime() : Date.now();
-    return this.timeText(new Date(base + minutes * 60_000));
+    const now = Date.now();
+    const since = Date.parse(this.hass.states[id]?.last_changed ?? "");
+    // A browser clock running behind Home Assistant's mustn't add time.
+    const end = (Number.isFinite(since) ? Math.min(since, now) : now) + minutes * 60_000;
+    return end > now ? end : null;
+  }
+
+  /** Clock time when charging will be done. */
+  private chargeDoneAt(): string | null {
+    const end = this.chargeEnd();
+    return end === null ? null : this.timeText(new Date(end));
+  }
+
+  /** The charging time for a tile or status line, as `charge_time` asks: "Done at 14:01", "2 h 32 min left", or null. */
+  private chargeTimeText(): string | null {
+    const want = this.config.charge_time ?? "both";
+    if (want === "none") return null;
+    if (want === "left") return this.chargingTimeLeft();
+    const at = this.chargeDoneAt();
+    return at ? `${label(this.config.labels, "charge_done_at")} ${at}` : null;
   }
 
   private get appHeader(): boolean {
     return this.config.header === "app";
   }
 
-  /** "1 h 17 min left" from a minutes sensor; a non-numeric state is shown as-is. */
+  /** "1 h 17 min left", counting down to the same time as "Done at"; a non-numeric state is shown as-is. */
   private chargingTimeLeft(): string | null {
-    return this.timeLeftText(this.ents.charging_time_left);
+    const id = this.ents.charging_time_left;
+    if (!Number.isFinite(Number(getState(this.hass, id)))) return this.timeLeftText(id);
+    const end = this.chargeEnd();
+    return end === null ? null : this.minutesLeftText(Math.ceil((end - Date.now()) / 60_000));
+  }
+
+  /** "12 min left" / "1 h 5 min left". */
+  private minutesLeftText(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    const text = h > 0 ? `${h} h ${m} min` : `${m} ${minutesWord(this.config.labels, m, this.locale)}`;
+    return `${text} ${label(this.config.labels, "time_left")}`.trim();
   }
 
   /** "12 min left" / "1 h 5 min left" from any sensor in minutes (or h / s), or null when there's nothing left. */
@@ -505,18 +542,10 @@ export class VolvoCarCard extends LitElement {
     const raw = getState(this.hass, id);
     if (raw === undefined || raw === "" || raw === "unknown" || raw === "unavailable") return null;
     const n = Number(raw);
-    let text: string;
-    if (Number.isFinite(n)) {
-      const unit = this.hass.states[id]?.attributes?.unit_of_measurement;
-      const minutes = Math.round(unit === "h" ? n * 60 : unit === "s" ? n / 60 : n);
-      if (minutes <= 0) return null;
-      const h = Math.floor(minutes / 60);
-      const m = minutes % 60;
-      text = h > 0 ? `${h} h ${m} min` : `${m} ${minutesWord(this.config.labels, m, this.locale)}`;
-    } else {
-      text = raw;
-    }
-    return `${text} ${label(this.config.labels, "time_left")}`.trim();
+    if (!Number.isFinite(n)) return `${raw} ${label(this.config.labels, "time_left")}`.trim();
+    const unit = this.hass.states[id]?.attributes?.unit_of_measurement;
+    const minutes = Math.round(unit === "h" ? n * 60 : unit === "s" ? n / 60 : n);
+    return minutes > 0 ? this.minutesLeftText(minutes) : null;
   }
 
   /** "AC" / "DC" from the charging type sensor, or null when it says none or isn't set. */
@@ -551,7 +580,7 @@ export class VolvoCarCard extends LitElement {
   /** "11.3 kW" from a power sensor in W or kW; a non-numeric state is shown as-is. */
   private chargingPower(): string | null {
     const id = this.ents.charging_power;
-    if (!id) return null;
+    if (!id || this.config.show_power === false) return null;
     const raw = getState(this.hass, id);
     if (raw === undefined || raw === "" || raw === "unknown" || raw === "unavailable") return null;
     const n = Number(raw);
@@ -892,8 +921,8 @@ export class VolvoCarCard extends LitElement {
     const offline = this.offlineText(e);
     const connected = kind !== "ice" && isConnected(this.hass, e);
     if (this.config.layout === "polestar") return this.renderPolestar(e, kind, chargeState, connected, allWarnings);
-    const warnings = allWarnings.filter((w) => !w.service);
-    const maintenance = allWarnings.filter((w) => w.service);
+    const warnings = this.hides("warnings") ? [] : allWarnings.filter((w) => !w.service);
+    const maintenance = this.hides("maintenance") ? [] : allWarnings.filter((w) => w.service);
     const charging = kind !== "ice" && isCharging(this.hass, e);
     const main = this.headerMain(kind, chargeState);
     const sub1 = this.headerSub1(kind, chargeState);
@@ -901,7 +930,7 @@ export class VolvoCarCard extends LitElement {
     const sKey = statusKey(this.hass, e, chargeState, kind);
     const status = this.isDriving() ? label(this.config.labels, "in_use") : sKey ? label(this.config.labels, sKey) : "";
     // Whatever a warning chip already names isn't repeated above the status.
-    const openings = this.openingsText(e, 2, new Set(warnings.map((w) => w.entity)));
+    const openings = this.hides("openings") ? "" : this.openingsText(e, 2, new Set(warnings.map((w) => w.entity)));
     // On the small line above the status: what's wrong with charging, and the lock while the status says Charging.
     const lockAbove = sKey === "charging" ? lockNote(this.hass, e) : null;
     const problem = chargeNote(this.hass, e, kind);
@@ -909,10 +938,10 @@ export class VolvoCarCard extends LitElement {
       .filter(Boolean)
       .join(" · ");
     const timeLeft =
-      chargeState === "charging" ? this.chargingTimeLeft() : chargeState === "scheduled" ? this.scheduleStartText() : null;
+      chargeState === "charging" ? this.pictureChargeTime() : chargeState === "scheduled" ? this.scheduleStartText() : null;
     const powerText =
-      chargeState === "charging" ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
-    const target = main.unit === "%" ? this.chargeTarget(connected, kind) : null;
+      chargeState === "charging" && this.config.show_power !== false ? [this.chargingType(), this.chargingPower()].filter(Boolean).join(" ") || null : null;
+    const target = main.unit === "%" && !this.hides("charge_target") ? this.chargeTarget(connected, kind) : null;
     const { style: imgStyle, frames: climateFrames, overhead, drawn, road } = this.carImageStyle(connected);
     // The charging glow goes with the charging picture (the car from behind, plugged in). The overhead view, shown
     // instead while a door or window is open, has none.
@@ -934,7 +963,7 @@ export class VolvoCarCard extends LitElement {
         ? e.distance_to_empty_tank
         : this.rangeFirst && kind !== "hybrid"
           ? e.distance_to_empty_battery
-          : chargeState === "scheduled" || this.appHeader
+          : chargeState === "scheduled" || chargeState === "paused" || this.appHeader
             ? e.battery
             : e.distance_to_empty_battery;
     const sub1Entity = !sub1
@@ -943,7 +972,7 @@ export class VolvoCarCard extends LitElement {
         ? e.distance_to_empty_battery
         : sub1.icon === "none"
           ? e.battery
-          : e.fuel_amount;
+          : (e.fuel_level ?? e.fuel_amount);
     const statusEntity =
       chargeState === "idle" || chargeState === "done" ? e.lock : e.charging_status || e.charging_connection_status;
     // Only the card's own background, not the tiles/charge-settings panel — those stay the
@@ -1010,12 +1039,12 @@ export class VolvoCarCard extends LitElement {
           </div>
           ${this.renderTopChips(e, warnings)}
           ${status || above
-            ? html`<div class="status ${overlayClass} ${overhead ? "beside-car" : ""} ${timeLeft ? "beside-time" : ""} ${timeLeft && powerText ? "with-power" : ""}">
+            ? html`<div class="status ${overlayClass} ${overhead ? "beside-car" : ""} ${timeLeft ? "beside-time" : ""} ${timeLeft && powerText ? "with-power" : ""} ${above && connected && !overhead ? "under-cable" : ""}">
                 ${above ? html`<div class="status-open">${above}</div>` : nothing}
-                ${status ? html`<span @click=${this.moreInfoStop(statusEntity)}>${status}</span>` : nothing}
-                ${powerText
-                  ? html`<span @click=${this.moreInfoStop(e.charging_power)}> · ${powerText}</span>`
-                  : nothing}
+                <div class="status-line">
+                  ${status ? html`<span @click=${this.moreInfoStop(statusEntity)}>${status}</span>` : nothing}
+                  ${powerText ? html`<span class="power" @click=${this.moreInfoStop(e.charging_power)}>${powerText}</span>` : nothing}
+                </div>
               </div>`
             : nothing}
           ${timeLeft
@@ -1027,17 +1056,27 @@ export class VolvoCarCard extends LitElement {
         <div class="sr-only" aria-live="polite">${this.announcement}</div>
         ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
         ${this.config.controls ? this.renderControls(e, kind, chargeState, connected, this.renderMaintenanceBanner(maintenance)) : this.renderMaintenanceBanner(maintenance)}
-        ${e.location_address ? this.renderAddress(e) : nothing} ${this.renderMonth(e)}
+        ${this.renderCustom()}
+        ${e.location_address && !this.hides("address") ? this.renderAddress(e) : nothing} ${this.renderMonth(e)}
         ${this.renderTimerEditor()} ${this.renderScheduleEditor()}
       </ha-card>
     `;
+  }
+
+  /** Bottom right of the picture while charging: the time left. With `charge_time: done`, when it'll be done, unless
+   *  the Charge tile already says so. */
+  private pictureChargeTime(): string | null {
+    const want = this.config.charge_time ?? "both";
+    if (want === "none") return null;
+    if (want === "done") return this.config.controls && !this.hides("tile_charge") ? null : this.chargeTimeText();
+    return this.chargingTimeLeft();
   }
 
   /** "Car offline · seen 2 h ago" while the car is offline (its Online/Available sensor is off, or the
    *  Connection sensor says since when), so old readings aren't taken for live ones. Null while online, and
    *  while the car is being driven: it often drops offline then, and the card already shows it in use. */
   private offlineText(e: VolvoCardEntities): string | null {
-    if (this.isDriving()) return null;
+    if (this.isDriving() || this.hides("offline")) return null;
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const since = getAttr(this.hass, e.connection, "offline_since") ?? getAttr(this.hass, e.online, "last_seen");
     const offline = getState(this.hass, e.online) === "off" || !!getAttr(this.hass, e.connection, "offline_since");
@@ -1057,7 +1096,7 @@ export class VolvoCarCard extends LitElement {
   /** Top right of the picture: the warning chip, and the cabin air quality while air purification runs. */
   private renderTopChips(e: VolvoCardEntities, warnings: WarningItem[]): TemplateResult | typeof nothing {
     const purifying = !!e.air_purification && getState(this.hass, e.air_purification) === "on";
-    const aqi = purifying ? numState(this.hass, e.air_quality) : undefined;
+    const aqi = purifying && !this.hides("air_quality") ? numState(this.hass, e.air_quality) : undefined;
     if (!warnings.length && aqi === undefined) return nothing;
     const unit = getAttr(this.hass, e.air_quality, "unit_of_measurement") ?? "";
     return html`<div class="top-chips">
@@ -1071,20 +1110,21 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** An opening is a warning only when it looks like a mistake: open while the car is locked, or open for
-   *  OPEN_WARN_MS (from when Home Assistant saw it change); never while the car is being driven. Otherwise it is
+   *  `open_warn_minutes` (from when Home Assistant saw it change); never while the car is being driven. Otherwise it is
    *  just how the car is, shown on the status line (Volvo layout) or the Exterior tile and page (Polestar layout). */
   private openingWarns(e: VolvoCardEntities, id: string, role?: keyof VolvoCardEntities): boolean {
     // Windows down or a door open while driving is the driver's business.
     if (this.isDriving()) return false;
     // A door, the boot or the bonnet open on a locked car is almost always wrong. Windows and the sunroof are
-    // opened on a locked car on purpose (airing it out), so they get the 10 minutes too.
+    // opened on a locked car on purpose (airing it out), so they get the time too.
     if (!role || DOOR_LIKE.has(role)) {
       if (getState(this.hass, e.lock) === "locked") return true;
     }
     // The charge port is open while the cable is in.
     if (role === "charge_port" && isConnected(this.hass, e)) return false;
     const changed = Date.parse(this.hass.states[id]?.last_changed ?? "");
-    return Number.isFinite(changed) && Date.now() - changed >= OPEN_WARN_MS;
+    const minutes = Number(this.config.open_warn_minutes ?? OPEN_WARN_MINUTES);
+    return Number.isFinite(changed) && Date.now() - changed >= (minutes >= 0 ? minutes : OPEN_WARN_MINUTES) * 60_000;
   }
 
   /** What's open, naming up to ``names`` of them: "Front right door open", "Front left door, front right door
@@ -1131,7 +1171,7 @@ export class VolvoCarCard extends LitElement {
       if (key === "service_warning" || key === "service_required") {
         const { overdue, detail } = this.serviceDue(e);
         text = L(overdue ? "maintenance_overdue" : "maintenance_due");
-        items.push({ text: detail ? `${text} · ${detail}` : text, entity: id, service: true, detail });
+        items.push({ text: detail ? `${text} · ${detail}` : text, entity: id, service: true, detail, overdue });
         continue;
       }
       if (id === e.tyre_warning || key === "tyre_warning") text += this.tyreDetail(e, id);
@@ -1148,6 +1188,14 @@ export class VolvoCarCard extends LitElement {
     const cold = getState(this.hass, e.cold_battery);
     if (cold === "cold" || cold === "cold_and_low_soc" || cold === "cold_predicted" || cold === "cold_and_low_soc_predicted") {
       items.push({ text: L(cold), entity: e.cold_battery, note: true });
+    }
+    const low = Number(this.config.low_battery_warning);
+    const level = numState(this.hass, e.battery);
+    const cable = getState(this.hass, e.charging_connection_status);
+    // Only when the car says there's no cable, not when it says nothing.
+    const unplugged = !!cable && cable !== "unknown" && cable !== "unavailable" && !isConnected(this.hass, e);
+    if (low > 0 && level !== undefined && level <= low && unplugged && !this.isDriving()) {
+      items.push({ text: `${L("low_battery")} · ${round(level)}%`, entity: e.battery });
     }
     const failedAt = Date.parse(getState(this.hass, e.charging_error) ?? "");
     if (Number.isFinite(failedAt) && Date.now() - failedAt < 24 * 3600 * 1000) {
@@ -1212,28 +1260,26 @@ export class VolvoCarCard extends LitElement {
     return { overdue: false, detail: parts.join(" · ") };
   }
 
+  /** Due and overdue are dismissed apart, so a service that becomes overdue shows again. Not by when the warning changed:
+   *  that starts over each time Home Assistant restarts. */
   private dismissKey(w: WarningItem): string {
-    return `${w.entity}@${w.entity ? this.hass.states[w.entity]?.last_changed ?? "" : ""}`;
+    return `${w.entity}@${w.overdue ? "overdue" : "due"}`;
   }
 
   /** Volvo layout: the maintenance warning as a banner under the button bar, like the Volvo app. × hides it until
-   *  the warning changes. */
+   *  the warning clears, or goes from due to overdue. */
   private renderMaintenanceBanner(items: WarningItem[]): TemplateResult | typeof nothing {
     const shown = items.filter((w) => !this.dismissed.includes(this.dismissKey(w)));
     if (!shown.length) return nothing;
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const dismiss = (w: WarningItem) => (ev: Event) => {
       ev.stopPropagation();
-      // The list is shared by every card, so change what's stored now: drop this warning's older entries, and keep
-      // the other cars'.
-      const kept = DISMISSED.read().filter((k) => !k.startsWith(`${w.entity}@`));
-      this.dismissed = [...kept, this.dismissKey(w)];
-      DISMISSED.write(this.dismissed);
+      this.saveDismissed([...readDismissed().filter((k) => !k.startsWith(`${w.entity}@`)), this.dismissKey(w)]);
     };
     return html`${shown.map(
       (w) => html`<div class="maint-banner">
         <button class="maint-text" @click=${() => this.moreInfo(w.entity)}>
-          <div class="maint-title">${L(w.detail ? "maintenance_due" : "maintenance_overdue")}</div>
+          <div class="maint-title">${L(w.overdue ? "maintenance_overdue" : "maintenance_due")}</div>
           ${w.detail ? html`<div class="maint-sub">${w.detail}</div>` : nothing}
         </button>
         <button class="maint-close" aria-label=${L("dismiss")} title=${L("dismiss")} @click=${dismiss(w)}>
@@ -1241,6 +1287,22 @@ export class VolvoCarCard extends LitElement {
         </button>
       </div>`,
     )}`;
+  }
+
+  private saveDismissed(keys: string[]): void {
+    this.dismissed = keys;
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(keys));
+      window.dispatchEvent(new Event(DISMISSED_EVENT));
+    } catch {
+      /* Not remembered across reloads, but still hidden for now. */
+    }
+  }
+
+  /** Once a dismissed warning clears (the car was serviced), forget it, so the next one shows. */
+  private forgetCleared(): void {
+    const cleared = (k: string) => this.hass.states[k.slice(0, k.lastIndexOf("@"))]?.state === "off";
+    if (this.dismissed.some(cleared)) this.saveDismissed(readDismissed().filter((k) => !cleared(k)));
   }
 
   /** Top-right of the photo: the one warning, or "2 warnings". Tapping opens the one, or lists them. */
@@ -1279,6 +1341,13 @@ export class VolvoCarCard extends LitElement {
     };
   }
 
+  /** Enter or Space on a tile (or anything else that acts as a button) taps it. */
+  private keyTap = (ev: KeyboardEvent): void => {
+    if ((ev.key !== "Enter" && ev.key !== " ") || ev.target !== ev.currentTarget) return;
+    ev.preventDefault();
+    (ev.currentTarget as HTMLElement).click();
+  };
+
   private closeActions(): void {
     this.actionsOpen = false;
   }
@@ -1300,13 +1369,9 @@ export class VolvoCarCard extends LitElement {
     const what = this.confirmedLabel;
     this.confirmedLabel = "";
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
-    const show = (text: string, tone: "sending" | "ok" | "fail", ms = 0) => {
-      window.clearTimeout(this.feedbackTimer);
-      this.feedback = { text, tone, since: startedAt, what };
-      this.announcement = text;
-      if (ms) this.feedbackTimer = window.setTimeout(() => (this.feedback = null), ms);
-    };
     const startedAt = Date.now();
+    const show = (text: string, tone: "sending" | "ok" | "fail", ms = 0) =>
+      this.showFeedback({ text, tone, since: startedAt, what }, ms);
     if (what) show(`${L("sending")}: ${what}`, "sending");
     const start = new Set(this.pendingIds);
     start.add(key);
@@ -1329,17 +1394,29 @@ export class VolvoCarCard extends LitElement {
     }
   }
 
+  private showFeedback(feedback: NonNullable<VolvoCarCard["feedback"]>, ms = 0): void {
+    window.clearTimeout(this.feedbackTimer);
+    this.feedback = feedback;
+    this.announcement = feedback.text;
+    if (ms) this.feedbackTimer = window.setTimeout(() => (this.feedback = null), ms);
+  }
+
+  /** withPending for a command nobody waits on: it already says when it failed. */
+  private send(key: string, fn: () => unknown): void {
+    void this.withPending(key, fn);
+  }
+
   private callLock(lock: boolean): void {
     const entityId = this.ents.lock;
     if (!entityId) return;
     if (!this.confirm(lock ? "lock" : "unlock", label(this.config.labels, lock ? "lock" : "unlock"))) return;
-    void this.withPending(entityId, () => this.hass.callService("lock", lock ? "lock" : "unlock", { entity_id: entityId }));
+    this.send(entityId, () => this.hass.callService("lock", lock ? "lock" : "unlock", { entity_id: entityId }));
     this.closeActions();
   }
 
   private pressButton(entityId?: string): void {
     if (!entityId) return;
-    void this.withPending(entityId, () => this.hass.callService("button", "press", { entity_id: entityId }));
+    this.send(entityId, () => this.hass.callService("button", "press", { entity_id: entityId }));
   }
 
   /** Dispatches a "…" menu chip by its kind: a momentary press, a switch toggle
@@ -1353,11 +1430,11 @@ export class VolvoCarCard extends LitElement {
     }
     if (x.kind === "switch") {
       const on = getState(this.hass, x.id) === "on";
-      void this.withPending(x.id, () => this.hass.callService("switch", on ? "turn_off" : "turn_on", { entity_id: x.id }));
+      this.send(x.id, () => this.hass.callService("switch", on ? "turn_off" : "turn_on", { entity_id: x.id }));
       return;
     }
     if (x.id.startsWith("lock.")) {
-      void this.withPending(x.id, () => this.hass.callService("lock", "unlock", { entity_id: x.id }));
+      this.send(x.id, () => this.hass.callService("lock", "unlock", { entity_id: x.id }));
     } else {
       this.pressButton(x.id);
     }
@@ -1516,55 +1593,63 @@ export class VolvoCarCard extends LitElement {
   /** True while a stop is on its way, so its pending spinner isn't taken for a start. */
   private stoppingClimate = false;
 
-  /** Home Assistant hands every card a new `hass` whenever anything in the house changes. Redraw for that only when
-   *  something this card shows changed, or now and then for what depends on the time. */
+  /** Home Assistant hands every card a new `hass` on every state change in the house. Redraw only when something this
+   *  card shows changed; TICK_MS keeps the countdowns moving in between. */
   protected shouldUpdate(changed: PropertyValues): boolean {
     if (changed.size !== 1 || !changed.has("hass")) return true;
     const old = changed.get("hass") as HomeAssistant | undefined;
-    if (!old || !this.hass || !this.config || Date.now() - this.drawnAt >= REDRAW_MS) return true;
     const now = this.hass;
+    if (!old || !now) return true;
     if (
       old.entities !== now.entities ||
       old.devices !== now.devices ||
-      old.themes !== now.themes ||
       old.locale !== now.locale ||
-      old.config !== now.config
-    ) {
+      old.config !== now.config ||
+      old.themes !== now.themes
+    )
       return true;
-    }
-    return this.watchedIds().some((id) => old.states[id] !== now.states[id]);
-  }
-
-  /** Every entity the card reads. Worked out again when the config or the entity registry changes. */
-  private watchedIds(): string[] {
-    const cache = this.watchedCache;
-    if (cache && cache.registry === this.hass.entities && cache.config === this.config) return cache.ids;
-    const e = this.ents;
-    const images = this.config.images ?? {};
-    const ids = [
-      ...Object.values(e).flat(),
-      ...this.timerIds(e),
-      this.nextTimerSensor(e),
-      this.weatherConditionSensor(e),
-      this.weatherEntity(e),
-      this.carImagesEntity,
-      images.exterior_back,
-      images.exterior_side_left,
-      "zone.home",
-    ].filter((id): id is string => typeof id === "string" && id.includes("."));
-    this.watchedCache = { registry: this.hass.entities, config: this.config, ids: [...new Set(ids)] };
-    return this.watchedCache.ids;
+    return this.watched.some((id) => old.states[id] !== now.states[id]);
   }
 
   protected willUpdate(): void {
-    this.drawnAt = Date.now();
+    if (!this.hass || !this.config) return;
     this.settleDrafts();
     this.trackClimateStart();
+    this.forgetCleared();
+  }
+
+  protected updated(): void {
+    if (this.hass && this.config) this.watched = this.watchList();
+  }
+
+  /** Every entity a render reads. Anything new that render looks at must be here, or the card won't follow it. */
+  private watchList(): string[] {
+    const e = this.ents;
+    return [
+      ...Object.values(e).flat(),
+      ...Object.values(this.config.images ?? {}),
+      this.carImagesEntity,
+      ...this.timerIds(e),
+      this.nextTimerSensor(e),
+      this.weatherConditionSensor(e) ?? this.weatherEntity(e),
+      ...[...customItems(this.config.custom_buttons), ...customItems(this.config.custom_readings)].map((x) => x.entity),
+      "zone.home",
+    ].filter((id): id is string => typeof id === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(id));
+  }
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    this.onDismissed();
+    window.addEventListener(DISMISSED_EVENT, this.onDismissed);
+    clearInterval(this.tick);
+    this.tick = setInterval(() => this.requestUpdate(), TICK_MS);
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.climateTimer);
+    clearInterval(this.tick);
+    window.removeEventListener(DISMISSED_EVENT, this.onDismissed);
     // A step tapped just before leaving the page still goes to the car.
     for (const { timer, send } of [...this.stepTimers.values()]) {
       window.clearTimeout(timer);
@@ -1654,7 +1739,7 @@ export class VolvoCarCard extends LitElement {
     this.setDraft(entityId, { value, seq });
     const { ok } = await this.withPending(
       entityId,
-      () => this.hass.callService("number", "set_value", { entity_id: entityId, value }),
+      () => this.hass.callService(entityId.split(".")[0], "set_value", { entity_id: entityId, value }),
       { what },
     );
     const latest = () => this.sliderDraft[entityId]?.seq === seq;
@@ -1735,7 +1820,7 @@ export class VolvoCarCard extends LitElement {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (!this.arm(isLocked ? "unlock" : "lock", isLocked ? L("unlock") : L("lock"))) return;
     const entityId = this.ents.lock;
-    if (entityId) void this.withPending(entityId, () => this.hass.callService("lock", isLocked ? "unlock" : "lock", { entity_id: entityId }));
+    if (entityId) this.send(entityId, () => this.hass.callService("lock", isLocked ? "unlock" : "lock", { entity_id: entityId }));
   }
 
   private onEngineControl(running: boolean): void {
@@ -1754,13 +1839,13 @@ export class VolvoCarCard extends LitElement {
   private setCharging(id: string, start: boolean, what?: string): void {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (!this.confirm(`charging:${start ? "on" : "off"}`, what ?? (start ? L("start_charging") : L("stop_charging")))) return;
-    void this.withPending(id, () => this.hass.callService("switch", start ? "turn_on" : "turn_off", { entity_id: id }));
+    this.send(id, () => this.hass.callService("switch", start ? "turn_on" : "turn_off", { entity_id: id }));
   }
 
   private setSchedule(id: string, on: boolean): void {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     if (!this.confirm("schedule", `${L("charge_schedule")} ${on ? L("on") : L("off")}`)) return;
-    void this.withPending(id, () => this.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: id }));
+    this.send(id, () => this.hass.callService("switch", on ? "turn_on" : "turn_off", { entity_id: id }));
   }
 
   /** Home Assistant's own switch, so it looks native on every platform. A tap only asks to confirm at first, so
@@ -2038,7 +2123,7 @@ export class VolvoCarCard extends LitElement {
               class="chip ${this.armed === "purify" ? "armed" : ""} ${this.pendingIds.has(air) ? "pending" : ""}"
               @click=${() =>
                 this.confirm("purify", purifying ? L("stop_purifying") : L("purify_air")) &&
-                void this.withPending(air, () =>
+                this.send(air, () =>
                   this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: air }),
                 )}
             >
@@ -2056,8 +2141,9 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
-  /** While the cable is in: Stop charging, and Override charge schedule (charge now) when the schedule is on. */
-  private renderChargingButtons(id: string, scheduleOn: boolean): TemplateResult {
+  /** While the cable is in: Stop charging while it charges, else Start charging. With the schedule on, Override charge
+   *  schedule (charge now) is the way to start, and also keeps a running charge going past the schedule's end. */
+  private renderChargingButtons(id: string, scheduleOn: boolean, charging: boolean): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const btn = (start: boolean, text: string) => html`<button
       class="chip ${this.armed === `charging:${start ? "on" : "off"}` ? "armed" : ""} ${this.pendingIds.has(id) ? "pending" : ""}"
@@ -2066,7 +2152,8 @@ export class VolvoCarCard extends LitElement {
       ${text}
     </button>`;
     return html`<div class="ctl-more charge-buttons">
-      ${scheduleOn ? btn(true, L("override_schedule")) : nothing} ${btn(false, L("stop_charging"))}
+      ${scheduleOn ? btn(true, L("override_schedule")) : charging ? nothing : btn(true, L("start_charging"))}
+      ${charging ? btn(false, L("stop_charging")) : nothing}
     </div>`;
   }
 
@@ -2100,7 +2187,7 @@ export class VolvoCarCard extends LitElement {
     const hasChargeSettings = !!(e.target_soc || e.target_soc_mode || e.charge_current_limit || chargeSwitch || schedule);
     // With an air purifier the Climate tile opens a panel with both; Purify air then lives there, not in "…".
     // So does a car with climate timers, or with a climate temperature or heating to set: they're in that panel.
-    const hasAir = usable(e.air_purification);
+    const hasAir = usable(e.air_purification) && !this.hides("air_purification");
     const hasTimers = this.timerIds(e).length > 0;
     const hasClimatePanel = hasFan && (hasAir || hasTimers || this.hasClimateSettings(e) || !!this.filterText(e));
     const extras = this.extraActions(e).filter((x) => !(hasClimatePanel && hasAir && x.id === e.air_purification));
@@ -2112,12 +2199,13 @@ export class VolvoCarCard extends LitElement {
     let chargeSub = "";
     if (kind !== "ice") {
       if (chargeState === "charging") {
-        const at = this.chargeDoneAt();
-        chargeSub = at ? `${L("charge_done_at")} ${at}` : label(this.config.labels, "charging");
+        chargeSub = this.chargeTimeText() ?? L("charging");
       } else if (chargeState === "done") {
         chargeSub = L("done");
       } else if (chargeState === "scheduled" && this.scheduleStartText()) {
         chargeSub = this.scheduleStartText()!;
+      } else if (chargeState === "paused") {
+        chargeSub = L("paused");
       } else {
         chargeSub = chargeState === "scheduled" ? L("scheduled") : this.plugText(e, connected);
       }
@@ -2125,9 +2213,16 @@ export class VolvoCarCard extends LitElement {
       if (problem) chargeSub = L(problem);
     }
 
+    const showLock = !!e.lock && !this.hides("button_lock");
+    const showFan = hasFan && !this.hides("button_climate");
+    const showEngine = hasEngine && !this.hides("button_engine");
+    const showMore = extras.length > 0 && !this.hides("button_more");
+    const chargeTile = kind !== "ice" && !this.hides("tile_charge");
+    const climateTile = hasFan && !this.hides("tile_climate");
+
     return html`
-      <div class="controls">
-        ${e.lock
+      ${showLock || showFan || showEngine || showMore ? html`<div class="controls">
+        ${showLock
           ? html`<button
               class="ctl ${this.armed === "unlock" || this.armed === "lock" ? "armed" : ""} ${lockPending || lock.moving ? "pending" : ""} ${lock.moving && !lockPending ? "starting" : ""} ${lock.alert ? "on" : ""}"
               title=${lock.usable ? lockAction : lock.text}
@@ -2138,7 +2233,7 @@ export class VolvoCarCard extends LitElement {
               ${this.renderLockIcon(lock)}
             </button>`
           : nothing}
-        ${hasFan
+        ${showFan
           ? html`<button
               class="ctl ${this.armed === "climate" ? "armed" : ""} ${climatePending ? "pending" : ""} ${climateStarting ? "starting" : ""}"
               title=${L("climate")}
@@ -2148,7 +2243,7 @@ export class VolvoCarCard extends LitElement {
               ${this.renderIcon(FAN_ICON, climateOn ? "spin" : "", climateOn)}
             </button>`
           : nothing}
-        ${hasEngine
+        ${showEngine
           ? html`<button
               class="ctl ${engineOn ? "on" : ""} ${this.armed === "start" || this.armed === "stop" ? "armed" : ""} ${enginePending ? "pending" : ""}"
               title=${engineOn ? L("stop_car") : L("start_car")}
@@ -2158,7 +2253,7 @@ export class VolvoCarCard extends LitElement {
               ${this.renderStrokeIcon(POWER_ICON_INNER)}
             </button>`
           : nothing}
-        ${extras.length
+        ${showMore
           ? html`<button
               class="ctl ${this.moreOpen ? "open" : ""}"
               title=${L("more")}
@@ -2168,8 +2263,8 @@ export class VolvoCarCard extends LitElement {
               ${this.renderStrokeIcon(MORE_ICON_INNER)}
             </button>`
           : nothing}
-      </div>
-      ${this.moreOpen && extras.length
+      </div>` : nothing}
+      ${this.moreOpen && showMore
         ? html`<div class="ctl-more">
             ${extras.map(
               (x) =>
@@ -2183,8 +2278,8 @@ export class VolvoCarCard extends LitElement {
           </div>`
         : nothing}
       ${banner}
-      <div class="tiles">
-        ${kind !== "ice"
+      ${chargeTile || climateTile ? html`<div class="tiles ${chargeTile && climateTile ? "" : "one"}">
+        ${chargeTile
           ? html`<button
               class="tile"
               aria-expanded=${hasChargeSettings ? String(this.chargeSettingsOpen) : nothing}
@@ -2199,7 +2294,7 @@ export class VolvoCarCard extends LitElement {
               <div class="tile-sub">${chargeSub}</div>
             </button>`
           : nothing}
-        ${hasFan
+        ${climateTile
           ? html`<button
               class="tile ${climateOn || purifying ? "on" : ""}"
               aria-expanded=${hasClimatePanel ? String(this.climatePanelOpen) : nothing}
@@ -2226,8 +2321,8 @@ export class VolvoCarCard extends LitElement {
               </div>
             </button>`
           : nothing}
-      </div>
-      ${this.chargeSettingsOpen && hasChargeSettings
+      </div>` : nothing}
+      ${this.chargeSettingsOpen && hasChargeSettings && chargeTile
         ? html`<div class="charge-settings">
             ${this.renderLimitMode(e)}
             ${this.renderSliderRow(e.target_soc, L("target_soc"), "%")}
@@ -2235,10 +2330,10 @@ export class VolvoCarCard extends LitElement {
             ${this.renderSliderRow(e.charge_current_limit, L("charge_current_limit"), "A")}
             ${this.refused(e, "amp_limit", e.charge_current_limit) ? this.renderNote(L("car_refused"), "bad") : nothing}
             ${schedule ? this.renderScheduleRow(e, schedule) : nothing}
-            ${chargeSwitch ? this.renderChargingButtons(chargeSwitch, !!schedule && getState(this.hass, schedule) === "on") : nothing}
+            ${chargeSwitch ? this.renderChargingButtons(chargeSwitch, !!schedule && getState(this.hass, schedule) === "on", chargeState === "charging") : nothing}
           </div>`
         : nothing}
-      ${this.climatePanelOpen && hasClimatePanel ? this.renderClimatePanel(e, climateAsked, climatePending, purifying, hasAir) : nothing}
+      ${this.climatePanelOpen && hasClimatePanel && climateTile ? this.renderClimatePanel(e, climateAsked, climatePending, purifying, hasAir) : nothing}
     `;
   }
 
@@ -2259,7 +2354,7 @@ export class VolvoCarCard extends LitElement {
         { id: e.close_windows, text: L("close_windows"), kind: "press", confirm: true },
         { id: e.open_sunroof, text: L("open_sunroof"), kind: "press", confirm: true },
         { id: e.close_sunroof, text: L("close_sunroof"), kind: "press", confirm: true },
-        { id: e.air_purification, text: L("purify_air"), kind: "switch" },
+        { id: this.hides("air_purification") ? undefined : e.air_purification, text: L("purify_air"), kind: "switch" },
       ] as (Omit<Extra, "id"> & { id?: string })[]
     ).filter((x): x is Extra => {
       const st = x.id ? this.hass.states[x.id]?.state : undefined;
@@ -2397,13 +2492,14 @@ export class VolvoCarCard extends LitElement {
     }
     if (this.isPurifying(e)) return L("purifying");
     if (chargeState === "charging") {
-      const at = this.chargeDoneAt();
-      return at ? `${L("charging")} · ${L("charge_done_at").toLowerCase()} ${at}` : L("charging");
+      const time = this.chargeTimeText();
+      return time ? `${L("charging")} · ${time.charAt(0).toLocaleLowerCase(this.locale)}${time.slice(1)}` : L("charging");
     }
     const problem = chargeNote(this.hass, e, this.vehicleKind(e));
     if (problem) return L(problem);
     if (chargeState === "done") return L("charging_done");
     if (chargeState === "scheduled") return this.scheduleStartText() ?? L("scheduled");
+    if (chargeState === "paused") return L("paused");
     return connected ? L("charge_plugged_in") : L("ready_to_use");
   }
 
@@ -2564,9 +2660,10 @@ export class VolvoCarCard extends LitElement {
     kind: VehicleKind,
     chargeState: ChargeState,
     connected: boolean,
-    warnings: WarningItem[],
+    allWarnings: WarningItem[],
   ): TemplateResult {
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const warnings = allWarnings.filter((w) => !this.hides(w.service ? "maintenance" : "warnings"));
     const soc = numState(this.hass, e.battery);
     const range = numState(this.hass, e.distance_to_empty_battery);
     const target = numState(this.hass, e.target_soc);
@@ -2576,7 +2673,7 @@ export class VolvoCarCard extends LitElement {
     // Like the Polestar app: the tile names an open door, boot or bonnet, but open windows only show on the
     // picture; the Exterior page says "Windows open".
     const doorOpen = open.some((r) => DOOR_LIKE.has(r));
-    const openName = doorOpen ? this.openingsText(e) : "";
+    const openName = doorOpen && !this.hides("openings") ? this.openingsText(e) : "";
     const phase = this.climatePhase(e);
     const initializing = phase === "starting" && this.climateStarting(e);
     const climateValue =
@@ -2593,10 +2690,11 @@ export class VolvoCarCard extends LitElement {
                 : this.nextTimerDay(e) ?? L("climate_not_running");
     let chargeValue: string;
     if (charging) {
-      const at = this.chargeDoneAt();
-      chargeValue = at ? `${L("charge_done_at")} ${at}` : L("charging");
+      chargeValue = this.chargeTimeText() ?? L("charging");
     } else if (chargeState === "scheduled" && this.scheduleStartText()) {
       chargeValue = this.scheduleStartText()!;
+    } else if (chargeState === "paused") {
+      chargeValue = L("paused");
     } else if (target !== undefined) {
       chargeValue = `${round(target)}% ${L("limit")}`;
     } else {
@@ -2619,10 +2717,13 @@ export class VolvoCarCard extends LitElement {
       <div class="ps-tile-icon">${icon}${corner}</div>
     </button>`;
     // Charging, the app swaps the name and status for when it'll be done and at what power.
-    const doneAt = charging ? this.chargeDoneAt() : null;
+    const want = this.config.charge_time ?? "both";
+    const doneAt = charging && (want === "both" || want === "done") ? this.chargeDoneAt() : null;
+    const left = charging && want === "left" ? this.chargingTimeLeft() : null;
     const power = charging ? this.chargingPower() : null;
     const chargeFacts = [
       ...(doneAt ? [[L("done"), doneAt, e.charging_time_left]] : []),
+      ...(left ? [[L("charging"), left, e.charging_time_left]] : []),
       ...(power ? [[L("power"), power, e.charging_power]] : []),
     ] as [string, string, string | undefined][];
     // The tile has room for the street only; its page shows the rest.
@@ -2638,7 +2739,7 @@ export class VolvoCarCard extends LitElement {
           ${soc !== undefined
             ? html`<div class="ps-bar">
                 <div class="ps-fill ${charging ? "charging" : ""}" style=${`width:${Math.max(0, Math.min(100, soc))}%`}></div>
-                ${target !== undefined && target < 100 ? html`<div class="ps-limit" style=${`left:${target}%`}></div>` : nothing}
+                ${target !== undefined && target < 100 && !this.hides("charge_target") ? html`<div class="ps-limit" style=${`left:${target}%`}></div>` : nothing}
               </div>`
             : nothing}
           ${warnings.length ? html`<div class="ps-chips">${this.renderTopChips(e, warnings)}</div>` : nothing}
@@ -2646,13 +2747,9 @@ export class VolvoCarCard extends LitElement {
             class="ps-namebox"
             role="button"
             tabindex="0"
+            @keydown=${this.keyTap}
             @click=${(ev: Event) => {
               ev.stopPropagation();
-              this.psOpen("car");
-            }}
-            @keydown=${(ev: KeyboardEvent) => {
-              if (ev.key !== "Enter" && ev.key !== " ") return;
-              ev.preventDefault();
               this.psOpen("car");
             }}
           >
@@ -2680,7 +2777,7 @@ export class VolvoCarCard extends LitElement {
       </div>
       ${this.warningsOpen && warnings.length > 1 ? this.renderWarningList(warnings) : nothing}
       <div class="ps-tiles">
-        ${e.lock
+        ${e.lock && !this.hides("tile_exterior")
           ? tile(
               "exterior",
               L("exterior"),
@@ -2689,7 +2786,7 @@ export class VolvoCarCard extends LitElement {
               this.renderLockIcon(lock),
             )
           : nothing}
-        ${hasFan
+        ${hasFan && !this.hides("tile_climate")
           ? tile(
               "climate",
               L("climate"),
@@ -2698,10 +2795,10 @@ export class VolvoCarCard extends LitElement {
               phase === "starting" && !initializing ? html`<div class="ps-spinner"></div>` : this.renderIcon(FAN_ICON),
             )
           : nothing}
-        ${kind !== "ice"
+        ${kind !== "ice" && !this.hides("tile_charge")
           ? tile("charge", L("charge"), chargeValue, charging, html`<div class="ps-ring">${this.renderIcon(BOLT_ICON)}</div>`)
           : nothing}
-        ${place || e.flash || e.location || e.location_address
+        ${(place || e.flash || e.location || e.location_address) && !this.hides("tile_location")
           ? tile(
               "location",
               L("location"),
@@ -2712,6 +2809,7 @@ export class VolvoCarCard extends LitElement {
             )
           : nothing}
       </div>
+      ${this.renderCustom()}
     `;
   }
 
@@ -2765,6 +2863,10 @@ export class VolvoCarCard extends LitElement {
     const plug = this.plugText(e, connected);
     const status = this.psStatus(e, chargeState, connected);
     const scheduleOn = getState(this.hass, e.charge_schedule) === "on";
+    const power = charging ? this.chargingPower() : null;
+    // The line above says when it'll be done; with both asked for, the time left goes here.
+    const left = charging && (this.config.charge_time ?? "both") === "both" ? this.chargingTimeLeft() : null;
+    const chargeLine = [power ? [this.chargingType(), power].filter(Boolean).join(" ") : "", left].filter(Boolean).join(" · ");
     return html`<div class="ps-page">
       ${this.renderPsHead(L("charge"))}
       <div class="ps-charge-block" @click=${() => this.moreInfo(e.battery)}>
@@ -2778,7 +2880,7 @@ export class VolvoCarCard extends LitElement {
       <div class="ps-page-body">
         <div class="ps-headline">${plug}</div>
         ${status !== plug ? html`<div class="ps-subline">${status}</div>` : nothing}
-        ${charging && this.chargingPower() ? html`<div class="ps-small">${[this.chargingType(), this.chargingPower()].filter(Boolean).join(" ")}</div>` : nothing}
+        ${chargeLine ? html`<div class="ps-small">${chargeLine}</div>` : nothing}
       </div>
       ${kind !== "ice" && (e.target_soc || e.charge_current_limit)
         ? html`<div class="ps-section">${L("set_limits")}</div>
@@ -2806,10 +2908,13 @@ export class VolvoCarCard extends LitElement {
         ? html`<div class="ps-bottom">
             ${this.renderPsBar(
               "",
-              L("stop_charging"),
-              () => this.setCharging(e.charging_switch!, false),
+              charging ? L("stop_charging") : scheduleOn ? L("override_schedule") : L("start_charging"),
+              () =>
+                charging || !scheduleOn
+                  ? this.setCharging(e.charging_switch!, !charging)
+                  : this.setCharging(e.charging_switch!, true, L("override_schedule")),
               this.pendingIds.has(e.charging_switch),
-              scheduleOn
+              charging && scheduleOn
                 ? [
                     {
                       text: L("override_schedule"),
@@ -2820,7 +2925,7 @@ export class VolvoCarCard extends LitElement {
                   ]
                 : [],
               "bar",
-              "charging:off",
+              charging ? "charging:off" : "charging:on",
             )}
           </div>`
         : nothing}
@@ -2878,7 +2983,7 @@ export class VolvoCarCard extends LitElement {
       this.psDialog = null;
       // The dialog was the confirmation; say what happens next like a second tap would.
       this.confirmedLabel = L("unlock_boot");
-      void this.withPending(id, () =>
+      this.send(id, () =>
         id.startsWith("lock.")
           ? this.hass.callService("lock", "unlock", { entity_id: id })
           : this.hass.callService("button", "press", { entity_id: id }),
@@ -3170,14 +3275,14 @@ export class VolvoCarCard extends LitElement {
           </div>
         </div>
       </div>
-      ${e.air_purification
+      ${e.air_purification && !this.hides("air_purification")
         ? html`<div class="ps-bottom">
             ${this.renderPsBar(
               "",
               purifying ? L("stop") : L("start"),
               () =>
                 this.confirm("purify", purifying ? L("stop_purifying") : L("purify_air")) &&
-                void this.withPending(e.air_purification!, () =>
+                this.send(e.air_purification!, () =>
                   this.hass.callService("switch", purifying ? "turn_off" : "turn_on", { entity_id: e.air_purification }),
                 ),
               this.pendingIds.has(e.air_purification),
@@ -3530,7 +3635,7 @@ export class VolvoCarCard extends LitElement {
           ${t.unavailable
             ? nothing
             : this.renderSwitch(t.entity, t.on, `timer:${t.entity}`, name, () =>
-                void this.withPending(t.entity, () =>
+                this.send(t.entity, () =>
                   this.hass.callService("switch", t.on ? "turn_off" : "turn_on", { entity_id: t.entity }),
                 ),
               )}
@@ -3727,6 +3832,61 @@ export class VolvoCarCard extends LitElement {
     </div>`;
   }
 
+  private customName(x: VolvoCustomItem): string {
+    return x.name || this.hass.states[x.entity]?.attributes?.friendly_name || x.entity;
+  }
+
+  private customState(id: string): string {
+    const st = this.hass.states[id];
+    if (!st) return NO_VALUE;
+    if (this.hass.formatEntityState) return this.hass.formatEntityState(st);
+    return `${st.state} ${st.attributes?.unit_of_measurement ?? ""}`.trim();
+  }
+
+  private customIcon(x: VolvoCustomItem): TemplateResult {
+    if (x.icon) return html`<ha-icon icon=${x.icon}></ha-icon>`;
+    return html`<ha-state-icon .hass=${this.hass} .stateObj=${this.hass.states[x.entity]}></ha-state-icon>`;
+  }
+
+  /** Runs one of your own buttons, with the same second tap as the card's own; or opens the entity when there's nothing
+   *  to press (a select, a cover). */
+  private runCustom(x: VolvoCustomItem): void {
+    const action = customAction(x.entity);
+    if (!action) return this.moreInfo(x.entity);
+    if (!this.arm(`custom:${x.entity}`, this.customName(x))) return;
+    this.send(x.entity, () => this.hass.callService(action[0], action[1], { entity_id: x.entity }));
+  }
+
+  /** `custom_readings` as rows and `custom_buttons` as chips, under the card's own tiles in either layout. */
+  private renderCustom(): TemplateResult | typeof nothing {
+    const readings = customItems(this.config.custom_readings);
+    const buttons = customItems(this.config.custom_buttons);
+    if (!readings.length && !buttons.length) return nothing;
+    // A press has no state worth showing; a switch or a select does.
+    const shows = (id: string) => !/^(button|input_button|script|scene|automation)\./.test(id);
+    return html`<div class="custom">
+      ${readings.map(
+        (x) => html`<div class="custom-row" role="button" tabindex="0" @keydown=${this.keyTap} @click=${() => this.moreInfo(x.entity)}>
+          ${this.customIcon(x)}<span class="custom-name">${this.customName(x)}</span><span>${this.customState(x.entity)}</span>
+        </div>`,
+      )}
+      ${buttons.length
+        ? html`<div class="custom-buttons">
+            ${buttons.map((x) => {
+              const st = this.hass.states[x.entity]?.state;
+              return html`<button
+                class="chip ${this.pendingIds.has(x.entity) ? "pending" : ""} ${this.armed === `custom:${x.entity}` ? "armed" : ""}"
+                ?disabled=${st === undefined || st === "unavailable"}
+                @click=${() => this.runCustom(x)}
+              >
+                ${this.customIcon(x)}<span>${this.customName(x)}${shows(x.entity) ? html` · ${this.customState(x.entity)}` : nothing}</span>
+              </button>`;
+            })}
+          </div>`
+        : nothing}
+    </div>`;
+  }
+
   private renderAddress(e: VolvoCardEntities): TemplateResult {
     const st = this.hass.states[e.location_address!];
     const addr = st?.state;
@@ -3743,7 +3903,7 @@ export class VolvoCarCard extends LitElement {
 
   /** This month's driving, like the address row: "34 trips · 812 km" (Volvo C3). */
   private renderMonth(e: VolvoCardEntities): TemplateResult | typeof nothing {
-    if (this.config.show_trips === false) return nothing;
+    if (this.hides("trips")) return nothing;
     const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
     const trips = isKnown(this.hass, e.trips_this_month) ? numState(this.hass, e.trips_this_month) : undefined;
     const distance = isKnown(this.hass, e.distance_this_month) ? numState(this.hass, e.distance_this_month) : undefined;
@@ -4333,6 +4493,10 @@ export class VolvoCarCard extends LitElement {
       height: 28px;
       transition: opacity 0.15s;
     }
+    .ctl[disabled] {
+      opacity: 0.4;
+      cursor: default;
+    }
     .ctl:hover {
       background: rgba(127, 127, 127, 0.2);
     }
@@ -4475,6 +4639,9 @@ export class VolvoCarCard extends LitElement {
       background: var(--divider-color, rgba(127, 127, 127, 0.25));
       font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
     }
+    .tiles.one {
+      grid-template-columns: 1fr;
+    }
     .tile {
       background: var(--volvo-tile-auto, var(--ha-card-background, var(--card-background-color)));
       padding: 14px 14px 16px;
@@ -4493,6 +4660,12 @@ export class VolvoCarCard extends LitElement {
     .maint-text:focus-visible {
       outline: 2px solid var(--volvo-accent-color);
       outline-offset: -3px;
+    }
+    .tile:focus-visible,
+    .maint-banner:focus-visible,
+    .ps-namebox:focus-visible {
+      outline: 2px solid var(--volvo-accent-color);
+      outline-offset: -2px;
     }
     .tile .icon-svg-stroke {
       width: 26px;
@@ -4977,6 +5150,64 @@ export class VolvoCarCard extends LitElement {
       margin-bottom: 8px;
     }
 
+    /* Your own readings and buttons. */
+    .custom {
+      padding: 8px 16px;
+      border-top: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+      color: var(--primary-text-color);
+      font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+      font-size: 14px;
+    }
+    .ps .custom {
+      border-top: 0;
+      color: var(--ps-text);
+    }
+    .custom-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      cursor: pointer;
+    }
+    .custom-row:focus-visible {
+      outline: 2px solid var(--volvo-accent-color);
+    }
+    .custom-row ha-icon,
+    .custom-row ha-state-icon {
+      --mdc-icon-size: 20px;
+      flex: none;
+    }
+    .custom-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .custom-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 0;
+    }
+    .custom-buttons .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: inherit;
+    }
+    .custom-buttons .chip.armed {
+      color: #ffb020;
+    }
+    .custom-buttons .chip[disabled] {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .custom-buttons ha-icon,
+    .custom-buttons ha-state-icon {
+      --mdc-icon-size: 18px;
+    }
+
     .address {
       display: flex;
       align-items: center;
@@ -5198,6 +5429,16 @@ export class VolvoCarCard extends LitElement {
     .status.with-power .status-open {
       font-size: clamp(13px, 4cqw, 15px);
     }
+    /* Two lines in the strip under the cable, so the small one doesn't sit on it. */
+    .status.under-cable {
+      bottom: 7px;
+      font-size: clamp(14px, 5cqw, 20px);
+      line-height: 1.1;
+    }
+    .status.under-cable .status-open {
+      font-size: clamp(11px, 3.4cqw, 14px);
+      margin-bottom: 0;
+    }
     /* On a narrow card, "electric" after the range would run into the charge port. */
     @container (max-width: 330px) {
       .sub-label {
@@ -5212,8 +5453,25 @@ export class VolvoCarCard extends LitElement {
     .status.beside-car {
       max-width: 44%;
     }
-    .status.beside-car > span,
-    .status.beside-time > span {
+    /* The status and the power, with a dot between them. The dot sits in a gutter in front of the power; the line starts
+       a gutter further left and clips it, so when the power wraps onto its own line the dot goes instead of leading it. */
+    .status-line {
+      display: flex;
+      flex-wrap: wrap;
+      margin-left: -0.75em;
+      clip-path: inset(-20px -20px -20px 0.72em);
+    }
+    .status-line > span {
+      position: relative;
+      padding-left: 0.75em;
+    }
+    .status-line > .power::before {
+      content: "·";
+      position: absolute;
+      left: 0.27em;
+    }
+    .status.beside-car .status-line > span,
+    .status.beside-time .status-line > span {
       white-space: nowrap;
     }
 

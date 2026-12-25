@@ -36,9 +36,9 @@ schedule's times are settings, not commands, and change without a second tap.
 - **Charge tile**: "Done at 19:58" while charging (needs `charging_time_left`), otherwise
   "Plugged in" / "Unplugged", or "Charging fault" / "Won't finish in time". Tapping it opens a panel with sliders for `target_soc` /
   `charge_current_limit`, the charge schedule (`charge_schedule`, with its times from `charge_schedule_start` /
-  `charge_schedule_end`) as a switch, and while the cable is in, Stop charging and, when the schedule is on, Override
+  `charge_schedule_end`) as a switch, and while the cable is in, Start or Stop charging or, when the schedule is on, Override
   charge schedule to charge now (`charging_switch`, the car's Charging switch). With none of these it opens the charging status history. In the Polestar layout,
-  Stop charging is a bar at the bottom of the Charge page, with Override charge schedule under its ^.
+  that's a bar at the bottom of the Charge page; while charging on a schedule, Override charge schedule is under its ^.
   See [Charge settings](#charge-settings).
 - **Climate tile**: running / not running / purifying, with the icon and title in the accent color while
   running — matching the fan button's own "on" highlight, not just the text. With `air_purification`, tapping it
@@ -119,8 +119,9 @@ it's plugged in. "Scheduled" is the fallback for "connected but not charging" (w
 timer); an entity that instead reports the session finished (containing "done", "complete", or
 "finished" — e.g. Volvo C3's "Done", which can happen well under 100% when charging to a
 lower target, or Polestar C3's "Charge level good to go") shows **Done** instead, and one that
-reports "idle", discharging (V2H, V2L) or an error falls back to the plain locked/unlocked text
-rather than implying a schedule is pending. Override the "Done" wording
+reports "idle", discharging (V2H, V2L) an error, or nothing at all (unknown, unavailable)
+falls back to the plain locked/unlocked text rather than implying a schedule is pending. A paused session says
+**Charging paused** (`labels.paused`). Override the "Done" wording
 with `labels.done`.
 
 ## Climate timers
