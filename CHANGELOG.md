@@ -12,6 +12,7 @@ All in the visual editor:
   battery is low and the car isn't plugged in (`low_battery_warning`).
 - **Your own buttons and readings** from any entities (`custom_buttons`, `custom_readings`).
 - A picker for every entity, showing what the card found by itself.
+- The climate animation can be set to heating or cooling (`images.climate_effect`).
 - Colour pickers for the background and accent, and sliders for the cable and charge port.
 
 ### Changed
