@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { HomeAssistant, VolvoCardConfig, VolvoCardEntities, VolvoCardOverlay, VolvoCustomItem } from "./types";
 import { entitiesFromDevice } from "./device";
 import { resolveOverlay } from "./overlays";
+import { COMPACT_LOW_BATTERY, CompactTapAction } from "./compact";
 import { ACTIONS, ENTITY_GROUPS, HIDEABLE, OPEN_WARN_MINUTES, customItems, isHidden } from "./options";
 
 /** Integrations whose cars the card sets itself up from (`device:`). */
@@ -12,7 +13,8 @@ const INTEGRATIONS = ["volvo_au", "polestar", "volvo"];
 interface FormData {
   device?: string;
   name?: string;
-  layout?: "default" | "polestar";
+  layout?: "default" | "polestar" | "compact";
+  tap_action?: CompactTapAction;
   header?: "app" | "classic";
   appHeaderStat?: "battery" | "range";
   controls?: boolean;
@@ -76,6 +78,9 @@ const CABLE: [keyof VolvoCardOverlay, string, number, number, number, string][] 
   ["back_scale", "Car size from behind", 0.5, 1.5, 0.01, "×"],
 ];
 
+/** What `low_battery_warning` is when it isn't set. */
+const lowDefault = (layout: VolvoCardConfig["layout"]) => (layout === "compact" ? COMPACT_LOW_BATTERY : 0);
+
 /** An overlay value as its slider's number. Older settings in px are for a 340 px card. */
 function sliderValue(value: string | number | undefined): number | undefined {
   if (typeof value === "number") return value;
@@ -97,6 +102,7 @@ const LABELS: Record<string, string> = {
   device: "Car",
   name: "Name",
   layout: "Layout",
+  tap_action: "Tap",
   header: "Header",
   appHeaderStat: "Big number",
   controls: "Button bar and tiles",
@@ -142,7 +148,8 @@ const HELPERS: Record<string, string> = {
   climate_timers: "Leave empty for the car's own.",
   cable_custom: "For a car whose cable doesn't meet the charge port. Shows on the card while the car is plugged in.",
   model: "Leave empty for the car's own. It picks the cable's place and the accent colour.",
-  layout: "Polestar app: big charge and range, the car from above, and four tiles that each open a page.",
+  layout: "Polestar app: big charge and range, the car from above, and four tiles that each open a page. Compact: one short card with the level, range and what the car is doing, and no controls.",
+  tap_action: "What a tap on the card does. Opens the battery's history when not set.",
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only). CSS takes anything else, such as a gradient.",
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
@@ -214,7 +221,7 @@ export class VolvoCarCardEditor extends LitElement {
       charge_time: c.charge_time ?? "both",
       show_power: c.show_power ?? true,
       open_warn_minutes: c.open_warn_minutes ?? OPEN_WARN_MINUTES,
-      low_battery_warning: c.low_battery_warning ?? 0,
+      low_battery_warning: c.low_battery_warning ?? lowDefault(c.layout),
       warnings: c.entities?.warnings ?? [],
       climate_timers: c.entities?.climate_timers ?? [],
       fuel_tank_capacity_l: c.entities?.fuel_tank_capacity_l,
@@ -253,7 +260,8 @@ export class VolvoCarCardEditor extends LitElement {
       ...this.extraForm(c),
       device: this.deviceId(c.device),
       name: c.name,
-      layout: c.layout === "polestar" ? "polestar" : "default",
+      layout: c.layout === "polestar" || c.layout === "compact" ? c.layout : "default",
+      tap_action: c.tap_action,
       header: c.header ?? "classic",
       appHeaderStat: c.appHeaderStat ?? "battery",
       controls: c.controls ?? false,
@@ -290,7 +298,8 @@ export class VolvoCarCardEditor extends LitElement {
     const oldId = this.deviceId(old.device);
     set("device", (d.device ?? "") === (oldId ?? "") ? old.device : d.device);
     set("name", d.name);
-    set("layout", d.layout === "polestar" ? "polestar" : undefined);
+    set("layout", d.layout === "polestar" || d.layout === "compact" ? d.layout : undefined);
+    if (d.layout === "compact") set("tap_action", d.tap_action);
     set("header", d.header === "classic" ? undefined : d.header);
     set("appHeaderStat", d.header === "app" && d.appHeaderStat === "range" ? "range" : undefined);
     set("controls", d.controls ? true : undefined);
@@ -346,7 +355,10 @@ export class VolvoCarCardEditor extends LitElement {
     set("charge_time", d.charge_time === "both" ? undefined : d.charge_time);
     set("show_power", d.show_power === false ? false : undefined);
     set("open_warn_minutes", d.open_warn_minutes === OPEN_WARN_MINUTES ? undefined : d.open_warn_minutes);
-    set("low_battery_warning", d.low_battery_warning || undefined);
+    // The default depends on the layout, so an untouched slider keeps the setting (or its absence) when that changes.
+    if (d.low_battery_warning !== (old.low_battery_warning ?? lowDefault(old.layout))) {
+      set("low_battery_warning", d.low_battery_warning === lowDefault(c.layout) ? undefined : d.low_battery_warning);
+    }
     set("model", d.model as string | undefined);
 
     // Only what was on offer can have been unticked; anything else in `hide:` stays.
@@ -404,6 +416,7 @@ export class VolvoCarCardEditor extends LitElement {
   }
 
   private schema(d: FormData): unknown[] {
+    const compact = d.layout === "compact";
     const c = this.config!;
     const pictures = this.pictureNames(d.device);
     const picker = (extra: { value: string; label: string }[] = []) => ({
@@ -434,9 +447,10 @@ export class VolvoCarCardEditor extends LitElement {
         selector: { device: { filter: INTEGRATIONS.map((integration) => ({ integration })) } },
       },
       { name: "name", selector: { text: {} } },
-      { name: "layout", selector: select([["default", "Volvo app"], ["polestar", "Polestar app"]]) },
-      // The Polestar layout has its own header and tiles, so these only apply to the Volvo one.
-      ...(d.layout === "polestar" ? [] : [
+      { name: "layout", selector: select([["default", "Volvo app"], ["polestar", "Polestar app"], ["compact", "Compact"]]) },
+      ...(compact ? [{ name: "tap_action", selector: { ui_action: { actions: ["more-info", "navigate", "url", "none"] } } }] : []),
+      // The other layouts have their own header and no button bar, so these only apply to the Volvo one.
+      ...(d.layout === "polestar" || compact ? [] : [
       {
         type: "grid",
         name: "",
@@ -463,6 +477,7 @@ export class VolvoCarCardEditor extends LitElement {
           // The Volvo layout's buttons and tiles come with the button bar; the Polestar one has no button bar.
           ...SHOWN.filter(
             ([group]) =>
+              (!compact || group === "picture") &&
               (group !== "buttons" || (d.layout !== "polestar" && d.controls)) &&
               (group !== "tiles" || d.layout === "polestar" || d.controls) &&
               (group !== "actions" || d.layout === "polestar" || d.controls),
@@ -476,7 +491,7 @@ export class VolvoCarCardEditor extends LitElement {
               },
             },
           })),
-          { name: "show_climate_timers", selector: { boolean: {} } },
+          ...(compact ? [] : [{ name: "show_climate_timers", selector: { boolean: {} } }]),
         ],
       ),
       section("Charging and alerts", "mdi:ev-station", [
@@ -489,7 +504,7 @@ export class VolvoCarCardEditor extends LitElement {
             ["none", "Neither"],
           ]),
         },
-        { name: "show_power", selector: { boolean: {} } },
+        ...(compact ? [] : [{ name: "show_power", selector: { boolean: {} } }]),
         {
           name: "open_warn_minutes",
           selector: { number: { min: 0, max: 120, step: 1, mode: "slider", unit_of_measurement: "min" } },
@@ -499,7 +514,7 @@ export class VolvoCarCardEditor extends LitElement {
           selector: { number: { min: 0, max: 80, step: 5, mode: "slider", unit_of_measurement: "%" } },
         },
       ]),
-      section("Your own buttons and readings", "mdi:plus-box-multiple", [
+      ...(compact ? [] : [section("Your own buttons and readings", "mdi:plus-box-multiple", [
         ...own("custom_buttons", {
           filter: {
             domain: [
@@ -509,7 +524,7 @@ export class VolvoCarCardEditor extends LitElement {
           },
         }),
         ...own("custom_readings", {}),
-      ]),
+      ])]),
       {
         type: "expandable",
         name: "",
@@ -544,19 +559,24 @@ export class VolvoCarCardEditor extends LitElement {
         title: "Pictures",
         icon: "mdi:car-side",
         schema: [
-          { name: "view_parked", selector: picker() },
-          { name: "view_plugged_in", selector: picker() },
-          { name: "view_driving", selector: picker() },
-          { name: "view_climate", selector: picker([{ value: "app", label: "app (Volvo app animation)" }]) },
+          // The compact layout picks its own picture for each state.
+          ...(compact
+            ? []
+            : [
+                { name: "view_parked", selector: picker() },
+                { name: "view_plugged_in", selector: picker() },
+                { name: "view_driving", selector: picker() },
+                { name: "view_climate", selector: picker([{ value: "app", label: "app (Volvo app animation)" }]) },
+              ]),
           // Only the app's animation has a heating and a cooling version.
-          ...(d.view_climate === "app"
+          ...(d.view_climate === "app" && !compact
             ? [{ name: "climate_effect", selector: select([["auto", "Automatic"], ["heating", "Heating"], ["cooling", "Cooling"]]) }]
             : []),
           { name: "show_openings", selector: { boolean: {} } },
           { name: "fallback", selector: { text: {} } },
           { name: "model", selector: { text: {} } },
-          { name: "cable_custom", selector: { boolean: {} } },
-          ...(d.cable_custom
+          ...(compact ? [] : [{ name: "cable_custom", selector: { boolean: {} } }]),
+          ...(d.cable_custom && !compact
             ? CABLE.map(([key, , min, max, step, unit]) => ({
                 name: `cable_${key}`,
                 selector: { number: { min, max, step, mode: "slider", ...(unit ? { unit_of_measurement: unit } : {}) } },

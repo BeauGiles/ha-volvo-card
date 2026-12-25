@@ -40,7 +40,7 @@
   customElements.define("ha-card", class extends HTMLElement {
     connectedCallback() {
       this.style.display = "block";
-      this.style.background = "var(--ha-card-background)";
+      this.style.background ||= "var(--ha-card-background)"; // the card may bring its own
       this.style.borderRadius = "12px";
       this.style.overflow = "hidden";
     }
@@ -216,6 +216,8 @@ function carEntities(car, s) {
     ["binary_sensor", "hood", open.has("hood") ? "on" : "off"],
     ["binary_sensor", "sunroof", open.has("sunroof") ? "on" : "off"],
     ["binary_sensor", "tyre_warning", warnings.has("tyre_warning") ? "on" : "off"],
+    ["binary_sensor", "alarm_triggered", warnings.has("alarm_triggered") ? "on" : "off"],
+    ["binary_sensor", "battery_thermal_event", warnings.has("battery_thermal_event") ? "on" : "off"],
     ["binary_sensor", "service_warning", warnings.has("service_warning") ? "on" : "off"],
     ["binary_sensor", "washer_fluid_warning", warnings.has("washer_fluid_warning") ? "on" : "off"],
     ["sensor", "fl_tyre_pressure", warnings.has("tyre_warning") ? "1.9" : "2.5", { unit_of_measurement: "bar" }],
@@ -226,6 +228,7 @@ function carEntities(car, s) {
   ];
   const friendly = {
     tyre_warning: "Tyre warning", service_warning: "Service warning", washer_fluid_warning: "Washer fluid warning",
+    alarm_triggered: "Alarm triggered", battery_thermal_event: "Battery thermal event",
   };
   for (const row of out) {
     const [state, attributes] = s.set?.[row[1]] ?? [];
@@ -266,8 +269,8 @@ function addCar(key, s = {}) {
   };
   // What's open was opened a few minutes ago: open for long, the card would count it as a warning.
   const opening = new Set([...DOORS, ...WINDOWS, "tailgate", "hood", "sunroof"]);
-  for (const [domain, tk, state, attributes] of carEntities(car, s))
-    put(`${domain}.${slug}_${tk}`, state, attributes, tk, opening.has(tk) && state === "on" ? ago(4 * 60e3) : undefined);
+  for (const [domain, tk, state, attributes, changed] of carEntities(car, s))
+    put(`${domain}.${slug}_${tk}`, state, attributes, tk, opening.has(tk) && state === "on" ? ago(4 * 60e3) : changed);
   for (let i = 1; i <= 4; i++) {
     const t = (s.timers ?? TIMERS)[i - 1];
     const id = `switch.${slug}_climate_timer_${i}`;
@@ -310,6 +313,7 @@ hass.callService = async (domain, service, data = {}) => {
 
 const APP = { header: "app", controls: true, background: "car" };
 const PSL = { layout: "polestar" };
+const CMP = { layout: "compact", header: undefined, controls: undefined };
 
 // ---- The gallery: a section per kind of state, a card per scenario. `after` runs on the card once it's drawn.
 const GALLERY = {
@@ -359,6 +363,25 @@ const GALLERY = {
       { name: "Warnings", s: { warnings: ["tyre_warning", "washer_fluid_warning"] } },
       { name: "Service due", s: { warnings: ["service_warning"] } },
     ]],
+    ["Compact layout", [
+      { name: "Locked", s: {}, cfg: CMP },
+      { name: "Unlocked", s: { locked: false }, cfg: CMP },
+      { name: "Plugged in", s: { charge: "plugged" }, cfg: CMP },
+      { name: "Scheduled", s: { charge: "scheduled" }, cfg: CMP },
+      { name: "Charging", s: { charge: "charging", soc: 61 }, cfg: CMP },
+      { name: "Charging fault", s: { charge: "error" }, cfg: CMP },
+      { name: "Door open", s: { locked: false, open: ["door_fl"] }, cfg: CMP },
+      { name: "Every door", s: { locked: false, open: DOORS }, cfg: CMP },
+      { name: "Boot, bonnet and a window", s: { locked: false, open: ["tailgate", "hood", "window_fr"] }, cfg: CMP },
+      { name: "Door open while plugged in", s: { charge: "charging", soc: 61, open: ["door_rr"] }, cfg: CMP },
+      { name: "Climate on", s: { climate: true }, cfg: CMP },
+      { name: "Driving", s: { driving: true, locked: false }, cfg: CMP },
+      { name: "Low battery", s: { soc: 14 }, cfg: CMP },
+      { name: "Offline", s: { offline: true }, cfg: CMP },
+      { name: "Alarm", s: { warnings: ["alarm_triggered"] }, cfg: CMP },
+      { name: "Battery thermal event", s: { warnings: ["battery_thermal_event"] }, cfg: CMP },
+      { name: "Nothing from the car", s: { lock: "unavailable", set: Object.fromEntries(["battery_soc", "range_km", "charger_connection", "charging_status"].map((k) => [k, ["unavailable"]])) }, cfg: CMP },
+    ]],
   ],
   p2: [
     ["Polestar layout", [
@@ -387,6 +410,25 @@ const GALLERY = {
       { name: "Climate on", s: { climate: true, outside: 6, weather: "rainy" } },
       { name: "Offline", s: { offline: true } },
     ]],
+    ["Compact layout", [
+      { name: "Locked", s: {}, cfg: CMP },
+      { name: "Unlocked", s: { locked: false }, cfg: CMP },
+      { name: "Plugged in", s: { charge: "plugged" }, cfg: CMP },
+      { name: "Scheduled", s: { charge: "scheduled" }, cfg: CMP },
+      { name: "Charging", s: { charge: "charging", soc: 61 }, cfg: CMP },
+      { name: "Charging fault", s: { charge: "error" }, cfg: CMP },
+      { name: "Door open", s: { locked: false, open: ["door_fl"] }, cfg: CMP },
+      { name: "Every door", s: { locked: false, open: DOORS }, cfg: CMP },
+      { name: "Boot, bonnet and a window", s: { locked: false, open: ["tailgate", "hood", "window_fr"] }, cfg: CMP },
+      { name: "Door open while plugged in", s: { charge: "charging", soc: 61, open: ["door_rr"] }, cfg: CMP },
+      { name: "Climate on", s: { climate: true }, cfg: CMP },
+      { name: "Driving", s: { driving: true, locked: false }, cfg: CMP },
+      { name: "Low battery", s: { soc: 14 }, cfg: CMP },
+      { name: "Offline", s: { offline: true }, cfg: CMP },
+      { name: "Alarm", s: { warnings: ["alarm_triggered"] }, cfg: CMP },
+      { name: "Battery thermal event", s: { warnings: ["battery_thermal_event"] }, cfg: CMP },
+      { name: "Nothing from the car", s: { lock: "unavailable", set: Object.fromEntries(["battery_soc", "range_km", "charger_connection", "charging_status"].map((k) => [k, ["unavailable"]])) }, cfg: CMP },
+    ]],
   ],
 };
 
@@ -406,6 +448,10 @@ const SCENES = {
   polestar: [
     { car: "p2", s: { charge: "charging", soc: 63, range: 450 }, cfg: PSL },
     { car: "p2", s: { soc: 91, range: 450, locked: false, open: ["door_fr", "window_fl"] }, cfg: APP },
+  ],
+  compact: [
+    { car: "xc40", s: { charge: "charging", soc: 61 }, cfg: CMP },
+    { car: "p2", s: { soc: 90, range: 440 }, cfg: { ...CMP, background: { dark: "#3A342A", light: "#E6DFD1" } } },
   ],
   parked: [{ car: "xc40", s: {}, cfg: APP }],
   "plugged-in": [{ car: "xc40", s: { charge: "plugged" }, cfg: APP }],

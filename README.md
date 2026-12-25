@@ -27,9 +27,10 @@ see [Using the official Volvo integration](docs/official-volvo-integration.md). 
 
 ## What it does
 
-- **Two layouts.** The Volvo app look (the default) with a control bar and Charge and Climate tiles, or
+- **Three layouts.** The Volvo app look (the default) with a control bar and Charge and Climate tiles, or
   `layout: polestar`: the Polestar app's big charge and range, the car from above, and four tiles that each open
-  a page (Exterior, Climate, Charge, Location).
+  a page (Exterior, Climate, Charge, Location). `layout: compact` is one short card for a busy dashboard: level, range,
+  the car and one status line.
 - **The car's own pictures** from the integration's Car images sensor, in your car's colour: from the side when
   parked, from behind when plugged in.
 - **What's open.** An open door, window, boot, bonnet or sunroof switches to the overhead view with it drawn

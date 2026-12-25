@@ -176,6 +176,49 @@ layout: polestar
 It follows the HA theme's light or dark mode (white or black, with grey tiles), or `background:` when set. The
 accent is Polestar orange unless `accentColor` says otherwise. `header`, `controls` and `show_actions` don't apply.
 
+## Compact layout
+
+`layout: compact` is one short card, about as tall as two tile cards, for a dashboard that isn't about the car.
+
+<img src="../assets/screenshot-compact.jpg" alt="Two compact cards side by side: an XC40 charging, seen from behind, and a Polestar 2 parked and locked, seen from the side" width="560">
+
+```yaml
+type: custom:volvo-car-card
+device: lock.xc40_lock
+name: XC40
+layout: compact
+background: car
+tap_action:
+  action: navigate
+  navigation_path: /dashboard-garage/volvo
+```
+
+- **The battery and range**, over a bar filled to the battery level. Plugged in, a mark shows the charge limit. The bar is
+  green while charging, and orange at 20% or less while not plugged in (`low_battery_warning` changes the 20; 0 turns
+  it off). A petrol or diesel car shows its fuel instead.
+- **The car**, from the side when parked, from behind when plugged in, and from above while it's driven or something is
+  open. Open doors are drawn as in the other layouts, with an accent line along each on an XC40 or EX40. It gets smaller on a
+  narrow card, to keep clear of the range.
+- **One status line**, the first of these that applies:
+  1. An alarm or a battery thermal event, in red, with a red outline around the card
+  2. "Car offline · seen 2 h ago", with the car and its readings faded
+  3. What's open, in orange
+  4. "Driving"
+  5. "Unlocked" or "Lock jammed", in orange
+  6. A charging fault, or "Won't finish in time", in orange
+  7. "90% at 04:10" while charging, in green (`charge_time: left` shows the time left instead)
+  8. "Climate on · 12 min left", in blue
+  9. "Starts 23:00", "Charging paused", "Charging done" or "Plugged in"
+  10. "Locked"
+
+It has no controls. A tap opens the battery's history, or does what `tap_action` says: `navigate` (with
+`navigation_path`), `url` (with `url_path`), `more-info` (with an `entity`) or `none`.
+
+It uses the dashboard's own font unless `fontFamily` is set. `background`, `accentColor`, `labels`, `images.show_openings`,
+`images.fallback` and `hide` (`warnings`, `offline`, `openings`, `charge_target`) work as in the other layouts. The other
+warnings, such as a service that's due, don't show here, and `header`, `controls`, `images.views` and `overlay` don't
+apply.
+
 ## App-style header
 
 By default the header is range-first, and while a hybrid is charging it swaps the electric line
