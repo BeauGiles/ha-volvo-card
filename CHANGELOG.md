@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Seat and steering wheel heating, and the climate temperature**, in the Climate tile's panel and on the Polestar
+  layout's Climate page. Tap a seat to step through its levels.
+- **Charge schedule times you can change.** Tap them for an editor with a start and an end.
+- **Charge limit mode**: Daily, Long trip or Custom, on cars that have it. When the car sets the limit itself, the
+  card says so instead of just leaving the slider out.
+- **"Waiting for car" and "Car refused the change"** by the charge limit, charge current and charge schedule.
+- **Cold battery warning**, when the battery is or may get cold.
+- Volvo C3 only: **this month's trips and distance** under the address (`show_trips: false` hides it), the **cabin air
+  filter**'s condition, and Volvo's own **charging cable on the car from above**, with the charge flap open and a green
+  glow while charging.
+- The lock shows "Locking…", "Unlocking…" and "Lock jammed".
+
+### Fixed
+
+- A lock that's unavailable or unknown no longer shows as "Unlocked".
+- A missing battery level, range or fuel level shows a dash instead of 0.
+- The charge limit and charge current follow the car again after you change them on the card.
+- Dismissing one car's maintenance banner no longer brings back another car's.
+- The visual editor keeps "Custom" for the background and accent while you pick a colour, and keeps `device` when the
+  car isn't in the registry.
+- `images.exterior_side_left` and `images.exterior_back` work without `views.driving` and `views.climate`.
+- The built-in Hedvig Letters Sans font loads. Cards without Volvo Novum or a `fontFamily` showed the browser's plain
+  sans-serif font before, so their text looks a little different now.
+- Volvo C3's climate temperature is found from `device:`, and half degrees aren't rounded.
+- Charging says "Won't finish in time" or "Charging fault" when that's the case, an unavailable charging status no
+  longer reads "Scheduled", and charging with the car unlocked at home reads "Charging", with "Unlocked" above it.
+- With every window and a door open, the Polestar layout's Exterior tile names the door.
+- A command that fails says so for every control, and no longer logs an error in the browser.
+- On narrow cards, and on a Polestar 2 at any width, the charging text no longer runs into the cable.
+
+### Changed
+
+- The Charge and Climate tiles, the maintenance banner and the Polestar layout's name box work from the keyboard.
+- The card redraws only when something it shows changes, and tells dashboards its real height.
+- The − and + buttons on the Polestar layout send one command when you stop tapping, not one for each tap.
+- A Polestar 2's picture from behind sits a little higher. If you set your own `overlay.cable_bottom` for one, add 8.1%
+  to it, or set `overlay.back_raise: 0`.
+- Removed the unused labels `aq_sensitive`, `aq_unhealthy`, `aq_very_unhealthy`, `aq_hazardous`, `due_now`,
+  `timer_repeats` and `timer_once`.
+
 ## 1.0.3
 
 ### Fixed

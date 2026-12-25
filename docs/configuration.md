@@ -127,6 +127,11 @@ These show up by themselves with `device:`; with a hand-written config, set the 
 - **When the service is due.** The service warning reads "Maintenance due · 12 days · 800 km" (`days_to_service`,
   `distance_to_service`), or "Maintenance overdue" once either has run out. In the Volvo layout it's a banner under the
   button bar, like the Volvo app's; × hides it until the warning changes, and tapping it opens the warning.
+- **Cold battery** (`cold_battery`, the Cold battery sensor): "Battery cold", "Battery may get cold", and the same with
+  "and low". It's a note, so the Polestar layout's Car page doesn't count it as an issue.
+- **This month's driving** (`trips_this_month`, `distance_this_month`; Volvo C3): "34 trips · 812 km" under the
+  address. `show_trips: false` hides it. The Polestar layout lists it on the Car page.
+- **Cabin air filter** (`cabin_air_filter`; Volvo C3): its condition, in the Climate panel and on the Car page.
 - **A failed charging change.** When the car couldn't apply a charging or climate timer change in the last 24
   hours, the badge says "Charging change failed" (`charging_error`).
 - **Offline.** While the car is offline, the header says "Car offline · seen 2 h ago" so older readings aren't taken

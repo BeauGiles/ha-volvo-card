@@ -1,4 +1,4 @@
-import { ChargeState, HomeAssistant, StatusKey, VehicleKind, VolvoCardEntities } from "./types";
+import { ChargeNote, ChargeState, HomeAssistant, LockState, StatusKey, VehicleKind, VolvoCardEntities } from "./types";
 
 export function getState(hass: HomeAssistant, entityId?: string): string | undefined {
   if (!entityId) return undefined;
@@ -28,6 +28,29 @@ export function numState(hass: HomeAssistant, entityId?: string): number | undef
   if (s === undefined) return undefined;
   const n = parseFloat(s);
   return Number.isNaN(n) ? undefined : n;
+}
+
+/** The entity exists and isn't unavailable, so it can be shown or used. */
+export function isUsable(hass: HomeAssistant, entityId?: string): entityId is string {
+  const s = getState(hass, entityId);
+  return s !== undefined && s !== "unavailable";
+}
+
+/** The entity has a state that says something: not missing, unavailable or unknown. */
+export function isKnown(hass: HomeAssistant, entityId?: string): boolean {
+  const s = getState(hass, entityId);
+  return !!s && s !== "unavailable" && s !== "unknown";
+}
+
+/**
+ * What the lock says. Polestar C3 reports "locking" and "unlocking" for up to a minute, until the car answers.
+ * "unknown" is anything that doesn't say, such as an unavailable lock: that must not read as unlocked.
+ */
+export function lockState(hass: HomeAssistant, entityId?: string): LockState {
+  const s = getState(hass, entityId);
+  if (s === "locked" || s === "unlocked" || s === "locking" || s === "unlocking" || s === "jammed") return s;
+  if (s === "open" || s === "opening") return "unlocked";
+  return "unknown";
 }
 
 export function round(n: number | undefined): number {
@@ -78,7 +101,8 @@ export function isCharging(hass: HomeAssistant, entities: VolvoCardEntities): bo
  * a pending schedule, so they're read from the entity's own text rather than
  * folded into "scheduled". Polestar C3 adds "charge_level_is_good_to_go" (read
  * as done) and discharging to a home or devices, or an error (read as idle:
- * plugged in, nothing pending).
+ * plugged in, nothing pending). A status that is missing, unavailable or unknown is idle too: nothing says a
+ * schedule is waiting.
  */
 export function deriveChargeState(
   hass: HomeAssistant,
@@ -89,10 +113,25 @@ export function deriveChargeState(
   if (!isConnected(hass, entities)) return "idle";
   if (isCharging(hass, entities)) return "charging";
   const s = (getState(hass, entities.charging_status) || "").toLowerCase();
+  if (!s || s === "unavailable" || s === "unknown") return "idle";
   if (/schedul/.test(s)) return "scheduled"; // "scheduled charging will complete" is still pending
   if (/\bdone\b|complete|finished|good_to_go/.test(s)) return "done";
   if (/\bidle\b|discharg|error|fault/.test(s)) return "idle";
   return "scheduled";
+}
+
+/**
+ * What's wrong with charging, which the charge state alone doesn't say: the charger or the car reports a fault, or
+ * the car says it won't reach the target in the time it has.
+ */
+export function chargeNote(hass: HomeAssistant, entities: VolvoCardEntities, kind: VehicleKind): ChargeNote | null {
+  if (kind === "ice") return null;
+  if ((getState(hass, entities.charging_connection_status) || "").toLowerCase() === "fault") return "charge_fault";
+  if (!isConnected(hass, entities)) return null;
+  const s = (getState(hass, entities.charging_status) || "").toLowerCase();
+  if (/error|fault/.test(s)) return "charge_fault";
+  if (/will_not_finish|cannot_complete/.test(s)) return "charge_wont_finish";
+  return null;
 }
 
 /**
@@ -115,32 +154,34 @@ function isHome(hass: HomeAssistant, entities: VolvoCardEntities): boolean {
   return where === "home";
 }
 
+/** The lock when it needs a look: unlocked at home, or, wherever the car is, on its way or jammed. */
+export function lockNote(hass: HomeAssistant, entities: VolvoCardEntities): "unlocked" | "locking" | "unlocking" | "jammed" | null {
+  const lock = lockState(hass, entities.lock);
+  if (lock === "locking" || lock === "unlocking" || lock === "jammed") return lock;
+  return lock === "unlocked" && isHome(hass, entities) ? "unlocked" : null;
+}
+
 export function statusKey(
   hass: HomeAssistant,
   entities: VolvoCardEntities,
   chargeState: ChargeState,
   kind: VehicleKind
 ): StatusKey {
-  if (kind === "ice") {
-    const isLocked = getState(hass, entities.lock) === "locked";
-    if (entities.lock && isHome(hass, entities) && !isLocked) return "unlocked";
-    return isLocked ? "locked" : "";
-  }
+  const isLocked = lockState(hass, entities.lock) === "locked";
+  const note = lockNote(hass, entities);
+  if (kind === "ice") return note ?? (isLocked ? "locked" : "");
 
-  const isLocked = getState(hass, entities.lock) === "locked";
-  const battery = numState(hass, entities.battery) ?? 0;
-  const isFullyCharged = battery >= 100;
-
-  if (entities.lock && isHome(hass, entities) && !isLocked) return "unlocked";
+  // The power reading follows the status, so while charging it says so; the card puts the lock on the line above.
+  if (chargeState === "charging") return "charging";
+  if (note) return note;
+  const isFullyCharged = (numState(hass, entities.battery) ?? 0) >= 100;
   // "Done" only shows on the Charge tile, not up here — repeating it over the car photo
   // is redundant, so a finished session just falls through to the plain locked/unlocked
   // text below, the same way idle does.
   if (chargeState === "scheduled") {
     return isFullyCharged && isLocked ? "locked" : "scheduled";
   }
-  if (chargeState === "charging") return "charging";
-  if (isLocked) return "locked";
-  return "";
+  return isLocked ? "locked" : "";
 }
 
 /** Engine status entities say "on" (the official Volvo integration) or "running"/"starting"

@@ -435,6 +435,12 @@ export const polestarStyles = css`
     grid-template-columns: 1fr auto;
     text-align: left;
   }
+  .ps-notes {
+    padding: 4px 16px 0;
+  }
+  .ps-notes:empty {
+    display: none;
+  }
   .ps-step {
     width: 40px;
     height: 40px;

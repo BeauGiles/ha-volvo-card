@@ -15,6 +15,7 @@ interface FormData {
   controls?: boolean;
   show_actions?: boolean;
   show_climate_timers?: boolean;
+  show_trips?: boolean;
   locale?: string;
   background_mode?: "theme" | "car" | "custom";
   background_light?: string;
@@ -39,6 +40,7 @@ const LABELS: Record<string, string> = {
   controls: "Button bar and tiles",
   show_actions: "Tap the picture for actions",
   show_climate_timers: "Climate timers",
+  show_trips: "This month's trips and distance",
   locale: "Language for plurals (e.g. en-GB)",
   background_mode: "Card background",
   background_light: "Light mode colour",
@@ -60,6 +62,7 @@ const HELPERS: Record<string, string> = {
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
   show_climate_timers: "The car's climate timers, with an editor, in the Climate tile's panel (Polestar layout: the Climate page). Needs the Climate timers option of Volvo C3 or Polestar C3.",
+  show_trips: "Under the address (Volvo C3 only).",
   show_openings: "Volvo C3 builds it from the car's own layers; on a Polestar 2 the card draws what's open in orange. Off keeps the usual picture.",
   fallback: "Shown when the car's own pictures can't be loaded.",
 };
@@ -70,6 +73,9 @@ const HELPERS: Record<string, string> = {
 export class VolvoCarCardEditor extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private config?: VolvoCardConfig;
+  /** "Custom" picked for the background or accent, before a colour is typed: the config has nowhere to say so. */
+  private customBackground = false;
+  private customAccent = false;
 
   public setConfig(config: VolvoCardConfig): void {
     this.config = config;
@@ -108,11 +114,12 @@ export class VolvoCarCardEditor extends LitElement {
       controls: c.controls ?? false,
       show_actions: c.show_actions ?? true,
       show_climate_timers: c.show_climate_timers ?? true,
+      show_trips: c.show_trips ?? true,
       locale: c.locale,
-      background_mode: !bg ? "theme" : bg === "car" ? "car" : "custom",
+      background_mode: !bg ? (this.customBackground ? "custom" : "theme") : bg === "car" ? "car" : "custom",
       background_light: typeof bg === "object" ? bg.light : typeof bg === "string" && bg !== "car" ? bg : undefined,
       background_dark: typeof bg === "object" ? bg.dark : typeof bg === "string" && bg !== "car" ? bg : undefined,
-      accent_mode: !c.accentColor ? "auto" : c.accentColor === "car" ? "car" : "custom",
+      accent_mode: !c.accentColor ? (this.customAccent ? "custom" : "auto") : c.accentColor === "car" ? "car" : "custom",
       accentColor: c.accentColor && c.accentColor !== "car" ? c.accentColor : undefined,
       fontFamily: c.fontFamily,
       view_parked: views.parked,
@@ -134,7 +141,9 @@ export class VolvoCarCardEditor extends LitElement {
       else c[key] = value as VolvoCardConfig[K];
     };
     // Keep `device:` as written (an entity id is fine) unless a different car was picked.
-    set("device", d.device && d.device === this.deviceId(old.device) ? old.device : d.device);
+    // One the registry doesn't have (its integration is off or still loading) shows as empty, so keep that too.
+    const oldId = this.deviceId(old.device);
+    set("device", (d.device ?? "") === (oldId ?? "") ? old.device : d.device);
     set("name", d.name);
     set("layout", d.layout === "polestar" ? "polestar" : undefined);
     set("header", d.header === "classic" ? undefined : d.header);
@@ -142,6 +151,7 @@ export class VolvoCarCardEditor extends LitElement {
     set("controls", d.controls ? true : undefined);
     set("show_actions", d.show_actions === false ? false : undefined);
     set("show_climate_timers", d.show_climate_timers === false ? false : undefined);
+    set("show_trips", d.show_trips === false ? false : undefined);
     set("locale", d.locale);
     set(
       "background",
@@ -221,6 +231,8 @@ export class VolvoCarCardEditor extends LitElement {
       },
       ]),
       { name: "show_climate_timers", selector: { boolean: {} } },
+      // The Polestar layout lists them on its Car page instead.
+      ...(d.layout === "polestar" ? [] : [{ name: "show_trips", selector: { boolean: {} } }]),
       {
         type: "expandable",
         name: "",
@@ -268,6 +280,8 @@ export class VolvoCarCardEditor extends LitElement {
 
   private changed(ev: CustomEvent<{ value: FormData }>): void {
     ev.stopPropagation();
+    this.customBackground = ev.detail.value.background_mode === "custom";
+    this.customAccent = ev.detail.value.accent_mode === "custom";
     const config = this.toConfig(ev.detail.value);
     this.config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));

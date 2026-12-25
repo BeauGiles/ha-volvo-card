@@ -23,7 +23,7 @@ device: lock.xc40_lock   # any entity of the car, or its device id
 see [Using the official Volvo integration](docs/official-volvo-integration.md). What's changed:
 [CHANGELOG](CHANGELOG.md).
 
-<img src="assets/card-picker.jpg" alt="A new card as it starts out: an XC40, parked and locked, with the app-style header, controls and address" width="280">
+<img src="assets/dark-mode-parked.jpg" alt="A new card as it starts out: an XC40, parked and locked, with the app-style header, controls and address" width="280">
 
 ## What it does
 
@@ -37,8 +37,8 @@ see [Using the official Volvo integration](docs/official-volvo-integration.md). 
   is drawn with its openings in orange.
 - **In use.** While the car is being driven it drives up a road, nose first, with the lane markings sliding past.
 - **Charging.** The cable and a charging glow, the charge target, the time left and when it'll be done, the power,
-  AC or DC, and when a scheduled charge starts.
-- **Climate.** Start and stop, time left, and the Volvo app's heating and cooling animation (`views.climate: app`).
+  AC or DC, and when a scheduled charge starts. Change the limit, its mode, the current and the schedule.
+- **Climate.** Start and stop, time left, the temperature, seat and steering wheel heating, and the Volvo app's heating and cooling animation (`views.climate: app`).
 - **Climate timers.** One row per timer the car has, with its time, days and an on/off switch, when the next one
   has the car ready, and an editor to add, change and delete them.
 - **Warnings.** Chips for warnings and anything left open too long, and a maintenance banner you can dismiss.

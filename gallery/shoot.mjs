@@ -19,7 +19,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const SHOTS = [
   ["xc40", "dark", "assets/screenshot-xc40"],
   ["polestar", "dark", "assets/screenshot-polestar-2"],
-  ["picker", "dark", "assets/card-picker"],
   ["overview", "dark", "assets/volvo-card-overview"],
   ...["light", "dark"].flatMap((t) =>
     ["parked", "plugged-in", "charging"].map((s) => [s, t, `assets/${t}-mode-${s}`]),

@@ -16,6 +16,7 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
   port_angle: 0,
   port_tilt: 0,
   back_scale: 1,
+  back_raise: 0,
 };
 
 /**
@@ -54,8 +55,10 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
   // Polestar's rear picture is shot about 1.4 times closer than Volvo's (the car fills 47% of its width, an XC40 33%,
   // and the two are the same width), so it's shrunk to match, and the cable is placed for the smaller car.
   "polestar 2": {
+    // Both are raised by 8.1% of the card, which leaves the status text its own strip under the cable, as on an XC40.
     back_scale: 0.72,
-    cable_bottom: "6.1%",
+    back_raise: 8.1,
+    cable_bottom: "14.2%",
     cable_width: "60.9%",
     port_x: -10,
     port_y: 15,
