@@ -1,3 +1,4 @@
+import type { CompactBox } from "./compact";
 import { VolvoCardOverlay } from "./types";
 
 /**
@@ -89,22 +90,47 @@ export function presetFor(model: string | undefined): VolvoCardOverlay | undefin
   return PRESETS[MODEL_ALIASES[key] ?? key];
 }
 
-/** The last model year whose pictures of the Polestar 2 are framed the older way (see below). Measured on 2023 and
- *  2026; the change is taken to have come with the 2024 facelift. */
-const POLESTAR_2_OLD_FRAMING = 2023;
-
-/**
- * Polestar's pictures of an older Polestar 2 are framed differently: from behind the car is about a fifth smaller, and
- * from above it lies nose right and a little larger. The year is in the picture's own link
- * (`car-images.polestar.com/534/2023/…`, 534 being the Polestar 2), so a picture you set yourself is left alone.
- */
-export function oldPolestar2Framing(picture: string | undefined): boolean {
-  const year = /\/\/car-images\.polestar\.com\/534\/(\d{4})\//.exec(picture ?? "")?.[1];
-  return !!year && Number(year) <= POLESTAR_2_OLD_FRAMING;
+/** How one model year's pictures of a car differ from the ones its preset was measured on. */
+interface PictureFraming {
+  /** The picture from behind: brings the car to the size and place the preset's cable was measured for. */
+  back: VolvoCardOverlay;
+  /** The same picture in the compact layout. */
+  compactRear: CompactBox;
+  /** The picture from above, on the 800 × 450 canvas the openings and the cable are drawn on (nose left). */
+  overhead: OverheadPlacement;
 }
 
-/** Brings an older Polestar 2's picture from behind to the size and place of the newer one, so the same cable fits. */
-const OLD_POLESTAR_2_BACK: VolvoCardOverlay = { back_scale: 0.88, back_raise: 0.5 };
+interface OverheadPlacement {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  transform: string;
+}
+
+/**
+ * The Polestar 2 by model year, where Polestar frames its pictures differently from the 2026 ones the preset was
+ * measured on. Only years that have been measured are listed; add a line for another one.
+ */
+const POLESTAR_2_FRAMING: Record<string, PictureFraming> = {
+  // From behind the car is about a fifth smaller. From above it lies nose right and a little larger, so it's turned
+  // round and drawn a little smaller.
+  2023: {
+    back: { back_scale: 0.88, back_raise: 0.5 },
+    compactRear: { x: 6.4, y: -11.5, width: 228.6, height: 128.6 },
+    overhead: { x: 17, y: 14.2, width: 758.4, height: 426.6, transform: "rotate(180 396.2 227.5)" },
+  },
+};
+
+/**
+ * The framing of a Polestar 2's picture, by the model year in the picture's own link
+ * (`car-images.polestar.com/534/2023/…`, 534 being the Polestar 2). Undefined for a year that isn't listed and for a
+ * picture from elsewhere, which are shown as they are.
+ */
+export function polestar2Framing(picture: string | undefined): PictureFraming | undefined {
+  const year = /\/\/car-images\.polestar\.com\/534\/(\d{4})\//.exec(picture ?? "")?.[1];
+  return year ? POLESTAR_2_FRAMING[year] : undefined;
+}
 
 /** `picture` is the link of the picture from behind, whose framing can differ between model years. */
 export function resolveOverlay(
@@ -113,15 +139,13 @@ export function resolveOverlay(
   picture?: string
 ): Required<VolvoCardOverlay> {
   const preset = presetFor(model) || {};
-  const framing = preset === PRESETS.polestar2 && oldPolestar2Framing(picture) ? OLD_POLESTAR_2_BACK : {};
+  const framing = preset === PRESETS.polestar2 ? polestar2Framing(picture)?.back : undefined;
   return { ...DEFAULT_OVERLAY, ...preset, ...framing, ...override };
 }
 
-/** Where Polestar's overhead picture goes on the 800 × 450 canvas the openings and the cable are drawn on (nose left).
- *  An older Polestar 2's is turned round and drawn a little smaller, so the car lies where the newer one does. */
-export function overheadPlacement(picture: string): { x: number; y: number; width: number; height: number; transform: string } {
-  if (!oldPolestar2Framing(picture)) return { x: 0, y: 0, width: 800, height: 450, transform: "rotate(0)" };
-  return { x: 17, y: 14.2, width: 758.4, height: 426.6, transform: "rotate(180 396.2 227.5)" };
+/** Where Polestar's overhead picture goes on the canvas the openings and the cable are drawn on. */
+export function overheadPlacement(picture: string): OverheadPlacement {
+  return polestar2Framing(picture)?.overhead ?? { x: 0, y: 0, width: 800, height: 450, transform: "rotate(0)" };
 }
 
 /** Polestar's brand orange, the accent its own app uses. */

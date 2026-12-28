@@ -29,7 +29,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { DEFAULT_LABELS, label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent, fittedPicture, oldPolestar2Framing, overheadPlacement, VOLVO_ORANGE } from "./overlays";
+import { resolveOverlay, modelAccent, fittedPicture, polestar2Framing, overheadPlacement, VOLVO_ORANGE } from "./overlays";
 import { firstCarLock } from "./editor";
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
@@ -41,7 +41,7 @@ import {
   CompactTone,
   COMPACT_LOW_BATTERY,
   COMPACT_REAR,
-  COMPACT_REAR_POLESTAR, COMPACT_REAR_POLESTAR_OLD,
+  COMPACT_REAR_POLESTAR,
   COMPACT_SIDE,
   COMPACT_TOP,
   COMPACT_TOP_POLESTAR,
@@ -2740,7 +2740,7 @@ export class VolvoCarCard extends LitElement {
     if (!src) return nothing;
     if (!connected) return draw(picture(src, COMPACT_SIDE));
     const polestar = /polestar/i.test(this.model ?? "");
-    const rear = !polestar ? COMPACT_REAR : oldPolestar2Framing(src) ? COMPACT_REAR_POLESTAR_OLD : COMPACT_REAR_POLESTAR;
+    const rear = polestar ? polestar2Framing(src)?.compactRear ?? COMPACT_REAR_POLESTAR : COMPACT_REAR;
     // The plug and the start of the cable, fading out: enough to say it's plugged in.
     return draw(svg`<defs>
         <linearGradient id="c-lead" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="74">
