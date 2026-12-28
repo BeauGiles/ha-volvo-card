@@ -2539,13 +2539,20 @@ export class VolvoCarCard extends LitElement {
 
   /** The address (Location sensor), else the zone the car's tracker is in. */
   private psPlace(e: VolvoCardEntities): string {
-    const addr = getState(this.hass, e.location_address);
+    // `hide: [away_location]` only ever names a zone the car is in: no street address, and no "Away".
+    const zonesOnly = this.hides("away_location");
+    const addr = zonesOnly ? undefined : getState(this.hass, e.location_address);
     if (addr && addr !== "unknown" && addr !== "unavailable") return addr;
     const zone = getState(this.hass, e.location);
     if (!zone || zone === "unknown" || zone === "unavailable") return "";
     if (zone === "home") return this.hass.states["zone.home"]?.attributes?.friendly_name ?? "Home";
-    if (zone === "not_home") return "Away";
+    if (zone === "not_home") return zonesOnly ? "" : "Away";
     return zone;
+  }
+
+  /** Away, and the card has been asked to say nothing about where. */
+  private awayHidden(e: VolvoCardEntities): boolean {
+    return this.hides("away_location") && getState(this.hass, e.location) === "not_home";
   }
 
   private psOutside(e: VolvoCardEntities): string {
@@ -3067,7 +3074,7 @@ export class VolvoCarCard extends LitElement {
           ? tile(
               "location",
               L("location"),
-              place || L("location_off"),
+              place || (this.awayHidden(e) ? "" : L("location_off")),
               false,
               html`<ha-icon icon="mdi:car-light-high"></ha-icon>`,
               outside ? html`<span class="ps-corner">${this.renderOutside(e)}</span>` : nothing,
@@ -3610,12 +3617,12 @@ export class VolvoCarCard extends LitElement {
     return html`<div class="ps-page">
       ${this.renderPsHead(L("location"))}
       <div class="ps-page-body">
-        <div class="ps-headline">${line1 || L("location_off")}</div>
+        ${this.awayHidden(e) ? nothing : html`<div class="ps-headline">${line1 || L("location_off")}</div>`}
         ${line2 ? html`<div class="ps-headline">${line2}</div>` : nothing}
         ${sub ? html`<div class="ps-small">${sub}</div>` : nothing}
-        ${place ? nothing : html`<div class="ps-small">${L("location_off_help")}</div>`}
+        ${place || this.awayHidden(e) ? nothing : html`<div class="ps-small">${L("location_off_help")}</div>`}
       </div>
-      ${place && (e.location || e.location_address)
+      ${(place || this.awayHidden(e)) && (e.location || e.location_address)
         ? html`<div class="ps-chips-row">
             <button class="ps-chip" @click=${() => this.moreInfo(e.location || e.location_address)}>${L("open_map")}</button>
           </div>`
@@ -4154,7 +4161,7 @@ export class VolvoCarCard extends LitElement {
 
   private renderAddress(e: VolvoCardEntities): TemplateResult {
     const st = this.hass.states[e.location_address!];
-    const addr = st?.state;
+    const addr = this.hides("away_location") ? this.psPlace(e) : st?.state;
     if (!addr || addr === "unknown" || addr === "unavailable") return html``;
     const sub = this.parkedText(st.attributes?.parked_since);
     return html`<div class="address" @click=${() => this.moreInfo(e.location || e.location_address)}>

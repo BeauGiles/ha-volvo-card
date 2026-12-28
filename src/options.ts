@@ -24,6 +24,7 @@ export const HIDEABLE = {
   below: {
     maintenance: "Maintenance banner",
     address: "Address",
+    away_location: "Street address and \"Away\"",
     trips: "This month's trips",
   },
 } as const;

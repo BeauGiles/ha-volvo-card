@@ -167,6 +167,8 @@ custom_readings:
 - **Tiles:** `tile_charge`, `tile_climate`, and in the Polestar layout `tile_exterior` and `tile_location`.
 - **On the picture:** `warnings`, `air_quality`, `charge_target`, `openings`, `offline`.
 - **Below the tiles:** `maintenance`, `address`.
+- **Where the car is:** `away_location` names only a zone the car is in (in the location row and on the Polestar layout's
+  Location tile). Away from every zone it says nothing, and the street address is never shown.
 - **Commands**, wherever they are: `flash`, `honk`, `honk_flash`, `lock_reduced`, `unlock_boot`, `open_boot`,
   `close_boot`, `open_windows`, `close_windows`, `open_sunroof`, `close_sunroof`, `air_purification`.
 

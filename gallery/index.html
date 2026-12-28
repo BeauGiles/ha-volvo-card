@@ -198,7 +198,7 @@ function carEntities(car, s) {
       : []),
     ["sensor", "exterior_temperature", String(s.outside ?? 22), { unit_of_measurement: "°C" }],
     ["sensor", "weather_condition", s.weather ?? "sunny"],
-    ["device_tracker", "location", s.driving ? "not_home" : "home", { latitude: -33.86, longitude: 151.21 }],
+    ["device_tracker", "location", s.driving || s.away ? "not_home" : "home", { latitude: -33.86, longitude: 151.21 }],
     ["sensor", "location_address", "1 Example St, Suburb NSW 2000"],
     ["sensor", "odometer", "18342", { unit_of_measurement: "km" }],
     ["sensor", "trip_meter_auto", "42.6", { unit_of_measurement: "km" }],
@@ -406,6 +406,7 @@ const GALLERY = {
       { name: "Climate settings", s: { heating: true }, cfg: PSL, after: (c) => c.psOpen?.("climate") },
       { name: "Charge limit mode", s: { charge: "plugged", mode: "daily", sync: "retrying_car_offline" }, cfg: PSL, after: (c) => c.psOpen?.("charge") },
       { name: "Location", s: {}, cfg: PSL, after: (c) => c.psOpen?.("location") },
+      { name: "Away, location hidden", s: { away: true }, cfg: { ...PSL, hide: ["away_location"] } },
       { name: "Car", s: { warnings: ["tyre_warning"] }, cfg: PSL, after: (c) => c.psOpen?.("car") },
     ]],
     ["Volvo layout", [
