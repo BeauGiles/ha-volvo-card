@@ -4375,8 +4375,8 @@ export class VolvoCarCard extends LitElement {
       return `${px.toFixed(1)} ${py.toFixed(1)}`;
     };
     const polestar2 = isPolestar2(this.model);
-    // A Polestar 2's Type 2 plug leans down, so its cable leaves it further out and falls more steeply.
-    const d = polestar2 && !dc
+    // A Polestar 2's plugs lean down, so the cable leaves them further out and falls more steeply.
+    const d = polestar2
       ? `M 0 221 C 120 222 208 222 238 165 C 260 123 ${toPort(274, 40)} ${toPort(304.5, 18.3)}`
       : `M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${toPort(252, 22)} ${toPort(290, 12)}`;
     return html`<svg
@@ -4392,15 +4392,15 @@ export class VolvoCarCard extends LitElement {
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
       ${polestar2 ? nothing : svg`<g transform=${flapTransform}>${this.renderFlap()}</g>`}
-      <g transform=${flapTransform}>${dc
-        ? svg`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
-        : polestar2
-          ? nothing
+      <g transform=${flapTransform}>${polestar2
+        ? nothing
+        : dc
+          ? svg`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
           : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
-      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : polestar2 ? 6.5 : 7.5} stroke-linecap="round"></path>
+      <path class="cable-body" d=${d} fill="none" stroke-width=${polestar2 ? (dc ? 9 : 6.5) : dc ? 10 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
-      <g transform=${portTransform}>${dc ? this.renderDcPlug() : polestar2 ? this.renderPolestar2Plug() : this.renderAcPlug()}</g>
+      <g transform=${portTransform}>${polestar2 ? this.renderPolestar2Plug(dc) : dc ? this.renderDcPlug() : this.renderAcPlug()}</g>
     </svg>`;
   }
 
@@ -4451,9 +4451,22 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
-  /** The Type 2 plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its
-   *  end. A little larger than life, which hides the door handle behind it. */
-  private renderPolestar2Plug(): TemplateResult {
+  /** The plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its end. A little
+   *  larger than life, which hides the door handle behind it. A CCS2 plug has a handle to grip through, and a deeper
+   *  nose for the two big DC pins below the round part. */
+  private renderPolestar2Plug(dc: boolean): TemplateResult {
+    if (dc) {
+      return svg`<g transform=${POLESTAR_2_PORT}>
+        <path class="cable-socket" d="M 898 590 Q 912 572 926 582 Q 936 592 928 612 L 806 952 Q 796 970 781 963 Q 768 954 776 936 Z"></path>
+        <path class="cable-plug" d="M 222 748 L 350 690 L 420 850 L 250 846 Z"></path>
+        <path class="cable-plug" fill-rule="evenodd"
+          d="M 335 688 Q 345 668 384 654 L 640 566 Q 670 556 700 552 L 868 540 Q 900 538 906 562 L 914 604 Q 917 622 910 640 L 868 752 Q 861 768 868 778 L 858 806 Q 852 822 838 826 L 802 928 Q 794 950 772 948 L 700 938 Q 672 934 650 914 Q 622 888 580 884 L 440 866 Q 392 858 368 812 Z
+             M 462 722 Q 440 730 446 754 Q 454 782 484 786 L 606 804 Q 634 808 642 782 L 664 698 Q 672 662 636 668 Q 612 672 590 680 Z"></path>
+        <path class="cable-rib" stroke-width="10" d="M 254 740 L 288 842 M 284 726 L 324 843 M 315 712 L 360 844"></path>
+        <path class="cable-rib" stroke-width="10" d="M 752 566 L 716 922"></path>
+        <path class="cable-shine" d="M 392 680 L 646 592 Q 674 583 702 580 L 858 570 Q 876 569 882 582" fill="none" stroke-width="16" stroke-linecap="round"></path>
+      </g>`;
+    }
     return svg`<g transform=${POLESTAR_2_PORT}>
       <path class="cable-socket" d="M 898 610 Q 912 592 924 601 Q 934 611 925 630 L 862 776 Q 850 794 836 786 Q 824 778 833 760 Z"></path>
       <path class="cable-plug" d="M 228 754 L 356 696 L 416 798 L 254 830 Z"></path>
