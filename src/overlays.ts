@@ -142,6 +142,10 @@ export function isPolestar2(model: string | undefined): boolean {
  *  in the cable drawing. */
 export const POLESTAR_2_PORT = "translate(349 10.5) scale(0.07) translate(-880 -680)";
 
+/** The outline of a Polestar 2's left door mirror in the picture from behind, in the cable drawing's units. */
+export const POLESTAR_2_MIRROR =
+  "M 337.9 -8.3 L 332.3 -13.4 Q 332.6 -18.8 334.4 -19.4 Q 347.0 -26.2 360.2 -26.8 Q 366.1 -26.9 367.1 -21.2 Q 364.6 -14.9 360.7 -11.8 L 351.5 -6.6 L 349.3 -0.5 Q 347.0 -1.4 346.7 -3.4 L 342.3 -3.8 Z";
+
 /** Where a Polestar 2's picture from behind goes so that plain paint, from the rear wing below the charge port, covers
  *  the open flap, in the units the flap was traced in. The same spot is paint in every year measured. */
 export const PAINT_PATCH = { x: -21402, y: -20766, width: 67103, height: 37757 };

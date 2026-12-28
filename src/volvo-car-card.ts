@@ -29,7 +29,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { DEFAULT_LABELS, label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent, fittedPicture, polestar2Framing, overheadPlacement, isPolestar2, PAINT_PATCH, POLESTAR_2_PORT, VOLVO_ORANGE } from "./overlays";
+import { resolveOverlay, modelAccent, fittedPicture, polestar2Framing, overheadPlacement, isPolestar2, PAINT_PATCH, POLESTAR_2_MIRROR, POLESTAR_2_PORT, VOLVO_ORANGE } from "./overlays";
 import { firstCarLock } from "./editor";
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
@@ -4417,8 +4417,9 @@ export class VolvoCarCard extends LitElement {
 
   /** A Polestar 2's flap: painted on the inside too, leaning out from the port, with the black cap of the socket held in
    *  its middle. It lies behind the charging glow and the car, in the same frame as the cable. The car's picture has
-   *  the door mirror in it, which is further away than the flap: `front` draws the part above the shoulder once more, with
-   *  the glow on it, over the picture, fading out where the body starts. Polestar reports no paint colour, so the paint is cut from `rear`, the car's own picture from behind. */
+   *  the door mirror in it, which is further away than both: `front` draws the upper part of the flap once more over the
+   *  picture, fading out where the body starts, and the glow over the flap and the mirror. Polestar reports no paint
+   *  colour, so the paint is cut from `rear`, the car's own picture from behind. */
   private renderPolestar2Flap(rear: string | undefined, front = false, charging = false): TemplateResult {
     const lid = "M 300 150 Q 325 75 400 72 Q 450 72 490 110 L 790 410 Q 850 470 850 550 Q 848 620 810 680 L 690 820 Q 650 865 600 865 Q 560 865 530 835 L 285 590 Q 240 545 244 460 Q 250 290 300 150 Z";
     const paint = this.paintColour();
@@ -4446,7 +4447,7 @@ export class VolvoCarCard extends LitElement {
             <stop offset="0" stop-color="#fff"></stop>
             <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
           </linearGradient>
-          <mask id="flap-front"><path transform=${place} fill="url(#flap-front-fade)" d=${lid}></path></mask>
+          <mask id="flap-front"><path transform=${place} fill="url(#flap-front-fade)" d=${lid}></path><path fill="#fff" d=${POLESTAR_2_MIRROR}></path></mask>
           <g mask="url(#flap-front)">${flap}${charging ? this.renderGlowRings() : nothing}</g>`
         : flap}
     </svg>`;
