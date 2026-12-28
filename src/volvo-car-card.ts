@@ -29,7 +29,20 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { DEFAULT_LABELS, label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent, fittedPicture, polestar2Framing, overheadPlacement, isPolestar2, PAINT_PATCH, POLESTAR_2_PORT, mirrorSplit, VOLVO_ORANGE } from "./overlays";
+import {
+  resolveOverlay,
+  modelAccent,
+  fittedPicture,
+  overheadPlacement,
+  isPolestar2,
+  isPolestar2Rear,
+  polestar2CompactRear,
+  mirrorSplit,
+  PAINT_PATCH,
+  POLESTAR_2_PORT,
+  REAR_PICTURE_WIDTH,
+  VOLVO_ORANGE,
+} from "./overlays";
 import { firstCarLock } from "./editor";
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
@@ -846,7 +859,7 @@ export class VolvoCarCard extends LitElement {
         hasImage: !!src,
       };
     }
-    const size = connected ? "185% 100%" : "182% 100%";
+    const size = connected ? `${REAR_PICTURE_WIDTH * 100}% 100%` : "182% 100%";
     // Margins as a share of the card's width (percentage margins always are), so the picture grows with the card
     // just as the cable overlay does and the plug stays on the charge port at any card size. These are the pixel
     // margins the pictures were lined up with, on a 340px card.
@@ -2751,7 +2764,7 @@ export class VolvoCarCard extends LitElement {
     if (!src) return nothing;
     if (!connected) return draw(picture(src, COMPACT_SIDE));
     const polestar = /polestar/i.test(this.model ?? "");
-    const rear = polestar ? polestar2Framing(src)?.compactRear ?? COMPACT_REAR_POLESTAR : COMPACT_REAR;
+    const rear = polestar ? polestar2CompactRear(src) ?? COMPACT_REAR_POLESTAR : COMPACT_REAR;
     // The plug and the start of the cable, fading out: enough to say it's plugged in.
     return draw(svg`<defs>
         <linearGradient id="c-lead" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="74">
@@ -4366,7 +4379,6 @@ export class VolvoCarCard extends LitElement {
     // to follow the body as it curves away; the cable's last curve bends to meet it.
     const port = { dx: overlay.port_x, dy: overlay.port_y, angle: overlay.port_angle, cx: 349, cy: 10.5 };
     const portTransform = `translate(${port.dx} ${port.dy}) rotate(${port.angle} ${port.cx} ${port.cy})`;
-    const flapTransform = `${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`;
     const toPort = (x: number, y: number): string => {
       const a = (port.angle * Math.PI) / 180;
       const [rx, ry] = [x - port.cx, y - port.cy];
@@ -4391,12 +4403,7 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      ${polestar2 ? nothing : svg`<g transform=${flapTransform}>${this.renderFlap()}</g>`}
-      <g transform=${flapTransform}>${polestar2
-        ? nothing
-        : dc
-          ? svg`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
-          : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}</g>
+      ${polestar2 ? nothing : svg`<g transform=${`${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>`}
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
       <path class="cable-body" d=${d} fill="none" stroke-width=${polestar2 ? (dc ? 9 : 6.5) : dc ? 10 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
@@ -4404,15 +4411,22 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
-  /** The charge flap swung open above the plug: a big rounded lid hinged at the front of the port, standing out from
-   *  the body. From behind you see its dark inside, with its outer face, in the car's paint, showing along the far edge. */
-  private renderFlap(): TemplateResult {
-    return svg`<path class="cable-flap-face" style=${`fill:${this.paintColour() ?? "#d6d1c8"}`}
+  /** The charge flap swung open above the plug, its dark inside showing, and the socket the plug goes into, so the
+   *  plug reads as plugged into the car. A CCS2 plug fills the whole socket, so the socket drawn behind it is taller. */
+  private renderFlap(dc: boolean): TemplateResult {
+    // As on both cars: a big rounded lid hinged at the front of the port, standing out from the body. From behind you
+    // see its dark inside, with its outer face, in the car's paint, showing along the far edge.
+    const paint = this.paintColour() ?? "#d6d1c8";
+    return svg`<path class="cable-flap-face" style=${`fill:${paint}`}
         d="M 345 -31 L 318 -39 Q 309 -41 309 -32 L 309 -4 Q 309 4 317 5 L 345 9 Z"></path>
       <path class="cable-flap"
         d="M 348 -29 L 322 -37 Q 313 -39 313 -30 L 313 -2 Q 313 6 321 7 L 348 11 Z"></path>
-      <path class="cable-flap-pad" d="M 341 -23 L 324 -28 Q 319 -29 319 -24 L 319 -5 Q 319 0 324 1 L 341 4 Z"></path>`;
+      <path class="cable-flap-pad" d="M 341 -23 L 324 -28 Q 319 -29 319 -24 L 319 -5 Q 319 0 324 1 L 341 4 Z"></path>
+      ${dc
+        ? svg`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
+        : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}`;
   }
+
 
   /** A Polestar 2's flap: painted on the inside too, leaning out from the port, with the black cap of the socket held in
    *  its middle. It lies behind the charging glow and the car, in the same frame as the cable. The car's picture has
@@ -4421,8 +4435,8 @@ export class VolvoCarCard extends LitElement {
   private renderPolestar2Flap(rear?: string): TemplateResult {
     const lid = "M 300 150 Q 325 75 400 72 Q 450 72 490 110 L 790 410 Q 850 470 850 550 Q 848 620 810 680 L 690 820 Q 650 865 600 865 Q 560 865 530 835 L 285 590 Q 240 545 244 460 Q 250 290 300 150 Z";
     const paint = this.paintColour();
-    const picture = !paint && rear?.includes("//car-images.polestar.com/534/") ? rear : undefined;
-    const overlay = resolveOverlay(this.model, this.config.overlay, rear);
+    const picture = !paint && isPolestar2Rear(rear) ? rear : undefined;
+    const overlay = resolveOverlay(this.model, this.config.overlay);
     const turn = `rotate(${overlay.port_angle + overlay.port_tilt} 349 10.5)`;
     const place = `translate(${overlay.port_x + 5} ${overlay.port_y}) ${turn} ${POLESTAR_2_PORT}`;
     return html`<svg
