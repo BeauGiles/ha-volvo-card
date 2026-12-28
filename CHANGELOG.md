@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+### Added
+
+- `hide: [away_location]`: the location only names a zone the car is in. Away from every zone, the location row is left out and the Polestar layout's Location tile has no location line. No street address is shown.
+
 ## 1.4.1
 
 ### Fixed
