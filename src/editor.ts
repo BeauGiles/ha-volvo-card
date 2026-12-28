@@ -77,8 +77,6 @@ const CABLE: [keyof VolvoCardOverlay, string, number, number, number, string][] 
   ["port_y", "Plug up or down", -80, 80, 1, ""],
   ["port_angle", "Plug angle", -90, 90, 1, "°"],
   ["port_tilt", "Flap angle", -90, 90, 1, "°"],
-  ["flap_x", "Flap left or right", -80, 80, 1, ""],
-  ["flap_y", "Flap up or down", -80, 80, 1, ""],
   ["back_scale", "Car size from behind", 0.5, 1.5, 0.01, "×"],
 ];
 

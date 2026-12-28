@@ -234,9 +234,6 @@ export interface VolvoCardOverlay {
   port_angle?: number;
   /** Leans the flap and socket a further amount, in degrees clockwise, so they lie against the body. */
   port_tilt?: number;
-  /** Moves the open flap alone, away from the socket, in the drawing's units: right and down are positive. */
-  flap_x?: number;
-  flap_y?: number;
   /** Shrinks (below 1) the plugged-in picture from behind, about where the car meets the ground, for a car whose
    *  rear picture is shot closer than Volvo's (Polestar's is about 1.4 times closer). 1 leaves it as it is. */
   back_scale?: number;

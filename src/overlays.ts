@@ -16,8 +16,6 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
   port_y: 0,
   port_angle: 0,
   port_tilt: 0,
-  flap_x: 0,
-  flap_y: 0,
   back_scale: 1,
   back_raise: 0,
 };
@@ -53,8 +51,8 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     port_angle: 12,
     port_tilt: 14,
   },
-  // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the charge port's
-  // panel on the left rear wing, beside and below the tail light, and the flap stands out from the body behind the plug.
+  // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
+  // level with the middle of the tail light, and rises a little towards it, as in a photo of the car charging.
   // Polestar's rear picture is shot about 1.4 times closer than Volvo's (the car fills 47% of its width, an XC40 33%,
   // and the two are the same width), so it's shrunk to match, and the cable is placed for the smaller car.
   "polestar 2": {
@@ -63,12 +61,10 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     back_raise: 8.1,
     cable_bottom: "14.2%",
     cable_width: "60.9%",
-    port_x: -16,
-    port_y: 33,
-    port_angle: 8,
-    port_tilt: 0,
-    flap_x: -10,
-    flap_y: 24,
+    port_x: -11,
+    port_y: 9,
+    port_angle: -12,
+    port_tilt: 12,
   },
 };
 
@@ -136,9 +132,14 @@ export function polestar2Framing(picture: string | undefined): PictureFraming | 
   return year ? POLESTAR_2_FRAMING[year] : undefined;
 }
 
+/** Whether the card's `model` is a Polestar 2, under any of its names. */
+export function isPolestar2(model: string | undefined): boolean {
+  return presetFor(model) === PRESETS.polestar2;
+}
+
 /** Where a Polestar 2's picture from behind goes so that plain paint, from the rear wing below the charge port, covers
  *  the outer face of the open flap, in the cable drawing's units. The same spot is paint in every year measured. */
-export const PAINT_PATCH = { x: -1106, y: -1411, width: 4408, height: 2480 };
+export const PAINT_PATCH = { x: -1100, y: -1428, width: 4408, height: 2480 };
 
 /** `picture` is the link of the picture from behind, whose framing can differ between model years. */
 export function resolveOverlay(
@@ -147,7 +148,7 @@ export function resolveOverlay(
   picture?: string
 ): Required<VolvoCardOverlay> {
   const preset = presetFor(model) || {};
-  const framing = preset === PRESETS.polestar2 ? polestar2Framing(picture)?.back : undefined;
+  const framing = isPolestar2(model) ? polestar2Framing(picture)?.back : undefined;
   return { ...DEFAULT_OVERLAY, ...preset, ...framing, ...override };
 }
 

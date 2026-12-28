@@ -7,12 +7,8 @@
 - Polestar 2, model year 2023: the charging cable ended in the air beside the car, because Polestar shows
   this car smaller in the picture from behind. The picture is now scaled to match, in the compact layout too.
 - The same car lay nose down when seen from above, with the cable and anything open drawn at the wrong end.
-- Polestar 2: the open charge flap was drawn above the plug and over the tail light. The plug now meets the charge
-  port's panel on the rear wing, with the flap standing out behind it, in the car's own paint instead of always cream.
-
-### Added
-
-- `overlay`: `flap_x` and `flap_y` move the open charge flap alone, also in the visual editor.
+- Polestar 2: the open charge flap covered the plug and part of the tail light. The plug now sits level with the
+  middle of the tail light, and the flap has the shape it has on the car, in the car's own paint instead of always cream.
 
 ## 1.5.0
 
