@@ -1022,6 +1022,7 @@ export class VolvoCarCard extends LitElement {
             class="car-image"
             style=${`background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};transform:${imgStyle.transform ?? "none"};`}
           ></div>
+          ${connected && !overhead && isPolestar2(this.model) ? this.renderPolestar2Flap(rear, true, charging) : nothing}
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
           ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true">${[-1.5, -0.5, 0.5].map((at) => html`<div class="lane ${at < -1 ? "outer" : ""}" style=${`--at:${at}`}></div>`)}</div>` : nothing}
           ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
@@ -4328,8 +4329,6 @@ export class VolvoCarCard extends LitElement {
    *  model and card size. */
   private renderChargeGlow(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
-    const x = 349 + overlay.port_x;
-    const y = 10.5 + overlay.port_y;
     return html`<svg
       class="cable charge-glow"
       viewBox="0 0 340 232"
@@ -4343,8 +4342,16 @@ export class VolvoCarCard extends LitElement {
           <stop offset="100%" stop-color="rgb(40, 220, 90)" stop-opacity="0"></stop>
         </radialGradient>
       </defs>
-      ${[0, 2, 4].map((delay) => svg`<circle class="pulse-ring" cx=${x} cy=${y} r="70" fill="url(#charge-glow-fill)" style=${`animation-delay:${delay}s`}></circle>`)}
+      ${this.renderGlowRings()}
     </svg>`;
+  }
+
+  /** The rings of the charging glow, around the charge port in the cable drawing. */
+  private renderGlowRings(): TemplateResult {
+    const overlay = resolveOverlay(this.model, this.config.overlay);
+    const x = 349 + overlay.port_x;
+    const y = 10.5 + overlay.port_y;
+    return svg`${[0, 2, 4].map((delay) => svg`<circle class="pulse-ring" cx=${x} cy=${y} r="70" fill="url(#charge-glow-fill)" style=${`animation-delay:${delay}s`}></circle>`)}`;
   }
 
   private renderCable(): TemplateResult {
@@ -4408,40 +4415,49 @@ export class VolvoCarCard extends LitElement {
   }
 
   /** A Polestar 2's flap: painted on the inside too, leaning out from the port, with the black cap of the socket held in
-   *  its middle. It lies behind the charging glow and the car, in the same frame as the cable. Polestar reports no paint
-   *  colour, so the paint is cut from `rear`, the car's own picture from behind. */
-  private renderPolestar2Flap(rear?: string): TemplateResult {
-    const lid = "M 300 150 Q 325 75 400 72 Q 450 72 490 110 L 790 410 Q 850 470 850 550 Q 848 620 810 680 L 690 820 Q 650 865 600 865 Q 560 865 530 835 L 270 565 Q 243 535 244 460 Q 250 290 300 150 Z";
+   *  its middle. It lies behind the charging glow and the car, in the same frame as the cable. The car's picture has
+   *  the door mirror in it, which is further away than the flap: `front` draws the part above the shoulder once more, with
+   *  the glow on it, over the picture, fading out where the body starts. Polestar reports no paint colour, so the paint is cut from `rear`, the car's own picture from behind. */
+  private renderPolestar2Flap(rear: string | undefined, front = false, charging = false): TemplateResult {
+    const lid = "M 300 150 Q 325 75 400 72 Q 450 72 490 110 L 790 410 Q 850 470 850 550 Q 848 620 810 680 L 690 820 Q 650 865 600 865 Q 560 865 530 835 L 285 590 Q 240 545 244 460 Q 250 290 300 150 Z";
     const paint = this.paintColour();
     const picture = !paint && rear?.includes("//car-images.polestar.com/534/") ? rear : undefined;
     const overlay = resolveOverlay(this.model, this.config.overlay);
     const turn = `rotate(${overlay.port_angle + overlay.port_tilt} 349 10.5)`;
-    return html`<svg
-      class="cable open-flap"
-      viewBox="0 0 340 232"
-      aria-hidden="true"
-      style="bottom: ${overlay.cable_bottom}; width: ${overlay.cable_width};"
-    >
-      <g transform=${`translate(${overlay.port_x + 5} ${overlay.port_y}) ${turn} ${POLESTAR_2_PORT}`}>
+    const place = `translate(${overlay.port_x + 5} ${overlay.port_y}) ${turn} ${POLESTAR_2_PORT}`;
+    const flap = svg`<g transform=${place}>
       ${picture
         ? svg`<clipPath id="flap-face"><path d=${lid}></path></clipPath>
           <g clip-path="url(#flap-face)"><image href=${picture} x=${PAINT_PATCH.x} y=${PAINT_PATCH.y} width=${PAINT_PATCH.width} height=${PAINT_PATCH.height} preserveAspectRatio="none"></image></g>`
         : svg`<path class="cable-flap-face" style=${`fill:${paint ?? "#d6d1c8"}`} d=${lid}></path>`}
       <path class="cable-flap-edge" d=${lid}></path>
-      <path class="cable-flap" d="M 315 235 Q 345 210 395 220 L 430 250 Q 470 290 510 290 Q 560 270 610 290 L 700 370 Q 750 420 745 500 L 740 545 L 755 600 L 620 660 Q 500 690 430 690 L 350 600 Q 315 550 330 480 L 345 455 Q 310 410 315 360 L 325 330 Q 300 300 315 235 Z"></path>
+      <path class="cable-flap" d="M 315 235 Q 345 210 395 220 L 430 250 Q 470 290 510 290 Q 560 270 610 290 L 700 370 Q 750 420 745 500 Q 742 580 700 625 L 620 660 Q 500 690 430 690 L 350 600 Q 315 550 330 480 L 345 455 Q 310 410 315 360 L 325 330 Q 300 300 315 235 Z"></path>
       <path class="cable-flap-pad" d="M 480 400 Q 550 350 620 390 Q 700 440 685 500 L 590 620 Q 530 670 460 630 Q 390 570 395 500 Q 400 460 480 400 Z"></path>
-      </g>
+    </g>`;
+    return html`<svg
+      class="cable open-flap ${front ? "front" : ""}"
+      viewBox="0 0 340 232"
+      aria-hidden="true"
+      style="bottom: ${overlay.cable_bottom}; width: ${overlay.cable_width};"
+    >
+      ${front
+        ? svg`<linearGradient id="flap-front-fade" gradientUnits="userSpaceOnUse" x1="0" y1="500" x2="0" y2="565">
+            <stop offset="0" stop-color="#fff"></stop>
+            <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+          </linearGradient>
+          <mask id="flap-front"><path transform=${place} fill="url(#flap-front-fade)" d=${lid}></path></mask>
+          <g mask="url(#flap-front)">${flap}${charging ? this.renderGlowRings() : nothing}</g>`
+        : flap}
     </svg>`;
   }
 
   /** The Type 2 plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its end. */
   private renderPolestar2Plug(): TemplateResult {
     return svg`<g transform=${POLESTAR_2_PORT}>
-      <path class="cable-socket" d="M 880 610 L 915 590 L 905 680 L 780 850 L 750 830 Z"></path>
-      <path class="cable-plug" d="M 690 765 L 860 740 L 800 845 L 740 815 Z"></path>
+      <path class="cable-socket" d="M 893 640 Q 906 622 919 632 Q 930 642 920 660 L 858 780 Q 847 797 833 790 Q 821 782 830 765 Z"></path>
       <path class="cable-plug" d="M 338 748 L 445 700 L 495 785 L 360 812 Z"></path>
       <path class="cable-plug"
-        d="M 436 690 Q 440 678 470 672 L 800 615 Q 830 612 850 630 L 900 682 L 850 770 Q 810 725 760 730 Q 690 738 640 775 Q 590 812 545 812 Q 510 812 492 790 Z"></path>
+        d="M 436 690 Q 440 678 470 672 L 800 615 Q 830 612 850 630 L 893 672 Q 900 680 895 690 L 856 762 Q 850 772 841 763 Q 805 727 760 730 Q 690 738 640 775 Q 590 812 545 812 Q 510 812 492 790 Z"></path>
       <path class="cable-rib" stroke-width="9" d="M 365 742 L 388 802 M 390 730 L 415 796 M 416 718 L 442 791"></path>
       <path class="cable-shine" d="M 480 692 L 800 637 Q 822 636 838 652" fill="none" stroke-width="14" stroke-linecap="round"></path>
     </g>`;
@@ -4499,6 +4515,9 @@ export class VolvoCarCard extends LitElement {
     .cable.open-flap,
     .cable.charge-glow {
       z-index: 0;
+    }
+    .cable.open-flap.front {
+      z-index: 1;
     }
     .cable .pulse-ring {
       transform-box: fill-box;
