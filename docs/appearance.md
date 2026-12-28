@@ -99,6 +99,8 @@ both:
      port_y: -2           # ... and down (+) or up (-); the cable bends to meet them
      port_angle: 12       # turns the plug and port clockwise, in degrees
      port_tilt: 14        # leans the flap and socket further, so they lie against the body
+     flap_x: 0            # moves the open flap alone right (+) or left (-), away from the socket
+     flap_y: 0            # ... and down (+) or up (-)
      back_scale: 1        # shrinks the plugged-in picture from behind (Polestar 2: 0.72)
      back_raise: 0        # raises that picture, in percent of the card (Polestar 2: 8.1)
    ```
