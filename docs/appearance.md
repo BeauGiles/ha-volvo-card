@@ -138,7 +138,8 @@ see Polestar's picture at full size (and re-fit the cable to match). `back_raise
 - Four square tiles: Exterior (locked or unlocked, or what's open), Climate (time left; "Starting", then
   "Initializing" once the car has the request), Charge (the charge limit, or when charging will finish) and
   Location (the address or zone, with the outside temperature and an icon for the weather). A tile goes solid accent when it needs a look: the
-  car unlocked or open, climate starting up or running, charging.
+  car unlocked or open, climate starting up or running, charging, or a charge limit above 90% (with a note about the
+  battery when it goes above). A spinner stands in for a tile's icon while the car is carrying out a command.
 - Tapping a tile (or its "···") opens its page, with a back arrow:
   - **Exterior:** a larger car from above, "Locked / Doors closed" or what's open, and an Unlock bar at the bottom
     Its ^ opens Lock and Lock with reduced alarm. The windows pill opens (▲) or
@@ -172,6 +173,8 @@ device: lock.polestar_2_lock
 name: Mjölnir
 layout: polestar
 ```
+
+The type follows Polestar's identity: one weight, two sizes. The card's corners are square, as in the app; `square_corners: false` rounds them.
 
 It follows the HA theme's light or dark mode (white or black, with grey tiles), or `background:` when set. The
 accent is Polestar orange unless `accentColor` says otherwise. `header`, `controls` and `show_actions` don't apply.
@@ -362,3 +365,25 @@ fontFamily: "'My Font', 'Hedvig Letters Sans', sans-serif"
 ```
 
 It applies to the whole card: header, tiles, chips, buttons and warnings.
+
+### Polestar Unica
+
+The visual editor's **Font** list offers Polestar Unica, which is the same as:
+
+```yaml
+fontFamily: "'Polestar Unica', 'Hedvig Letters Sans', sans-serif"
+```
+
+It's licensed, so the card doesn't ship it. With your own copy, put the font files and a CSS file with `@font-face`
+rules for `"Polestar Unica"` in `config/www/fonts/`:
+
+```css
+@font-face {
+  font-family: "Polestar Unica";
+  src: url("YourFont-Regular.woff2") format("woff2");
+  font-weight: 400;
+}
+```
+
+Then add the CSS file as a dashboard resource (`/local/fonts/polestar-unica.css`, type Stylesheet). Home Assistant
+serves `config/www/` without a login.

@@ -323,6 +323,10 @@ export interface VolvoCardLabels {
   filter_moderate?: string;
   filter_poor?: string;
   climate_running?: string;
+  climate_off?: string;
+  limit_advice?: string;
+  limit_advice_polestar?: string;
+  close?: string;
   climate_not_running?: string;
   purifying?: string;
   climate_starting?: string;
@@ -577,6 +581,8 @@ export interface VolvoCardConfig {
    *  Volvo Novum when it's available (a theme or a dashboard resource with `@font-face` rules; it's licensed, so
    *  not bundled), else the built-in Hedvig Letters Sans. Set it only for another font; include a fallback. */
   fontFamily?: string;
+  /** Polestar layout: square card corners, as in the app. On unless set to false. */
+  square_corners?: boolean;
   /** `polestar`: the Polestar app's home screen (big charge and range, the car from above, four tiles that each
    *  open a page). `compact`: one short card with the level, range, car and one status line, and no controls.
    *  Unset: the usual layout. */
