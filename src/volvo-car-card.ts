@@ -67,6 +67,9 @@ const STEP_SEND_MS = 700;
 /** Shown in place of a reading the car isn't giving. */
 const NO_VALUE = "–";
 
+/** The charge limit Polestar recommends staying at or under, for the battery's sake. */
+const RECOMMENDED_LIMIT = 90;
+
 /** The built-in font. A font-face rule inside a card's own styles is ignored by browsers, so it's added to the page
  *  (once, however many cards there are); the browser loads it when something first uses it. */
 const FONT_NAME = "Hedvig Letters Sans";
@@ -238,6 +241,8 @@ export class VolvoCarCard extends LitElement {
   /** Entity ids with a service call currently in flight — drives the brief spinner on a
    *  quick-control button, confirming a tap actually sent something. */
   @state() private pendingIds: Set<string> = new Set();
+  @state() private limitAdvice = false;
+  private lastLimit?: number;
   /** Control waiting for a confirming second tap ("unlock" / "start"), cleared after a few seconds. */
   @state() private armed: string | null = null;
   private armTimer?: number;
@@ -1626,6 +1631,7 @@ export class VolvoCarCard extends LitElement {
   }
 
   protected willUpdate(): void {
+    this.trackLimitAdvice();
     if (!this.hass || !this.config) return;
     this.settleDrafts();
     this.trackClimateStart();
@@ -2846,7 +2852,7 @@ export class VolvoCarCard extends LitElement {
       (this.config.fontFamily ? `--volvo-font-family:${this.config.fontFamily};` : "");
     const page = this.psPage;
     return html`
-      <ha-card class="ps ${light ? "light" : ""}" style=${style}>
+      <ha-card class="ps ${light ? "light" : ""} ${this.config.square_corners === false ? "" : "square"}" style=${style}>
         ${page === "exterior"
           ? this.renderPsExterior(e)
           : page === "charge"
@@ -2859,9 +2865,35 @@ export class VolvoCarCard extends LitElement {
                   ? this.renderPsCarPage(e, warnings)
                   : this.renderPsHome(e, kind, chargeState, connected, warnings)}
         <div class="sr-only" aria-live="polite">${this.announcement}</div>
-        ${this.renderTimerEditor()} ${this.renderScheduleEditor()}
+        ${this.renderTimerEditor()} ${this.renderScheduleEditor()} ${this.renderLimitAdvice()}
       </ha-card>
     `;
+  }
+
+  /** "Off", as the app says it, unless `labels.climate_not_running` says otherwise. */
+  private psClimateOff(): string {
+    return this.config.labels?.climate_not_running ?? label(this.config.labels, "climate_off");
+  }
+
+  /** The app's note after the charge limit goes above 90%, until it's closed. */
+  private renderLimitAdvice(): TemplateResult | typeof nothing {
+    if (!this.limitAdvice) return nothing;
+    const L = (k: Parameters<typeof label>[1]) => label(this.config.labels, k);
+    const brand = /polestar/i.test(this.model ?? "");
+    return html`<div class="ps-toast" role="status">
+      <span>${L(brand ? "limit_advice_polestar" : "limit_advice")}</span>
+      <button aria-label=${L("close")} @click=${() => (this.limitAdvice = false)}>×</button>
+    </div>`;
+  }
+
+  /** Opens the note when the limit is seen to cross the recommended level, not for one already above it. */
+  private trackLimitAdvice(): void {
+    if (this.config?.layout !== "polestar" || !this.hass) return;
+    const target = numState(this.hass, this.ents.target_soc);
+    if (target === undefined) return;
+    if (this.lastLimit !== undefined && this.lastLimit <= RECOMMENDED_LIMIT && target > RECOMMENDED_LIMIT)
+      this.limitAdvice = true;
+    this.lastLimit = target;
   }
 
   private renderPsHome(
@@ -2883,10 +2915,13 @@ export class VolvoCarCard extends LitElement {
     // picture; the Exterior page says "Windows open".
     const doorOpen = open.some((r) => DOOR_LIKE.has(r));
     const openName = doorOpen && !this.hides("openings") ? this.openingsText(e) : "";
-    const phase = this.climatePhase(e);
+    // A stop on its way reads "Stopping", not as the start a sending command otherwise looks like.
+    const stopping = this.stoppingClimate && this.climateSending(e);
+    const phase = stopping ? "on" : this.climatePhase(e);
     const initializing = phase === "starting" && this.climateStarting(e);
-    const climateValue =
-      phase === "on"
+    const climateValue = stopping
+      ? L("climate_stopping").replace("…", "")
+      : phase === "on"
         ? this.timeLeftText(e.climate_time_left) ?? L("climate_running")
         : initializing
           ? L("initializing")
@@ -2896,7 +2931,7 @@ export class VolvoCarCard extends LitElement {
               ? L("climate_failed")
               : this.isPurifying(e)
                 ? L("purifying")
-                : this.nextTimerDay(e) ?? L("climate_not_running");
+                : this.nextTimerDay(e) ?? this.psClimateOff();
     let chargeValue: string;
     if (charging) {
       chargeValue = this.chargeTimeText() ?? L("charging");
@@ -2909,6 +2944,13 @@ export class VolvoCarCard extends LitElement {
     } else {
       chargeValue = this.plugText(e, connected);
     }
+    // A limit on its way to the car shows the new one with a spinner; above 90% the tile lights up, like the app.
+    const pendingTarget = getAttr(this.hass, e.target_soc, "pending_target");
+    const limitPending =
+      typeof pendingTarget === "number" || [e.target_soc, e.target_soc_mode].some((id) => !!id && this.pendingIds.has(id));
+    if (limitPending && !charging) chargeValue = `${round(Number(pendingTarget ?? target))}% ${L("limit")}`;
+    const highLimit = !limitPending && target !== undefined && target > RECOMMENDED_LIMIT;
+    const lockMoving = lock.moving || (!!e.lock && this.pendingIds.has(e.lock));
     const problem = chargeNote(this.hass, e, kind);
     if (problem) chargeValue = L(problem);
     const hasFan = !!(e.start_climatisation || e.stop_climatisation || e.climatisation);
@@ -2919,9 +2961,10 @@ export class VolvoCarCard extends LitElement {
       active: boolean,
       icon: TemplateResult,
       corner: TemplateResult | typeof nothing = nothing,
+      pending = false,
     ) => html`<button class="ps-tile ${active ? "active" : ""}" @click=${() => this.psOpen(id)} aria-label=${`${title}: ${value}`}>
       <div class="ps-tile-title">${title}</div>
-      <div class="ps-tile-value">${value}</div>
+      <div class="ps-tile-value ${pending ? "pending" : ""}">${value}</div>
       <span class="ps-dots" aria-hidden="true">···</span>
       <div class="ps-tile-icon">${icon}${corner}</div>
     </button>`;
@@ -2990,9 +3033,12 @@ export class VolvoCarCard extends LitElement {
           ? tile(
               "exterior",
               L("exterior"),
-              openName || lock.text,
-              lock.alert || doorOpen,
-              this.renderLockIcon(lock),
+              lockMoving ? lock.text.replace("…", "") : openName || lock.text,
+              // Locking keeps the tile lit until the car is locked.
+              lock.alert || doorOpen || lock.state === "locking",
+              lockMoving ? html`<div class="ps-spinner"></div>` : this.renderLockIcon(lock),
+              nothing,
+              lockMoving,
             )
           : nothing}
         ${hasFan && !this.hides("tile_climate")
@@ -3001,11 +3047,21 @@ export class VolvoCarCard extends LitElement {
               L("climate"),
               climateValue,
               phase === "on" || initializing || (phase === "off" && this.isPurifying(e)),
-              phase === "starting" && !initializing ? html`<div class="ps-spinner"></div>` : this.renderIcon(FAN_ICON),
+              stopping || (phase === "starting" && !initializing) ? html`<div class="ps-spinner"></div>` : this.renderIcon(FAN_ICON),
+              nothing,
+              stopping || phase === "starting",
             )
           : nothing}
         ${kind !== "ice" && !this.hides("tile_charge")
-          ? tile("charge", L("charge"), chargeValue, charging, html`<div class="ps-ring">${this.renderIcon(BOLT_ICON)}</div>`)
+          ? tile(
+              "charge",
+              L("charge"),
+              chargeValue,
+              charging || highLimit,
+              limitPending ? html`<div class="ps-spinner"></div>` : html`<div class="ps-ring">${this.renderIcon(BOLT_ICON)}</div>`,
+              nothing,
+              limitPending,
+            )
           : nothing}
         ${(place || e.flash || e.location || e.location_address) && !this.hides("tile_location")
           ? tile(
@@ -3433,7 +3489,7 @@ export class VolvoCarCard extends LitElement {
             ? L("climate_failed")
             : this.isPurifying(e)
               ? L("purifying")
-              : L("climate_not_running");
+              : this.psClimateOff();
     const outside = this.psOutside(e);
     const place = this.psPlace(e);
     const pm = numState(this.hass, e.air_quality);

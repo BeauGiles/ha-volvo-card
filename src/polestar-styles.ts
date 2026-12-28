@@ -4,7 +4,15 @@ import { css } from "lit";
  *  above on the right, then four square tiles that open a page each. A tile goes solid accent when it needs a
  *  look: unlocked or open, climate starting up or running, charging. */
 export const polestarStyles = css`
+  /* One weight and two sizes, as Polestar's identity has it. */
+  ha-card.ps * {
+    font-weight: 400 !important;
+  }
   ha-card.ps {
+    --ps-display: 30px;
+    --ps-text-size: 15px;
+    font-size: var(--ps-text-size);
+    letter-spacing: -0.02em;
     --ps-tile: var(--volvo-ps-tile, #2a2a2a);
     --ps-text: var(--primary-text-color, #fff);
     --ps-sub: var(--secondary-text-color, #9b9b9b);
@@ -17,6 +25,10 @@ export const polestarStyles = css`
     color: var(--ps-text);
     overflow: hidden;
     font-family: var(--volvo-font-family, "Volvo Novum", "Hedvig Letters Sans", sans-serif);
+  }
+  ha-card.ps.square {
+    --ha-card-border-radius: 0;
+    border-radius: 0;
   }
   ha-card.ps.light {
     --ps-tile: var(--volvo-ps-tile, #e6e6e6);
@@ -45,10 +57,9 @@ export const polestarStyles = css`
     cursor: pointer;
   }
   .ps-big {
-    font-size: 30px;
+    font-size: var(--ps-display);
     line-height: 1.1;
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.04em;
     white-space: nowrap;
   }
   .ps-big.charging {
@@ -103,12 +114,11 @@ export const polestarStyles = css`
     cursor: pointer;
   }
   .ps-name {
-    font-size: 13px;
+    font-size: var(--ps-text-size);
     color: var(--ps-sub);
   }
   .ps-status {
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--ps-text-size);
   }
   .ps-car {
     position: relative;
@@ -125,7 +135,6 @@ export const polestarStyles = css`
     justify-content: center;
     font-size: 200px;
     line-height: 1;
-    font-weight: 300;
     color: var(--ps-ghost);
     user-select: none;
   }
@@ -197,16 +206,20 @@ export const polestarStyles = css`
     outline-offset: 2px;
   }
   .ps-tile-title {
-    font-size: 14px;
+    font-size: var(--ps-text-size);
     padding-right: 24px;
   }
   .ps-tile-value {
-    font-size: 14px;
+    font-size: var(--ps-text-size);
     color: var(--volvo-accent-color);
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+  }
+  /* A command under way reads plain, like the app's "Unlocking" and "Starting". */
+  .ps-tile-value.pending {
+    color: var(--ps-text);
   }
   .ps-tile.active {
     background: var(--volvo-accent-color);
@@ -265,7 +278,7 @@ export const polestarStyles = css`
     }
   }
   .ps-corner {
-    font-size: 13px;
+    font-size: var(--ps-text-size);
     white-space: nowrap;
   }
   /* A tile's page: takes the card over, with a back arrow. */
@@ -283,7 +296,7 @@ export const polestarStyles = css`
   }
   .ps-page-title {
     text-align: center;
-    font-size: 14px;
+    font-size: var(--ps-text-size);
   }
   .ps-back {
     width: 36px;
@@ -322,15 +335,14 @@ export const polestarStyles = css`
     gap: 2px;
   }
   .ps-headline {
-    font-size: 20px;
-    font-weight: 500;
+    font-size: var(--ps-display);
   }
   .ps-subline {
-    font-size: 20px;
+    font-size: var(--ps-display);
     color: var(--ps-sub);
   }
   .ps-small {
-    font-size: 12px;
+    font-size: var(--ps-text-size);
     color: var(--ps-sub);
     margin-top: 4px;
   }
@@ -352,12 +364,12 @@ export const polestarStyles = css`
     text-align: left;
     padding: 0 16px;
     font: inherit;
-    font-size: 18px;
+    font-size: var(--ps-text-size);
     cursor: pointer;
   }
   .ps-action.big {
     min-height: 72px;
-    font-size: 20px;
+    font-size: var(--ps-display);
   }
   .ps-action.stop {
     background: var(--volvo-accent-color);
@@ -365,7 +377,7 @@ export const polestarStyles = css`
   }
   .ps-climate-info {
     margin: 6px 16px 0;
-    font-size: 13px;
+    font-size: var(--ps-text-size);
     color: var(--ps-sub);
   }
   .ps-timers {
@@ -385,7 +397,7 @@ export const polestarStyles = css`
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--ps-text-size);
     padding: 8px 12px;
     cursor: pointer;
   }
@@ -414,13 +426,12 @@ export const polestarStyles = css`
     top: 12px;
     left: 16px;
     color: var(--ps-on-accent);
-    font-size: 34px;
+    font-size: var(--ps-display);
     line-height: 1.1;
-    font-weight: 500;
   }
   .ps-section {
     padding: 14px 16px 4px;
-    font-size: 13px;
+    font-size: var(--ps-text-size);
   }
   .ps-row {
     display: grid;
@@ -428,7 +439,7 @@ export const polestarStyles = css`
     align-items: center;
     padding: 6px 16px;
     border-bottom: 1px solid var(--ps-track);
-    font-size: 16px;
+    font-size: var(--ps-text-size);
     text-align: center;
   }
   .ps-row.plain {
@@ -457,6 +468,32 @@ export const polestarStyles = css`
 `;
 
 export const polestarExtraStyles = css`
+  .ps-toast {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 8px 10px 16px;
+    border-radius: 18px;
+    background: #1f1f1f;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    z-index: 4;
+  }
+  .ps-toast button {
+    margin-left: auto;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 20px;
+    cursor: pointer;
+  }
   .ps-chevron {
     position: absolute;
     right: 0;
@@ -493,7 +530,7 @@ export const polestarExtraStyles = css`
     text-align: left;
     padding: 0 12px;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--ps-text-size);
     cursor: pointer;
   }
   .ps-options.accent .ps-option {
@@ -586,10 +623,9 @@ export const polestarExtraStyles = css`
     background: #1f1f1f;
   }
   .ps-dialog-title {
-    font-weight: 600;
   }
   .ps-dialog-text {
-    font-size: 13px;
+    font-size: var(--ps-text-size);
     color: var(--ps-sub);
     margin-bottom: 4px;
   }
@@ -618,7 +654,7 @@ export const polestarExtraStyles = css`
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 14px;
+    font-size: var(--ps-text-size);
     padding: 8px;
     cursor: pointer;
   }
@@ -632,14 +668,14 @@ export const polestarExtraStyles = css`
     gap: 8px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--ps-track);
-    font-size: 14px;
+    font-size: var(--ps-text-size);
   }
   .ps-page-body .ps-kv {
     padding: 0;
     border: 0;
   }
   .ps-kv.big {
-    font-size: 20px;
+    font-size: var(--ps-display);
   }
   .ps-kv > div:last-child {
     text-align: right;
@@ -649,11 +685,11 @@ export const polestarExtraStyles = css`
   }
   .ps-section-title {
     padding: 22px 16px 4px;
-    font-size: 20px;
+    font-size: var(--ps-display);
   }
   .ps-section-title.small {
     padding-top: 28px;
-    font-size: 16px;
+    font-size: var(--ps-text-size);
   }
   .ps-dim {
     color: var(--ps-sub);
@@ -665,24 +701,24 @@ export const polestarExtraStyles = css`
     color: var(--error-color, #e5533d);
   }
   .ps-kv.ps-aq {
-    font-size: 15px;
+    font-size: var(--ps-text-size);
     padding: 12px 16px;
   }
   .ps-aq-val {
     color: var(--ps-sub);
-    font-size: 14px;
+    font-size: var(--ps-text-size);
   }
   .ps-aq-text {
-    font-size: 15px;
+    font-size: var(--ps-text-size);
     line-height: 1.35;
   }
   .ps-aq-foot {
     padding: 22px 16px 16px;
-    font-size: 14px;
+    font-size: var(--ps-text-size);
     color: var(--ps-sub);
   }
   .ps-aq-info .ps-headline {
-    font-size: 26px;
+    font-size: var(--ps-display);
     line-height: 1.15;
     margin-bottom: 12px;
   }
@@ -700,7 +736,7 @@ export const polestarExtraStyles = css`
   }
   .ps-meta {
     text-align: right;
-    font-size: 14px;
+    font-size: var(--ps-text-size);
   }
   .ps-check {
     color: var(--ps-sub);

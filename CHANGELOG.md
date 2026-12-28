@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+
+- **Font** in the visual editor: the default, Polestar Unica or your own. Polestar Unica isn't included: see
+  [Card font](docs/appearance.md#card-font).
+- Polestar layout, as in the app: a spinner on the tile while the car is locking or unlocking, climate is stopping or
+  a new charge limit is on its way; the Charge tile lights up above a 90% limit, with a note about the battery.
+
+### Changed
+
+- Polestar layout: one weight and two sizes of type, with tighter letter spacing.
+- Polestar layout: a tile's text is plain, not the accent colour, while the car is locking, unlocking or starting
+  climate.
+- Polestar layout: square card corners (`square_corners: false` rounds them again), and climate that isn't running
+  reads "Off".
+
 ## 1.3.1
 
 ### Fixed

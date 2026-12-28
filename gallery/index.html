@@ -41,7 +41,7 @@
     connectedCallback() {
       this.style.display = "block";
       this.style.background ||= "var(--ha-card-background)"; // the card may bring its own
-      this.style.borderRadius = "12px";
+      this.style.borderRadius = "var(--ha-card-border-radius, 12px)";
       this.style.overflow = "hidden";
     }
   });
@@ -159,8 +159,9 @@ function carEntities(car, s) {
     ["sensor", "battery_soc", String(s.soc ?? 82), { unit_of_measurement: "%" }],
     ["sensor", "range_km", String(s.range ?? Math.round(((s.soc ?? 82) / 100) * car.range * 1.1)), { unit_of_measurement: "km" }],
     // On a Polestar the limit can't be set in the daily and long trip modes; on a Volvo setting it switches to custom.
-    ["number", "target_soc", polestar && s.mode && s.mode !== "custom" ? "unavailable" : "90",
+    ["number", "target_soc", polestar && s.mode && s.mode !== "custom" ? "unavailable" : String(s.limit ?? 90),
       { unit_of_measurement: "%", min: 50, max: 100, step: 5, ...(s.pendingTarget ? { pending_target: s.pendingTarget } : {}) }],
+    ...(s.nextTimer ? [["sensor", "next_climate_timer", s.nextTimer, { device_class: "timestamp" }]] : []),
     ...(s.mode ? [["select", "target_soc_setting_type", s.mode, { options: ["daily", "long_trip", "custom"] }]] : []),
     ["number", "charge_current_limit", "32", { unit_of_measurement: "A", min: 6, max: 32, step: 1 }],
     ["sensor", "charger_connection", plugged ? "connected" : "disconnected"],
@@ -392,6 +393,11 @@ const GALLERY = {
       { name: "Driving", s: { driving: true }, cfg: PSL },
       { name: "Every window and a door open", s: { locked: false, open: ["door_fr", ...WINDOWS] }, cfg: PSL },
       { name: "Lock not saying", s: { lock: "unavailable" }, cfg: PSL },
+      { name: "Unlocking", s: { lock: "unlocking" }, cfg: PSL },
+      { name: "Locking", s: { lock: "locking" }, cfg: PSL },
+      { name: "Next climate timer", s: { nextTimer: new Date(Date.now() + 3 * 86400000).toISOString() }, cfg: PSL },
+      { name: "Charge limit on its way", s: { pendingTarget: 100 }, cfg: PSL },
+      { name: "Charge limit above 90%", s: { limit: 100 }, cfg: PSL },
     ]],
     ["Polestar layout pages", [
       { name: "Exterior", s: { open: ["door_fr"] }, cfg: PSL, after: (c) => c.psOpen?.("exterior") },

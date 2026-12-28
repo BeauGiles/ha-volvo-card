@@ -26,7 +26,9 @@ interface FormData {
   background_dark?: string | RGB;
   accent_mode?: AccentMode;
   accentColor?: string | RGB;
+  font_mode?: FontMode;
   fontFamily?: string;
+  square_corners?: boolean;
   view_parked?: string;
   view_plugged_in?: string;
   view_driving?: string;
@@ -128,7 +130,9 @@ const LABELS: Record<string, string> = {
   background_dark: "Dark mode colour",
   accent_mode: "Accent colour",
   accentColor: "Accent",
+  font_mode: "Font",
   fontFamily: "Font (CSS font-family)",
+  square_corners: "Square card corners",
   view_parked: "Parked",
   view_plugged_in: "Plugged in",
   view_driving: "Driving",
@@ -137,6 +141,10 @@ const LABELS: Record<string, string> = {
   show_openings: "Show open doors and windows on the overhead view",
   fallback: "Fallback picture URL",
 };
+
+type FontMode = "default" | "polestar" | "custom";
+/** The "Polestar Unica" choice. The font is licensed, so only its name is here: a dashboard resource provides it. */
+const POLESTAR_FONT = "'Polestar Unica', 'Hedvig Letters Sans', sans-serif";
 
 const HELPERS: Record<string, string> = {
   climate_effect: "Automatic follows what the car is doing.",
@@ -151,6 +159,7 @@ const HELPERS: Record<string, string> = {
   layout: "Polestar app: big charge and range, the car from above, and four tiles that each open a page. Compact: one short card with the level, range and what the car is doing, and no controls.",
   tap_action: "What a tap on the card does. Opens the battery's history when not set.",
   background_mode: "Paint colour works it out from the car's paint (Volvo C3 only). CSS takes anything else, such as a gradient.",
+  font_mode: "Polestar Unica isn't included: add your own copy as a dashboard resource, or the card shows Hedvig.",
   accent_mode: "Automatic is the Volvo app's orange, or Polestar orange on a Polestar. Paint colour needs Volvo C3.",
   view_climate: "\"app\" plays the Volvo app's heating and cooling animation (Volvo C3 only).",
   show_climate_timers: "The car's climate timers, with an editor, in the Climate tile's panel (Polestar layout: the Climate page). Needs the Climate timers option of Volvo C3 or Polestar C3.",
@@ -166,7 +175,7 @@ export class VolvoCarCardEditor extends LitElement {
   @state() private config?: VolvoCardConfig;
   /** Choices the config can't hold by themselves ("Custom" with no colour yet, the cable's sliders not moved yet).
    *  Without them the choice would snap back before its fields could show. */
-  @state() private picked: { background?: BackgroundMode; accent?: AccentMode; cable?: boolean } = {};
+  @state() private picked: { background?: BackgroundMode; accent?: AccentMode; cable?: boolean; font?: FontMode } = {};
 
   public setConfig(config: VolvoCardConfig): void {
     // Home Assistant hands back what this editor just sent. Anything else (undo, the YAML editor) starts over.
@@ -273,7 +282,9 @@ export class VolvoCarCardEditor extends LitElement {
       background_dark: backgroundMode === "custom" ? toRgb(dark) : dark,
       accent_mode: accentMode,
       accentColor: accentMode === "custom" ? toRgb(accent) : accent,
+      font_mode: this.picked.font ?? (!c.fontFamily ? "default" : c.fontFamily === POLESTAR_FONT ? "polestar" : "custom"),
       fontFamily: c.fontFamily,
+      square_corners: c.square_corners ?? true,
       view_parked: views.parked,
       view_plugged_in: views.plugged_in,
       view_driving: views.driving,
@@ -319,7 +330,8 @@ export class VolvoCarCardEditor extends LitElement {
       "accentColor",
       d.accent_mode === "car" ? "car" : d.accent_mode === "custom" || d.accent_mode === "css" ? toCss(d.accentColor) : undefined,
     );
-    set("fontFamily", d.fontFamily);
+    set("fontFamily", d.font_mode === "default" ? undefined : d.font_mode === "polestar" ? POLESTAR_FONT : d.fontFamily);
+    set("square_corners", d.square_corners === false ? false : undefined);
 
     const images = { ...(old.images ?? {}) };
     const views: Record<string, string> = { ...(images.views ?? {}) };
@@ -549,7 +561,9 @@ export class VolvoCarCardEditor extends LitElement {
             : []),
           { name: "accent_mode", selector: select([["auto", "Automatic"], ["car", "Paint colour"], ["custom", "Custom"], ["css", "CSS"]]) },
           ...(d.accent_mode === "custom" || d.accent_mode === "css" ? [{ name: "accentColor", selector: colour(d.accent_mode) }] : []),
-          { name: "fontFamily", selector: { text: {} } },
+          { name: "font_mode", selector: select([["default", "Default (Volvo Novum or Hedvig)"], ["polestar", "Polestar Unica"], ["custom", "Custom"]]) },
+          ...(d.font_mode === "custom" ? [{ name: "fontFamily", selector: { text: {} } }] : []),
+          ...(d.layout === "polestar" ? [{ name: "square_corners", selector: { boolean: {} } }] : []),
           { name: "locale", selector: { text: {} } },
         ],
       },
@@ -606,7 +620,7 @@ export class VolvoCarCardEditor extends LitElement {
   private changed(ev: CustomEvent<{ value: FormData }>): void {
     ev.stopPropagation();
     const d = ev.detail.value;
-    this.picked = { background: d.background_mode, accent: d.accent_mode, cable: !!d.cable_custom };
+    this.picked = { background: d.background_mode, accent: d.accent_mode, cable: !!d.cable_custom, font: d.font_mode };
     const config = this.toConfig(d);
     this.config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));

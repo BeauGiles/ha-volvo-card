@@ -4,3 +4,9 @@ build/
 ref/
 v60.png
 gallery/out/
+
+# Fonts are licensed: never committed.
+*.ttf
+*.otf
+*.woff
+*.woff2
