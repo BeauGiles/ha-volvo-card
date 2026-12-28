@@ -4436,6 +4436,14 @@ export class VolvoCarCard extends LitElement {
           ? svg`<clipPath id="flap-face"><path d=${lid}></path></clipPath>
             <g clip-path="url(#flap-face)"><image href=${picture} x=${PAINT_PATCH.x} y=${PAINT_PATCH.y} width=${PAINT_PATCH.width} height=${PAINT_PATCH.height} preserveAspectRatio="none"></image></g>`
           : svg`<path class="cable-flap-face" style=${`fill:${paint ?? "#d6d1c8"}`} d=${lid}></path>`}
+        <!-- Lit from above, like the car: the paint alone is one even tone. -->
+        <linearGradient id="flap-shade" gradientUnits="userSpaceOnUse" x1="0" y1="72" x2="0" y2="865">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.15"></stop>
+          <stop offset="0.45" stop-color="#fff" stop-opacity="0"></stop>
+          <stop offset="0.45" stop-color="#000" stop-opacity="0"></stop>
+          <stop offset="1" stop-color="#000" stop-opacity="0.18"></stop>
+        </linearGradient>
+        <path fill="url(#flap-shade)" d=${lid}></path>
         <path class="cable-flap-edge" d=${lid}></path>
         <path class="cable-flap" d="M 315 235 Q 345 210 395 220 L 430 250 Q 470 290 510 290 Q 560 270 610 290 L 700 370 Q 750 420 745 500 Q 742 580 700 625 L 620 660 Q 500 690 430 690 L 350 600 Q 315 550 330 480 L 345 455 Q 310 410 315 360 L 325 330 Q 300 300 315 235 Z"></path>
         <path class="cable-flap-pad" d="M 480 400 Q 550 350 620 390 Q 700 440 685 500 L 590 620 Q 530 670 460 630 Q 390 570 395 500 Q 400 460 480 400 Z"></path>
