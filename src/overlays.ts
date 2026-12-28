@@ -123,13 +123,18 @@ const POLESTAR_2_FRAMING: Record<string, PictureFraming> = {
   },
 };
 
+/** The model year in the link of a Polestar 2's picture (see `polestar2Framing`). */
+function polestar2Year(picture: string | undefined): string | undefined {
+  return /\/\/car-images\.polestar\.com\/534\/(\d{4})\//.exec(picture ?? "")?.[1];
+}
+
 /**
  * The framing of a Polestar 2's picture, by the model year in the picture's own link
  * (`car-images.polestar.com/534/2023/…`, 534 being the Polestar 2). Undefined for a year that isn't listed and for a
  * picture from elsewhere, which are shown as they are.
  */
 export function polestar2Framing(picture: string | undefined): PictureFraming | undefined {
-  const year = /\/\/car-images\.polestar\.com\/534\/(\d{4})\//.exec(picture ?? "")?.[1];
+  const year = polestar2Year(picture);
   return year ? POLESTAR_2_FRAMING[year] : undefined;
 }
 
@@ -142,9 +147,33 @@ export function isPolestar2(model: string | undefined): boolean {
  *  in the cable drawing. */
 export const POLESTAR_2_PORT = "translate(349 10.5) scale(0.07) translate(-880 -680)";
 
-/** The outline of a Polestar 2's left door mirror in the picture from behind, in the cable drawing's units. */
-export const POLESTAR_2_MIRROR =
-  "M 337.9 -8.3 L 332.3 -13.4 Q 332.6 -18.8 334.4 -19.4 Q 347.0 -26.2 360.2 -26.8 Q 366.1 -26.9 367.1 -21.2 Q 364.6 -14.9 360.7 -11.8 L 351.5 -6.6 L 349.3 -0.5 Q 347.0 -1.4 346.7 -3.4 L 342.3 -3.8 Z";
+/** The space around the left door mirror in a Polestar 2's picture from behind, up to the body, by model year: corners as
+ *  "x y" in percent of the picture. The mirror is further away than the open flap, so the card draws it behind that. */
+const POLESTAR_2_MIRROR: Record<string, string> = {
+  2023: "32.00 35.45, 35.89 35.45, 35.72 36.91, 35.61 37.44, 35.43 37.98, 35.12 38.50, 34.29 39.35, 34.08 40.32, 33.91 40.97, 32.00 40.97",
+  2026: "27.60 33.18, 32.42 33.18, 32.20 35.00, 32.06 35.65, 31.85 36.32, 31.46 36.97, 30.44 38.01, 30.17 39.21, 29.96 40.01, 27.60 40.01",
+};
+
+/** How wide the picture from behind is drawn, as a share of its box, while the car is plugged in. */
+const REAR_PICTURE_WIDTH = 1.85;
+
+/** The CSS clip paths that split a Polestar 2's picture from behind into its door mirror and the rest of the car.
+ *  Undefined for a year that hasn't been measured and for a picture from elsewhere, which stay whole. */
+export function mirrorSplit(picture: string | undefined): { mirror: string; car: string } | undefined {
+  const corners = POLESTAR_2_MIRROR[polestar2Year(picture) ?? ""]
+    ?.split(", ")
+    .map((corner) => corner.split(" ").map(Number))
+    .map(([x, y]) => [x * REAR_PICTURE_WIDTH, y]);
+  if (!corners) return undefined;
+  const points = (list: number[][]) => list.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(", ");
+  const middle = corners[0][0] + 1;
+  // The mirror's part reaches a little under the body, so no gap shows between the two.
+  const wider = corners.map(([x, y]) => [x > middle ? x + 0.6 : x, y]);
+  return {
+    mirror: `polygon(${points(wider)})`,
+    car: `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${points([...corners, corners[0]])})`,
+  };
+}
 
 /** Where a Polestar 2's picture from behind goes so that plain paint, from the rear wing below the charge port, covers
  *  the open flap, in the units the flap was traced in. The same spot is paint in every year measured. */
