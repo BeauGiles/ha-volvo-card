@@ -856,11 +856,12 @@ export class VolvoCarCard extends LitElement {
 
     // A rear picture shot closer than Volvo's (Polestar's) is shrunk about where the car stands on the ground, so the
     // car is as big as it would be in a Volvo picture.
-    const { back_scale: scale, back_raise: raise } = connected
+    const { back_scale: scale, back_raise: raise, back_shift: right } = connected
       ? resolveOverlay(this.model, this.config.overlay, src)
-      : { back_scale: 1, back_raise: 0 };
-    // A shift is a share of the picture's own box, which the margins above make 118.82% of the card tall.
-    const shift = raise ? `translateY(${(-raise / 1.1882).toFixed(2)}%)` : "";
+      : { back_scale: 1, back_raise: 0, back_shift: 0 };
+    // A shift is a share of the picture's own box, which the margins above make 117.65% of the card wide and
+    // 118.82% tall.
+    const shift = raise || right ? `translate(${(right / 1.1765).toFixed(2)}%, ${(-raise / 1.1882).toFixed(2)}%)` : "";
     const transform = [shift, scale !== 1 ? `scale(${scale})` : ""].filter(Boolean).join(" ");
     return {
       style: {
@@ -4377,7 +4378,7 @@ export class VolvoCarCard extends LitElement {
     const polestar2 = isPolestar2(this.model);
     // A Polestar 2's Type 2 plug leans down, so its cable leaves it further out and falls more steeply.
     const d = polestar2 && !dc
-      ? `M 0 221 C 120 222 214 222 244 165 C 266 123 ${toPort(281, 38)} ${toPort(312, 17)}`
+      ? `M 0 221 C 120 222 208 222 238 165 C 260 123 ${toPort(274, 40)} ${toPort(304.5, 18.3)}`
       : `M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${toPort(252, 22)} ${toPort(290, 12)}`;
     return html`<svg
       class="cable"
@@ -4398,7 +4399,7 @@ export class VolvoCarCard extends LitElement {
           ? nothing
           : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
-      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : polestar2 ? 5.5 : 7.5} stroke-linecap="round"></path>
+      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : polestar2 ? 6.5 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
       <g transform=${portTransform}>${dc ? this.renderDcPlug() : polestar2 ? this.renderPolestar2Plug() : this.renderAcPlug()}</g>
     </svg>`;
@@ -4451,15 +4452,16 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
-  /** The Type 2 plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its end. */
+  /** The Type 2 plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its
+   *  end. A little larger than life, which hides the door handle behind it. */
   private renderPolestar2Plug(): TemplateResult {
     return svg`<g transform=${POLESTAR_2_PORT}>
-      <path class="cable-socket" d="M 893 640 Q 906 622 919 632 Q 930 642 920 660 L 858 780 Q 847 797 833 790 Q 821 782 830 765 Z"></path>
-      <path class="cable-plug" d="M 338 748 L 445 700 L 495 785 L 360 812 Z"></path>
+      <path class="cable-socket" d="M 898 610 Q 912 592 924 601 Q 934 611 925 630 L 862 776 Q 850 794 836 786 Q 824 778 833 760 Z"></path>
+      <path class="cable-plug" d="M 228 754 L 356 696 L 416 798 L 254 830 Z"></path>
       <path class="cable-plug"
-        d="M 436 690 Q 440 678 470 672 L 800 615 Q 830 612 850 630 L 893 672 Q 900 680 895 690 L 856 762 Q 850 772 841 763 Q 805 727 760 730 Q 690 738 640 775 Q 590 812 545 812 Q 510 812 492 790 Z"></path>
-      <path class="cable-rib" stroke-width="9" d="M 365 742 L 388 802 M 390 730 L 415 796 M 416 718 L 442 791"></path>
-      <path class="cable-shine" d="M 480 692 L 800 637 Q 822 636 838 652" fill="none" stroke-width="14" stroke-linecap="round"></path>
+        d="M 345 684 Q 350 670 386 662 L 868 568 Q 896 564 904 584 L 911 622 Q 914 638 907 652 L 862 752 Q 855 768 842 758 Q 795 722 734 732 Q 650 742 590 786 Q 530 830 476 830 Q 434 830 412 804 Z"></path>
+      <path class="cable-rib" stroke-width="10" d="M 260 746 L 288 818 M 290 732 L 320 811 M 321 718 L 352 805"></path>
+      <path class="cable-shine" d="M 398 686 L 856 597 Q 876 595 884 610" fill="none" stroke-width="16" stroke-linecap="round"></path>
     </g>`;
   }
 

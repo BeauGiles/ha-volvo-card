@@ -11,6 +11,10 @@
   drawn as they are on the car, beside the tail light, and the flap lies behind the car, in its own paint instead of
   always cream.
 
+### Added
+
+- `overlay`: `back_shift` moves the plugged-in picture from behind sideways, next to `back_scale` and `back_raise`.
+
 ## 1.5.0
 
 ### Added

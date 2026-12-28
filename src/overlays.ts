@@ -18,6 +18,7 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
   port_tilt: 0,
   back_scale: 1,
   back_raise: 0,
+  back_shift: 0,
 };
 
 /**
@@ -61,7 +62,7 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     back_raise: 8.1,
     cable_bottom: "14.2%",
     cable_width: "60.9%",
-    port_x: -9,
+    port_x: -7.5,
     port_y: 0,
     port_angle: 0,
     port_tilt: 0,
@@ -116,8 +117,8 @@ const POLESTAR_2_FRAMING: Record<string, PictureFraming> = {
   // From behind the car is about a fifth smaller. From above it lies nose right and a little larger, so it's turned
   // round and drawn a little smaller.
   2023: {
-    back: { back_scale: 0.88, back_raise: 0.5 },
-    compactRear: { x: 6.4, y: -11.5, width: 228.6, height: 128.6 },
+    back: { back_scale: 0.891, back_raise: -0.24, back_shift: 1.3 },
+    compactRear: { x: 5.6, y: -12.2, width: 231.3, height: 130.1 },
     overhead: { x: 17, y: 14.2, width: 758.4, height: 426.6, transform: "rotate(180 396.2 227.5)" },
   },
 };

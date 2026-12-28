@@ -101,6 +101,7 @@ both:
      port_tilt: 14        # leans the flap and socket further, so they lie against the body
      back_scale: 1        # shrinks the plugged-in picture from behind (Polestar 2: 0.72)
      back_raise: 0        # raises that picture, in percent of the card (Polestar 2: 8.1)
+     back_shift: 0        # moves it right (+) or left (-), in percent of the card
    ```
 
 To find the right values for your own car: open your dashboard's browser dev tools, select the
@@ -118,7 +119,7 @@ beside the tail light, use `port_x` and `port_y`: they leave the rest of the cab
 closer than Volvo's, so on its own a Polestar 2 looks much bigger than an XC40. The Polestar 2 preset shrinks it to
 0.72, about the point where the car stands on the ground, and places the cable for the smaller car. Set it to `1` to
 see Polestar's picture at full size (and re-fit the cable to match). Polestar's pictures of a 2023 Polestar 2
-show the car smaller, so for those the preset uses `back_scale` 0.88 and `back_raise` 0.5, and the cable stays the same. `back_raise` lifts it to leave room under the car for the charging text; move
+show the car smaller, so for those the preset uses `back_scale` 0.891, `back_raise` -0.24 and `back_shift` 1.3, which puts the tail lights where the newer car has them, so the cable stays the same. `back_raise` lifts it to leave room under the car for the charging text; move
 `cable_bottom` by the same amount.
 
 ## Polestar app layout
