@@ -7,8 +7,8 @@
 - Polestar 2, model year 2023: the charging cable ended in the air beside the car, because Polestar shows
   this car smaller in the picture from behind. The picture is now scaled to match, in the compact layout too.
 - The same car lay nose down when seen from above, with the cable and anything open drawn at the wrong end.
-- Polestar 2: the open charge flap covered the plug and part of the tail light. The plug now sits level with the
-  middle of the tail light, and the flap has the shape it has on the car, in the car's own paint instead of always cream.
+- Polestar 2: the open charge flap covered the plug and part of the tail light. The plug now sits beside the
+  upper half of the tail light, and the flap looks as it does on the car, in the car's own paint instead of always cream.
 
 ## 1.5.0
 

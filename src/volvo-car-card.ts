@@ -4391,8 +4391,8 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
-  /** The charge flap swung open above the plug: a big lid hinged at the front of the port, standing out from the body.
-   *  From behind you see its dark inside, with its outer face, in the car's paint, showing along the far edge. */
+  /** The charge flap swung open above the plug: a big rounded lid hinged at the front of the port, standing out from
+   *  the body. From behind you see its dark inside, with its outer face, in the car's paint, showing along the far edge. */
   private renderFlap(rear?: string): TemplateResult {
     if (isPolestar2(this.model)) return this.renderPolestar2Flap(rear);
     return svg`<path class="cable-flap-face" style=${`fill:${this.paintColour() ?? "#d6d1c8"}`}
@@ -4402,19 +4402,22 @@ export class VolvoCarCard extends LitElement {
       <path class="cable-flap-pad" d="M 341 -23 L 324 -28 Q 319 -29 319 -24 L 319 -5 Q 319 0 324 1 L 341 4 Z"></path>`;
   }
 
-  /** A Polestar 2's flap: a lid with a slanted top edge, up and out from the port on a broad hinge. Polestar reports no
-   *  paint colour, so its outer face is cut from the car's own picture. */
+  /** A Polestar 2's flap: painted on the inside too, leaning out from the port, with the black round cap of the socket
+   *  held in its middle. Polestar reports no paint colour, so the paint is cut from the car's own picture. */
   private renderPolestar2Flap(rear?: string): TemplateResult {
-    const lid = "M 319 -51 Q 320 -55 324 -55 L 328 -55 Q 331 -55 333 -52.5 L 350 -28 Q 354 -22 348 -21.5 L 318 -19.5 Q 313.5 -19.5 314 -24 Z";
+    const lid = "M 311 -18 Q 311.5 -27 319 -27 Q 324 -27 328 -23 L 344 -6 Q 347 -3 346.5 1 Q 346 6 343 11 L 338.5 19 Q 336 23 332 21.5 Q 329 20.5 327 18 L 312 4 Q 309 1 309.4 -3 Z";
     const paint = this.paintColour();
     const picture = !paint && rear?.includes("//car-images.polestar.com/534/") ? rear : undefined;
-    return svg`<path class="cable-flap" d="M 322 -21 L 351 -23 L 351 3 Q 350 6 347 4 L 322 -14 Q 318 -18 322 -21 Z"></path>
+    return svg`<g transform="translate(-55 -8) scale(1.16)">
       ${picture
-        ? svg`<clipPath id="flap-face"><path d=${lid} transform="translate(2.6 -2)"></path></clipPath>
+        ? svg`<clipPath id="flap-face"><path d=${lid}></path></clipPath>
           <g clip-path="url(#flap-face)"><image href=${picture} x=${PAINT_PATCH.x} y=${PAINT_PATCH.y} width=${PAINT_PATCH.width} height=${PAINT_PATCH.height} preserveAspectRatio="none"></image></g>`
-        : svg`<path class="cable-flap-face" style=${`fill:${paint ?? "#d6d1c8"}`} d=${lid} transform="translate(2.6 -2)"></path>`}
-      <path class="cable-flap" d=${lid}></path>
-      <path class="cable-flap-pad" d="M 323 -47 Q 323.5 -50 326 -50 Q 328 -50 329.5 -48 L 342 -30 Q 344 -26.5 340 -26 L 322 -25 Q 319 -25 319.3 -28 Z"></path>`;
+        : svg`<path class="cable-flap-face" style=${`fill:${paint ?? "#d6d1c8"}`} d=${lid}></path>`}
+      <path class="cable-flap-edge" d=${lid}></path>
+      <path class="cable-flap" d="M 314.5 -13 Q 314 -17 318 -17.5 Q 322 -18 324 -14.5 L 328 -8 L 320 -1 L 316 -5 Z"></path>
+      <circle class="cable-flap" cx="328.5" cy="-2" r="12.8"></circle>
+      <circle class="cable-flap-pad" cx="328.5" cy="-2" r="9.8"></circle>
+    </g>`;
   }
 
   /** A Type 2 (Mennekes) plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose. */
@@ -4647,6 +4650,11 @@ export class VolvoCarCard extends LitElement {
     }
     .cable .cable-flap-pad {
       fill: #303030;
+    }
+    .cable .cable-flap-edge {
+      fill: none;
+      stroke: rgba(0, 0, 0, 0.35);
+      stroke-width: 0.8;
     }
     .cable .cable-socket {
       fill: #0e0e0e;

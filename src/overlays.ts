@@ -52,7 +52,7 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     port_tilt: 14,
   },
   // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
-  // level with the middle of the tail light, and rises a little towards it, as in a photo of the car charging.
+  // beside the upper half of the tail light, with the open flap clear of it, as in photos of the car charging.
   // Polestar's rear picture is shot about 1.4 times closer than Volvo's (the car fills 47% of its width, an XC40 33%,
   // and the two are the same width), so it's shrunk to match, and the cable is placed for the smaller car.
   "polestar 2": {
@@ -62,9 +62,9 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     cable_bottom: "14.2%",
     cable_width: "60.9%",
     port_x: -11,
-    port_y: 9,
-    port_angle: -12,
-    port_tilt: 12,
+    port_y: 5,
+    port_angle: 6,
+    port_tilt: -6,
   },
 };
 
@@ -138,8 +138,8 @@ export function isPolestar2(model: string | undefined): boolean {
 }
 
 /** Where a Polestar 2's picture from behind goes so that plain paint, from the rear wing below the charge port, covers
- *  the outer face of the open flap, in the cable drawing's units. The same spot is paint in every year measured. */
-export const PAINT_PATCH = { x: -1100, y: -1428, width: 4408, height: 2480 };
+ *  the open flap, in the cable drawing's units. The same spot is paint in every year measured. */
+export const PAINT_PATCH = { x: -1106, y: -1396, width: 4408, height: 2480 };
 
 /** `picture` is the link of the picture from behind, whose framing can differ between model years. */
 export function resolveOverlay(
