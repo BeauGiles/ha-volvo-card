@@ -61,10 +61,10 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     back_raise: 8.1,
     cable_bottom: "14.2%",
     cable_width: "60.9%",
-    port_x: -11,
-    port_y: 5,
-    port_angle: 6,
-    port_tilt: -6,
+    port_x: -9,
+    port_y: 0,
+    port_angle: 0,
+    port_tilt: 0,
   },
 };
 
@@ -137,9 +137,13 @@ export function isPolestar2(model: string | undefined): boolean {
   return presetFor(model) === PRESETS.polestar2;
 }
 
+/** A Polestar 2's flap and Type 2 plug were traced from a photo of the car charging; this brings them to the charge port
+ *  in the cable drawing. */
+export const POLESTAR_2_PORT = "translate(349 10.5) scale(0.07) translate(-880 -680)";
+
 /** Where a Polestar 2's picture from behind goes so that plain paint, from the rear wing below the charge port, covers
- *  the open flap, in the cable drawing's units. The same spot is paint in every year measured. */
-export const PAINT_PATCH = { x: -1106, y: -1396, width: 4408, height: 2480 };
+ *  the open flap, in the units the flap was traced in. The same spot is paint in every year measured. */
+export const PAINT_PATCH = { x: -21402, y: -20766, width: 67103, height: 37757 };
 
 /** `picture` is the link of the picture from behind, whose framing can differ between model years. */
 export function resolveOverlay(

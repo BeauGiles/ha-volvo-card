@@ -29,7 +29,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { DEFAULT_LABELS, label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent, fittedPicture, polestar2Framing, overheadPlacement, isPolestar2, PAINT_PATCH, VOLVO_ORANGE } from "./overlays";
+import { resolveOverlay, modelAccent, fittedPicture, polestar2Framing, overheadPlacement, isPolestar2, PAINT_PATCH, POLESTAR_2_PORT, VOLVO_ORANGE } from "./overlays";
 import { firstCarLock } from "./editor";
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
@@ -1016,6 +1016,7 @@ export class VolvoCarCard extends LitElement {
     return html`
       <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
+          ${connected && !overhead && isPolestar2(this.model) ? this.renderPolestar2Flap(rear) : nothing}
           ${charging && !overhead ? this.renderChargeGlow() : nothing}
           <div
             class="car-image"
@@ -1024,7 +1025,7 @@ export class VolvoCarCard extends LitElement {
           ${climateFrames ? this.renderClimateFrames(climateFrames) : nothing}
           ${road ? html`<div class="road ${drawn ? "" : "volvo"}" aria-hidden="true">${[-1.5, -0.5, 0.5].map((at) => html`<div class="lane ${at < -1 ? "outer" : ""}" style=${`--at:${at}`}></div>`)}</div>` : nothing}
           ${drawn ? html`<div class="drawn-top ${road ? "on-road" : ""}">${this.renderPsCar(e, true, true)}</div>` : nothing}
-          ${connected && !overhead ? this.renderCable(rear) : nothing}
+          ${connected && !overhead ? this.renderCable() : nothing}
           <div class="header ${overlayClass}">
             ${name ? html`<div class="vehicle-name">${name}</div>` : nothing}
             <div class="row main-row" @click=${this.moreInfoStop(mainEntity)}>
@@ -4346,8 +4347,7 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
-  /** `rear` is the link of the picture from behind that the cable is drawn over. */
-  private renderCable(rear?: string): TemplateResult {
+  private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
     // A home charger or AC post has a Type 2 plug; a DC fast charger the bigger CCS2 one.
     const dc = this.chargingType() === "DC";
@@ -4367,7 +4367,11 @@ export class VolvoCarCard extends LitElement {
       const py = port.cy + rx * Math.sin(a) + ry * Math.cos(a) + port.dy;
       return `${px.toFixed(1)} ${py.toFixed(1)}`;
     };
-    const d = `M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${toPort(252, 22)} ${toPort(290, 12)}`;
+    const polestar2 = isPolestar2(this.model);
+    // A Polestar 2's Type 2 plug leans down, so its cable leaves it further out and falls more steeply.
+    const d = polestar2 && !dc
+      ? `M 0 221 C 120 222 214 222 244 165 C 266 123 ${toPort(281, 38)} ${toPort(312, 17)}`
+      : `M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${toPort(252, 22)} ${toPort(290, 12)}`;
     return html`<svg
       class="cable"
       viewBox="0 0 340 232"
@@ -4380,21 +4384,22 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      <g transform=${flapTransform}>${this.renderFlap(rear)}</g>
+      ${polestar2 ? nothing : svg`<g transform=${flapTransform}>${this.renderFlap()}</g>`}
       <g transform=${flapTransform}>${dc
         ? svg`<ellipse class="cable-socket" cx="349" cy="10.5" rx="4.5" ry="15"></ellipse>`
-        : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}</g>
+        : polestar2
+          ? nothing
+          : svg`<ellipse class="cable-socket" cx="348" cy="10.5" rx="4" ry="8"></ellipse>`}</g>
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
-      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : 7.5} stroke-linecap="round"></path>
+      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 10 : polestar2 ? 5.5 : 7.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
-      <g transform=${portTransform}>${dc ? this.renderDcPlug() : this.renderAcPlug()}</g>
+      <g transform=${portTransform}>${dc ? this.renderDcPlug() : polestar2 ? this.renderPolestar2Plug() : this.renderAcPlug()}</g>
     </svg>`;
   }
 
   /** The charge flap swung open above the plug: a big rounded lid hinged at the front of the port, standing out from
    *  the body. From behind you see its dark inside, with its outer face, in the car's paint, showing along the far edge. */
-  private renderFlap(rear?: string): TemplateResult {
-    if (isPolestar2(this.model)) return this.renderPolestar2Flap(rear);
+  private renderFlap(): TemplateResult {
     return svg`<path class="cable-flap-face" style=${`fill:${this.paintColour() ?? "#d6d1c8"}`}
         d="M 345 -31 L 318 -39 Q 309 -41 309 -32 L 309 -4 Q 309 4 317 5 L 345 9 Z"></path>
       <path class="cable-flap"
@@ -4402,21 +4407,43 @@ export class VolvoCarCard extends LitElement {
       <path class="cable-flap-pad" d="M 341 -23 L 324 -28 Q 319 -29 319 -24 L 319 -5 Q 319 0 324 1 L 341 4 Z"></path>`;
   }
 
-  /** A Polestar 2's flap: painted on the inside too, leaning out from the port, with the black round cap of the socket
-   *  held in its middle. Polestar reports no paint colour, so the paint is cut from the car's own picture. */
+  /** A Polestar 2's flap: painted on the inside too, leaning out from the port, with the black cap of the socket held in
+   *  its middle. It lies behind the charging glow and the car, in the same frame as the cable. Polestar reports no paint
+   *  colour, so the paint is cut from `rear`, the car's own picture from behind. */
   private renderPolestar2Flap(rear?: string): TemplateResult {
-    const lid = "M 311 -18 Q 311.5 -27 319 -27 Q 324 -27 328 -23 L 344 -6 Q 347 -3 346.5 1 Q 346 6 343 11 L 338.5 19 Q 336 23 332 21.5 Q 329 20.5 327 18 L 312 4 Q 309 1 309.4 -3 Z";
+    const lid = "M 300 150 Q 325 75 400 72 Q 450 72 490 110 L 790 410 Q 850 470 850 550 Q 848 620 810 680 L 690 820 Q 650 865 600 865 Q 560 865 530 835 L 270 565 Q 243 535 244 460 Q 250 290 300 150 Z";
     const paint = this.paintColour();
     const picture = !paint && rear?.includes("//car-images.polestar.com/534/") ? rear : undefined;
-    return svg`<g transform="translate(-55 -8) scale(1.16)">
+    const overlay = resolveOverlay(this.model, this.config.overlay);
+    const turn = `rotate(${overlay.port_angle + overlay.port_tilt} 349 10.5)`;
+    return html`<svg
+      class="cable open-flap"
+      viewBox="0 0 340 232"
+      aria-hidden="true"
+      style="bottom: ${overlay.cable_bottom}; width: ${overlay.cable_width};"
+    >
+      <g transform=${`translate(${overlay.port_x + 5} ${overlay.port_y}) ${turn} ${POLESTAR_2_PORT}`}>
       ${picture
         ? svg`<clipPath id="flap-face"><path d=${lid}></path></clipPath>
           <g clip-path="url(#flap-face)"><image href=${picture} x=${PAINT_PATCH.x} y=${PAINT_PATCH.y} width=${PAINT_PATCH.width} height=${PAINT_PATCH.height} preserveAspectRatio="none"></image></g>`
         : svg`<path class="cable-flap-face" style=${`fill:${paint ?? "#d6d1c8"}`} d=${lid}></path>`}
       <path class="cable-flap-edge" d=${lid}></path>
-      <path class="cable-flap" d="M 314.5 -13 Q 314 -17 318 -17.5 Q 322 -18 324 -14.5 L 328 -8 L 320 -1 L 316 -5 Z"></path>
-      <circle class="cable-flap" cx="328.5" cy="-2" r="12.8"></circle>
-      <circle class="cable-flap-pad" cx="328.5" cy="-2" r="9.8"></circle>
+      <path class="cable-flap" d="M 315 235 Q 345 210 395 220 L 430 250 Q 470 290 510 290 Q 560 270 610 290 L 700 370 Q 750 420 745 500 L 740 545 L 755 600 L 620 660 Q 500 690 430 690 L 350 600 Q 315 550 330 480 L 345 455 Q 310 410 315 360 L 325 330 Q 300 300 315 235 Z"></path>
+      <path class="cable-flap-pad" d="M 480 400 Q 550 350 620 390 Q 700 440 685 500 L 590 620 Q 530 670 460 630 Q 390 570 395 500 Q 400 460 480 400 Z"></path>
+      </g>
+    </svg>`;
+  }
+
+  /** The Type 2 plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its end. */
+  private renderPolestar2Plug(): TemplateResult {
+    return svg`<g transform=${POLESTAR_2_PORT}>
+      <path class="cable-socket" d="M 880 610 L 915 590 L 905 680 L 780 850 L 750 830 Z"></path>
+      <path class="cable-plug" d="M 690 765 L 860 740 L 800 845 L 740 815 Z"></path>
+      <path class="cable-plug" d="M 338 748 L 445 700 L 495 785 L 360 812 Z"></path>
+      <path class="cable-plug"
+        d="M 436 690 Q 440 678 470 672 L 800 615 Q 830 612 850 630 L 900 682 L 850 770 Q 810 725 760 730 Q 690 738 640 775 Q 590 812 545 812 Q 510 812 492 790 Z"></path>
+      <path class="cable-rib" stroke-width="9" d="M 365 742 L 388 802 M 390 730 L 415 796 M 416 718 L 442 791"></path>
+      <path class="cable-shine" d="M 480 692 L 800 637 Q 822 636 838 652" fill="none" stroke-width="14" stroke-linecap="round"></path>
     </g>`;
   }
 
@@ -4469,6 +4496,7 @@ export class VolvoCarCard extends LitElement {
     }
 
     /* The charging glow: rings spreading from the charge port, under the car picture (see renderChargeGlow). */
+    .cable.open-flap,
     .cable.charge-glow {
       z-index: 0;
     }
@@ -4654,7 +4682,7 @@ export class VolvoCarCard extends LitElement {
     .cable .cable-flap-edge {
       fill: none;
       stroke: rgba(0, 0, 0, 0.35);
-      stroke-width: 0.8;
+      stroke-width: 10;
     }
     .cable .cable-socket {
       fill: #0e0e0e;
@@ -4663,6 +4691,9 @@ export class VolvoCarCard extends LitElement {
       fill: none;
       stroke: #555;
       stroke-width: 0.7;
+    }
+    .cable .cable-rib[stroke-width] {
+      stroke-width: 9;
     }
     .light .cable .cable-rib {
       stroke: #3a3a3a;
