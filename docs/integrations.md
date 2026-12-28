@@ -42,7 +42,7 @@ Entity names come from the car's name in Home Assistant (for example `sensor.xc4
 | `charging_power` | `sensor.<car>_charging_power` |
 | `lock` | `lock.<car>_lock` |
 | `unlock_boot` | `lock.<car>_tailgate_lock` |
-| `location` | `device_tracker.<car>_location` |
+| `location` | `device_tracker.<car>_parked_location` (`_location` before Volvo C3 0.6.6b2) |
 | `location_address` | `sensor.<car>_location_address` |
 | `climatisation` | `switch.<car>_climatization` |
 | `air_purification` | `switch.<car>_air_purification` |
@@ -78,7 +78,7 @@ entities:
   charging_power: sensor.xc40_abc123_charging_power
   lock: lock.xc40_abc123_lock
   unlock_boot: lock.xc40_abc123_tailgate_lock
-  location: device_tracker.xc40_abc123_location
+  location: device_tracker.xc40_abc123_parked_location
   location_address: sensor.xc40_abc123_location_address
   climatisation: switch.xc40_abc123_climatization
   air_purification: switch.xc40_abc123_air_purification

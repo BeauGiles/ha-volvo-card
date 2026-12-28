@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+### Fixed
+
+- Finds the Volvo C3 integration's tracker under its new name, **Parked location** (from 0.6.6b2). If your card sets `location:` yourself, change it to the new entity ID.
+
 ## 1.4.0
 
 ### Added

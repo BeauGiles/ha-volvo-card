@@ -40,7 +40,7 @@ const ROLE_KEYS: Partial<Record<keyof VolvoCardEntities, string[]>> = {
   coolant: ["binary_sensor:engine_coolant_problem", "binary_sensor:engine_coolant_warning"],
   lock: ["lock:lock"],
   unlock_boot: ["lock:tailgate_lock", "lock:boot_lock"],
-  location: ["device_tracker:location"],
+  location: ["device_tracker:location", "device_tracker:parked_location"],
   location_address: ["sensor:location_address"],
   climatisation: ["switch:climatization", "switch:climate"],
   climate_time_left: ["sensor:climate_time_remaining"],
