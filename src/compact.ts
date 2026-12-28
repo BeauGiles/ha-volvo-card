@@ -14,6 +14,8 @@ export const COMPACT_SIDE: CompactBox = { x: 10.5, y: 4, width: 168, height: 94.
 export const COMPACT_REAR: CompactBox = { x: 5.25, y: -16, width: 231, height: 130 };
 /** Polestar's rear picture is shot closer than Volvo's, so it's drawn smaller to come out the same size. */
 export const COMPACT_REAR_POLESTAR: CompactBox = { x: 28, y: -1, width: 187, height: 105.2 };
+/** An older Polestar 2's rear picture is shot from further away (see oldPolestar2Framing). */
+export const COMPACT_REAR_POLESTAR_OLD: CompactBox = { x: 6.4, y: -11.5, width: 228.6, height: 128.6 };
 export const COMPACT_TOP: CompactBox = { x: 66.5, y: -21, width: 70, height: 150.7, turned: true };
 /** Polestar's overhead picture already lies sideways, nose left. Centred on y 54, midway between the lane lines. */
 export const COMPACT_TOP_POLESTAR: CompactBox = { x: 17.5, y: 7.75, width: 164.5, height: 92.5 };

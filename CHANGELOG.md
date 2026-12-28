@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An older Polestar 2 (a 2023 was measured): the charging cable ended in the air beside the car, because Polestar shows
+  these cars smaller in the picture from behind. The picture is now scaled to match, in the compact layout too.
+- The same cars lay nose down when seen from above, with the cable and anything open drawn at the wrong end.
+
 ## 1.5.0
 
 ### Added

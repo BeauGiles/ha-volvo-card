@@ -29,7 +29,7 @@ import {
 } from "./assets";
 import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./icons";
 import { DEFAULT_LABELS, label, minutesWord } from "./labels";
-import { resolveOverlay, modelAccent, fittedPicture, VOLVO_ORANGE } from "./overlays";
+import { resolveOverlay, modelAccent, fittedPicture, oldPolestar2Framing, overheadPlacement, VOLVO_ORANGE } from "./overlays";
 import { firstCarLock } from "./editor";
 import { entitiesFromDevice, deviceIdOf, warningActive, warningName, DeviceSetup } from "./device";
 import { climateTimers, timerSwitches, appDaysText, dayName, dayLetter, freeSlot, minutesOfDay, WEEKDAYS } from "./timers";
@@ -41,7 +41,7 @@ import {
   CompactTone,
   COMPACT_LOW_BATTERY,
   COMPACT_REAR,
-  COMPACT_REAR_POLESTAR,
+  COMPACT_REAR_POLESTAR, COMPACT_REAR_POLESTAR_OLD,
   COMPACT_SIDE,
   COMPACT_TOP,
   COMPACT_TOP_POLESTAR,
@@ -855,7 +855,7 @@ export class VolvoCarCard extends LitElement {
     // A rear picture shot closer than Volvo's (Polestar's) is shrunk about where the car stands on the ground, so the
     // car is as big as it would be in a Volvo picture.
     const { back_scale: scale, back_raise: raise } = connected
-      ? resolveOverlay(this.model, this.config.overlay)
+      ? resolveOverlay(this.model, this.config.overlay, src)
       : { back_scale: 1, back_raise: 0 };
     // A shift is a share of the picture's own box, which the margins above make 118.82% of the card tall.
     const shift = raise ? `translateY(${(-raise / 1.1882).toFixed(2)}%)` : "";
@@ -2422,6 +2422,12 @@ export class VolvoCarCard extends LitElement {
     return typeof url === "string" ? url : undefined;
   }
 
+  /** Polestar's overhead picture on the 800 × 450 canvas the openings and the cable are drawn on, nose left. */
+  private overheadImage(url: string, onLoad?: () => void): TemplateResult {
+    const { x, y, width, height, transform } = overheadPlacement(url);
+    return svg`<image href=${url} x=${x} y=${y} width=${width} height=${height} transform=${transform} @load=${onLoad ?? nothing}></image>`;
+  }
+
   /** The Polestar 2's overhead picture turned nose-up, with whatever is open drawn over it in the accent colour:
    *  doors swung out from their hinges, open windows as a line along the glass, and the whole boot or bonnet filled
    *  in. The positions fit Polestar's own `exterior_top_transparent` picture of the
@@ -2468,7 +2474,7 @@ export class VolvoCarCard extends LitElement {
         style=${page ? "" : "height:270px"}
       >
         <g transform="translate(450 0) rotate(90)">
-          <image href=${url} x="0" y="0" width="800" height="450" @load=${onLoad}></image>
+          ${this.overheadImage(url, onLoad)}
           ${cable}${marks}
         </g>
       </svg>`;
@@ -2718,8 +2724,9 @@ export class VolvoCarCard extends LitElement {
     }
     if (drawn || (this.isDriving() && this.drawsCar())) {
       const { x, y, width } = COMPACT_TOP_POLESTAR;
-      return draw(svg`${lanes}${picture(this.topPicture()!, COMPACT_TOP_POLESTAR)}
-        ${drawn ? svg`<g transform=${`translate(${x} ${y}) scale(${width / 800})`}>${this.psOpenMarks(e)}</g>` : nothing}`);
+      return draw(svg`${lanes}<g transform=${`translate(${x} ${y}) scale(${width / 800})`}>
+          ${this.overheadImage(this.topPicture()!)}${drawn ? this.psOpenMarks(e) : nothing}
+        </g>`);
     }
     if (this.isDriving()) {
       const top = resolveImage(this.hass, this.carImagesEntity, "top_view_complete_default");
@@ -2733,6 +2740,7 @@ export class VolvoCarCard extends LitElement {
     if (!src) return nothing;
     if (!connected) return draw(picture(src, COMPACT_SIDE));
     const polestar = /polestar/i.test(this.model ?? "");
+    const rear = !polestar ? COMPACT_REAR : oldPolestar2Framing(src) ? COMPACT_REAR_POLESTAR_OLD : COMPACT_REAR_POLESTAR;
     // The plug and the start of the cable, fading out: enough to say it's plugged in.
     return draw(svg`<defs>
         <linearGradient id="c-lead" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="74">
@@ -2740,7 +2748,7 @@ export class VolvoCarCard extends LitElement {
           <stop offset="1" stop-color="#8a7a6c" stop-opacity="0"></stop>
         </linearGradient>
       </defs>
-      ${picture(src, polestar ? COMPACT_REAR_POLESTAR : COMPACT_REAR)}
+      ${picture(src, rear)}
       <g fill="none" stroke-linecap="round">
         <path stroke="url(#c-lead)" stroke-width="1.8" d="M 78 47 C 70 47 70 56 70 74"></path>
         <path stroke="#6b6f76" stroke-width="4" d=${`M 77 47 L ${polestar ? 84 : 86} 46`}></path>

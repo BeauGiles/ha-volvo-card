@@ -117,7 +117,8 @@ beside the tail light, use `port_x` and `port_y`: they leave the rest of the cab
 `back_scale` evens out how close the pictures are shot. Polestar's picture from behind is taken about 1.4 times
 closer than Volvo's, so on its own a Polestar 2 looks much bigger than an XC40. The Polestar 2 preset shrinks it to
 0.72, about the point where the car stands on the ground, and places the cable for the smaller car. Set it to `1` to
-see Polestar's picture at full size (and re-fit the cable to match). `back_raise` lifts it to leave room under the car for the charging text; move
+see Polestar's picture at full size (and re-fit the cable to match). Polestar's pictures of a 2023 or older Polestar 2
+show the car smaller, so for those the preset uses `back_scale` 0.88 and `back_raise` 0.5, and the cable stays the same. `back_raise` lifts it to leave room under the car for the charging text; move
 `cable_bottom` by the same amount.
 
 ## Polestar app layout

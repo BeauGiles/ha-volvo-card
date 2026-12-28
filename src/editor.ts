@@ -192,12 +192,7 @@ export class VolvoCarCardEditor extends LitElement {
 
   /** The picture names the car's Car images sensor offers, for the view pickers. */
   private pictureNames(deviceId?: string): string[] {
-    if (!deviceId || !this.hass) return [];
-    const sensor = Object.values(this.hass.entities ?? {}).find(
-      (x) => x.device_id === deviceId && x.translation_key === "car_images" && x.entity_id.startsWith("sensor."),
-    );
-    const attrs = sensor ? this.hass.states[sensor.entity_id]?.attributes ?? {} : {};
-    return Object.entries(attrs)
+    return Object.entries(this.pictures(deviceId))
       // The overhead view's separate layers (doors, windows) aren't pictures of their own.
       .filter(([k, v]) => typeof v === "string" && /^https?:\/\//.test(v) && !k.startsWith("top_view_component_"))
       .map(([k]) => k)
@@ -218,6 +213,22 @@ export class VolvoCarCardEditor extends LitElement {
     const has = { ...this.found(c), ...(c.entities ?? {}) } as Record<string, unknown>;
     const own = options.filter(([k]) => has[k]);
     return own.length ? own : options;
+  }
+
+  /** The attributes of the car's Car images sensor: picture names and their links. */
+  private pictures(deviceId?: string): Record<string, unknown> {
+    if (!deviceId || !this.hass) return {};
+    const sensor = Object.values(this.hass.entities ?? {}).find(
+      (x) => x.device_id === deviceId && x.translation_key === "car_images" && x.entity_id.startsWith("sensor."),
+    );
+    return sensor ? this.hass.states[sensor.entity_id]?.attributes ?? {} : {};
+  }
+
+  /** The link of the car's own picture from behind, which decides the overlay's defaults (see resolveOverlay). */
+  private backPicture(c: VolvoCardConfig): string | undefined {
+    if (c.images?.exterior_back) return undefined;
+    const url = this.pictures(this.deviceId(c.device))[c.images?.views?.plugged_in ?? "exterior_back"];
+    return typeof url === "string" ? url : undefined;
   }
 
   private carModel(c: VolvoCardConfig): string | undefined {
@@ -249,7 +260,7 @@ export class VolvoCarCardEditor extends LitElement {
       });
     }
     for (const g of ENTITY_GROUPS) for (const [role] of g.roles) out[`entity_${role}`] = c.entities?.[role] || undefined;
-    const overlay = resolveOverlay(this.carModel(c), c.overlay);
+    const overlay = resolveOverlay(this.carModel(c), c.overlay, this.backPicture(c));
     for (const [key] of CABLE) out[`cable_${key}`] = sliderValue(overlay[key]);
     return out;
   }
@@ -414,8 +425,8 @@ export class VolvoCarCardEditor extends LitElement {
 
     const overlay = { ...(old.overlay ?? {}) } as Record<string, unknown>;
     if (d.cable_custom) {
-      const preset = resolveOverlay(this.carModel(c), undefined);
-      const before = resolveOverlay(this.carModel(old), old.overlay);
+      const preset = resolveOverlay(this.carModel(c), undefined, this.backPicture(c));
+      const before = resolveOverlay(this.carModel(old), old.overlay, this.backPicture(old));
       for (const [key, , , , , unit] of CABLE) {
         const value = d[`cable_${key}`] as number | undefined;
         if (value === undefined || value === sliderValue(before[key])) continue;
