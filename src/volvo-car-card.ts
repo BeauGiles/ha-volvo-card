@@ -112,6 +112,8 @@ interface Extra {
 /** One thing the warning chip lists: its text, and the entity tapping it opens. */
 interface WarningItem {
   text: string;
+  /** What it's about, shown beside it in the list of warnings. */
+  icon: string;
   /** The service warning: the days or distance to it have run out. */
   overdue?: boolean;
   entity?: string;
@@ -181,6 +183,39 @@ const OPENING_ROLES: [keyof VolvoCardEntities, "door_fl" | "door_fr" | "door_rl"
   ["fuel_flap", "fuel_flap"],
   ["charge_port", "charge_port"],
 ];
+
+/** The icon for each kind of warning, by the warning sensor's translation key. The same ones Volvo C3 and Polestar C3
+ *  give those sensors. */
+const WARNING_ICONS: Record<string, string> = {
+  any_door_open: "mdi:car-door-lock-open",
+  tyre_warning: "mdi:car-tire-alert",
+  low_voltage_battery_warning: "mdi:battery-alert",
+  low_voltage_battery: "mdi:battery-alert",
+  brake_fluid_warning: "mdi:car-brake-fluid-level",
+  brake_fluid_problem: "mdi:car-brake-fluid-level",
+  engine_coolant_warning: "mdi:coolant-temperature",
+  engine_coolant_problem: "mdi:coolant-temperature",
+  oil_level_warning: "mdi:oil",
+  oil_level_problem: "mdi:oil",
+  washer_fluid_warning: "mdi:wiper-wash",
+  washer_fluid_problem: "mdi:wiper-wash",
+  light_warning: "mdi:car-light-alert",
+  light_failure: "mdi:car-light-alert",
+  service_warning: "mdi:car-wrench",
+  service_required: "mdi:car-wrench",
+  alarm_triggered: "mdi:alarm-light",
+  battery_thermal_event: "mdi:fire-alert",
+  cabin_air_filter_replace: "mdi:air-filter",
+  software_update: "mdi:update",
+};
+
+/** The icon for something left open. */
+function openingIcon(role: keyof VolvoCardEntities): string {
+  if (role === "fuel_flap") return "mdi:gas-station";
+  if (role === "charge_port") return "mdi:ev-plug-type2";
+  if (role === "sunroof" || WINDOW_ROLES.includes(role)) return "mdi:window-open";
+  return role === "tailgate" ? "mdi:car-back" : role === "hood" ? "mdi:car" : "mdi:car-door-lock-open";
+}
 
 /** Openings that warn at once on a locked car (see openingWarns). */
 const DOOR_LIKE = new Set<keyof VolvoCardEntities>(["door_fl", "door_fr", "door_rl", "door_rr", "tailgate", "hood"]);
@@ -1211,26 +1246,31 @@ export class VolvoCarCard extends LitElement {
       const opening = key === "any_door_open" || id === e.hood || id === e.tailgate;
       if (opening && (openings.length || !this.openingWarns(e, id))) continue;
       let text = warningName(this.hass, id);
+      const icon =
+        id === e.tailgate ? openingIcon("tailgate")
+        : id === e.hood ? openingIcon("hood")
+        : id === e.tyre_warning ? WARNING_ICONS.tyre_warning
+        : WARNING_ICONS[key ?? ""] ?? "mdi:alert-circle-outline";
       if (key === "service_warning" || key === "service_required") {
         const { overdue, detail } = this.serviceDue(e);
         text = L(overdue ? "maintenance_overdue" : "maintenance_due");
-        items.push({ text: detail ? `${text} · ${detail}` : text, entity: id, service: true, detail, overdue });
+        items.push({ text: detail ? `${text} · ${detail}` : text, icon, entity: id, service: true, detail, overdue });
         continue;
       }
       if (id === e.tyre_warning || key === "tyre_warning") text += this.tyreDetail(e, id);
       if (key === "light_warning" || key === "light_failure") text += this.lightDetail(id);
-      items.push({ text, entity: id });
+      items.push({ text, icon, entity: id });
     }
     for (const [role, name] of openings) {
       const id = e[role] as string;
-      if (isOpen(id) && this.openingWarns(e, id, role)) items.push({ text: `${L(name)} ${L("open")}`, entity: id });
+      if (isOpen(id) && this.openingWarns(e, id, role)) items.push({ text: `${L(name)} ${L("open")}`, icon: openingIcon(role), entity: id });
     }
     if (this.climateFailedAt !== null) {
-      items.push({ text: L("climate_failed_warning"), entity: e.climatisation ?? e.climate_active });
+      items.push({ text: L("climate_failed_warning"), icon: "mdi:fan-alert", entity: e.climatisation ?? e.climate_active });
     }
     const cold = getState(this.hass, e.cold_battery);
     if (cold === "cold" || cold === "cold_and_low_soc" || cold === "cold_predicted" || cold === "cold_and_low_soc_predicted") {
-      items.push({ text: L(cold), entity: e.cold_battery, note: true });
+      items.push({ text: L(cold), icon: "mdi:snowflake-thermometer", entity: e.cold_battery, note: true });
     }
     const low = Number(this.config.low_battery_warning);
     const level = numState(this.hass, e.battery);
@@ -1238,11 +1278,11 @@ export class VolvoCarCard extends LitElement {
     // Only when the car says there's no cable, not when it says nothing.
     const unplugged = !!cable && cable !== "unknown" && cable !== "unavailable" && !isConnected(this.hass, e);
     if (low > 0 && level !== undefined && level <= low && unplugged && !this.isDriving()) {
-      items.push({ text: `${L("low_battery")} · ${round(level)}%`, entity: e.battery });
+      items.push({ text: `${L("low_battery")} · ${round(level)}%`, icon: "mdi:battery-low", entity: e.battery });
     }
     const failedAt = Date.parse(getState(this.hass, e.charging_error) ?? "");
     if (Number.isFinite(failedAt) && Date.now() - failedAt < 24 * 3600 * 1000) {
-      items.push({ text: L("charging_error"), entity: e.charging_error });
+      items.push({ text: L("charging_error"), icon: "mdi:ev-station", entity: e.charging_error });
     }
     return items;
   }
@@ -1363,7 +1403,7 @@ export class VolvoCarCard extends LitElement {
 
   private renderWarningList(warnings: WarningItem[]): TemplateResult {
     return html`<div class="warning-list">
-      ${warnings.map((w) => html`<button class="chip warning" @click=${() => this.moreInfo(w.entity)}>${w.text}</button>`)}
+      ${warnings.map((w) => html`<button class="chip warning" @click=${() => this.moreInfo(w.entity)}><ha-icon icon=${w.icon}></ha-icon><span>${w.text}</span></button>`)}
     </div>`;
   }
 
@@ -5766,7 +5806,14 @@ export class VolvoCarCard extends LitElement {
       justify-content: center;
       padding: 10px 8px;
     }
+    .chip.warning ha-icon {
+      --mdc-icon-size: 16px;
+      flex-shrink: 0;
+    }
     .chip.warning {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       border-color: #ffb020;
       color: #ffb020;
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2
+
+### Added
+
+- The list of warnings shows an icon beside each one, for what it is about.
+
 ## 1.5.1
 
 ### Fixed
