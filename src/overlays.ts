@@ -47,9 +47,9 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     cable_width: "58.6%",
     pulse_left: "61%",
     pulse_top: "49%",
-    port_x: -19,
+    port_x: -18,
     port_y: -2,
-    port_angle: 12,
+    port_angle: 0,
     port_tilt: 14,
   },
   // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
@@ -148,9 +148,9 @@ export function isPolestar2(model: string | undefined): boolean {
   return presetFor(model) === PRESETS.polestar2;
 }
 
-/** A Polestar 2's flap and plugs are drawn in the units of the photo they were traced from; this brings them to the charge
- *  port in the cable drawing. */
-export const POLESTAR_2_PORT = "translate(349 10.5) scale(0.07) translate(-880 -680)";
+/** The plugs and a Polestar 2's flap are drawn in the units of the photo they were traced from; this brings them to the
+ *  charge port in the cable drawing. */
+export const PLUG_PORT = "translate(349 10.5) scale(0.07) translate(-880 -680)";
 
 type Corner = [x: number, y: number];
 
@@ -177,7 +177,15 @@ export const REAR_PICTURE_WIDTH = 1.85;
  *  Undefined for a year that hasn't been measured and for any other picture, which stay whole. */
 export function mirrorSplit(picture: string | undefined): { mirror: string; car: string } | undefined {
   const corners = POLESTAR_2_MIRROR[polestar2Year(picture, 4) ?? ""];
-  if (!corners) return undefined;
+  return corners && splitAround(corners);
+}
+
+/** The XC40's left door mirror in Volvo's picture from behind (MY23), in percent of the picture. */
+export const XC40_MIRROR: Corner[] = [
+  [33.5, 41.0], [36.72, 41.0], [36.14, 43.4], [36.0, 43.85], [35.4, 44.6], [35.0, 45.45], [34.9, 45.8], [33.5, 45.8],
+];
+
+export function splitAround(corners: Corner[]): { mirror: string; car: string } {
   const points = (list: Corner[]) =>
     list.map(([x, y]) => `${(x * REAR_PICTURE_WIDTH).toFixed(2)}% ${y.toFixed(2)}%`).join(", ");
   // The mirror's part reaches a little under the body, so no gap shows between the two.
