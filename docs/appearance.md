@@ -67,8 +67,8 @@ images:
 ## Cable & pulse overlay (per-model tuning)
 
 The charge cable (drawn as an SVG, so it stays sharp at any size) is positioned as an overlay on top of the
-car photo. While the car charges, a green glow spreads from the charge port, behind the car, the flap and the plug (on a
-Polestar 2 it's in front of the flap, which lies further back). It's
+car photo. While the car charges, a green glow spreads from the charge port, behind the car and the plug (on an XC40
+and a Polestar 2 it's in front of the flap, which lies further back). It's
 drawn in the cable's frame, so it moves with the plug and needs no tuning of its own. The cable ends in a Type 2 plug, or the bigger CCS2 one while the Charging type sensor says DC, in the open
 charge flap on the rear wing. The charge port, though, isn't in the same spot on every car's crop — so the same fixed
 position doesn't line up for every model. The card handles this two ways, and you can use either or
@@ -96,9 +96,9 @@ both:
    overlay:
      cable_bottom: 22px   # distance from the bottom of the card
      cable_width: 58%     # cable width, as % of card width
-     port_x: -19          # moves the flap, socket and plug right (+) or left (-), in drawing units
+     port_x: -18          # moves the flap, socket and plug right (+) or left (-), in drawing units
      port_y: -2           # ... and down (+) or up (-); the cable bends to meet them
-     port_angle: 12       # turns the plug and port clockwise, in degrees
+     port_angle: 0        # turns the plug and port clockwise, in degrees
      port_tilt: 14        # leans the flap and socket further, so they lie against the body
      back_scale: 1        # shrinks the plugged-in picture from behind (Polestar 2: 0.72)
      back_raise: 0        # raises that picture, in percent of the card (Polestar 2: 8.1)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.3
+
+### Changed
+
+- Every car now gets the redrawn Type 2 and CCS2 plugs, with their thinner cable.
+- XC40: the open charge flap is smaller and lower and lies behind the car, with the charging glow over it.
+
+### Fixed
+
+- XC40: the door mirror stays behind the open charge flap.
+
 ## 1.5.2
 
 ### Added

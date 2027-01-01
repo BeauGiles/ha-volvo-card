@@ -31,6 +31,10 @@ import { VolvoIcon, BOLT_ICON, LOCK_ICON, LOCK_OPEN_ICON, FAN_ICON } from "./ico
 import { DEFAULT_LABELS, label, minutesWord } from "./labels";
 import {
   resolveOverlay,
+  presetFor,
+  splitAround,
+  XC40_MIRROR,
+  MODEL_OVERLAYS,
   modelAccent,
   fittedPicture,
   overheadPlacement,
@@ -39,7 +43,7 @@ import {
   polestar2CompactRear,
   mirrorSplit,
   PAINT_PATCH,
-  POLESTAR_2_PORT,
+  PLUG_PORT,
   REAR_PICTURE_WIDTH,
   VOLVO_ORANGE,
 } from "./overlays";
@@ -1065,13 +1069,15 @@ export class VolvoCarCard extends LitElement {
     const carStyle = `background:${imgStyle.background};margin-left:${imgStyle.marginLeft};margin-top:${imgStyle.marginTop};margin-bottom:${imgStyle.marginBottom};transform:${imgStyle.transform ?? "none"};`;
     // A Polestar 2's open flap lies behind the car but in front of its door mirror, so the picture is drawn in two parts.
     const flap = connected && !overhead && isPolestar2(this.model);
-    const split = flap ? mirrorSplit(rear) : undefined;
+    const xc40Flap = connected && !overhead && presetFor(this.model) === MODEL_OVERLAYS.xc40;
+    const split = flap ? mirrorSplit(rear) : xc40Flap ? splitAround(XC40_MIRROR) : undefined;
 
     return html`
       <ha-card class=${light ? "light" : ""} style=${cardStyle}>
         <div class="volvo-card ${this.config.show_actions === false ? "" : "clickable"}" @click=${this.openActions}>
           ${split ? html`<div class="car-image mirror" style=${`${carStyle}clip-path:${split.mirror};`}></div>` : nothing}
           ${flap ? this.renderPolestar2Flap(rear) : nothing}
+          ${xc40Flap ? this.renderXc40Flap() : nothing}
           ${charging && !overhead ? this.renderChargeGlow() : nothing}
           <div
             class="car-image"
@@ -4407,6 +4413,17 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
+  /** An XC40's flap on its own layer, behind the charging glow and the car, as on a Polestar 2. */
+  private renderXc40Flap(): TemplateResult {
+    const o = resolveOverlay(this.model, this.config.overlay);
+    return html`<svg class="cable open-flap" viewBox="0 0 340 232" aria-hidden="true"
+      style="bottom: ${o.cable_bottom}; width: ${o.cable_width};">
+      <g transform=${`translate(${o.port_x + 3} ${o.port_y + 7}) rotate(${o.port_angle + o.port_tilt} 349 10.5) translate(349 10.5) scale(0.72) translate(-349 -10.5)`}>
+        ${this.renderFlap(this.chargingType() === "DC")}
+      </g>
+    </svg>`;
+  }
+
   private renderCable(): TemplateResult {
     const overlay = resolveOverlay(this.model, this.config.overlay);
     // A home charger or AC post has a Type 2 plug; a DC fast charger the bigger CCS2 one.
@@ -4428,9 +4445,8 @@ export class VolvoCarCard extends LitElement {
     };
     const polestar2 = isPolestar2(this.model);
     // A Polestar 2's plugs lean down, so the cable leaves them further out and falls more steeply.
-    const d = polestar2
-      ? `M 0 221 C 120 222 208 222 238 165 C 260 123 ${toPort(274, 40)} ${toPort(304.5, 18.3)}`
-      : `M 0 221 C 105 222 165 212 186 160 C 197 132 198 102 208 80 C 222 45 ${toPort(252, 22)} ${toPort(290, 12)}`;
+    // The plugs lean down, so the cable leaves them further out and falls steeply.
+    const d = `M 0 221 C 120 222 208 222 238 165 C 260 123 ${toPort(274, 40)} ${toPort(304.5, 18.3)}`;
     return html`<svg
       class="cable"
       viewBox="0 0 340 232"
@@ -4443,11 +4459,11 @@ export class VolvoCarCard extends LitElement {
         </filter>
       </defs>
       <ellipse cx="60" cy="227" rx="75" ry="3.5" fill="rgba(0,0,0,0.55)" filter="url(#cable-shadow)"></ellipse>
-      ${polestar2 ? nothing : svg`<g transform=${`${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>`}
+      ${polestar2 || presetFor(this.model) === MODEL_OVERLAYS.xc40 ? nothing : svg`<g transform=${`${portTransform} rotate(${overlay.port_tilt} ${port.cx} ${port.cy})`}>${this.renderFlap(dc)}</g>`}
       <!-- A DC fast charger's cable is thicker than a home charger's. -->
-      <path class="cable-body" d=${d} fill="none" stroke-width=${polestar2 ? (dc ? 9 : 6.5) : dc ? 10 : 7.5} stroke-linecap="round"></path>
+      <path class="cable-body" d=${d} fill="none" stroke-width=${dc ? 9 : 6.5} stroke-linecap="round"></path>
       <path class="cable-shine" d=${d} fill="none" stroke-width="1.6" stroke-linecap="round" transform="translate(-1.2 -1.6)"></path>
-      <g transform=${portTransform}>${polestar2 ? this.renderPolestar2Plug(dc) : dc ? this.renderDcPlug() : this.renderAcPlug()}</g>
+      <g transform=${portTransform}>${this.renderPlug(dc)}</g>
     </svg>`;
   }
 
@@ -4478,7 +4494,7 @@ export class VolvoCarCard extends LitElement {
     const picture = !paint && isPolestar2Rear(rear) ? rear : undefined;
     const overlay = resolveOverlay(this.model, this.config.overlay);
     const turn = `rotate(${overlay.port_angle + overlay.port_tilt} 349 10.5)`;
-    const place = `translate(${overlay.port_x + 5} ${overlay.port_y}) ${turn} ${POLESTAR_2_PORT}`;
+    const place = `translate(${overlay.port_x + 5} ${overlay.port_y}) ${turn} ${PLUG_PORT}`;
     return html`<svg
       class="cable open-flap"
       viewBox="0 0 340 232"
@@ -4505,12 +4521,11 @@ export class VolvoCarCard extends LitElement {
     </svg>`;
   }
 
-  /** The plug in a Polestar 2: its handle leans down and away from the car, so the cable hangs from its end. A little
-   *  larger than life, which hides the door handle behind it. A CCS2 plug has a handle to grip through, and a deeper
-   *  nose for the two big DC pins below the round part. */
-  private renderPolestar2Plug(dc: boolean): TemplateResult {
+  /** The plug, Type 2 or CCS2: its handle leans down and away from the car, so the cable hangs from its end. A CCS2
+   *  plug has a handle to grip through, and a deeper nose for the two big DC pins below the round part. */
+  private renderPlug(dc: boolean): TemplateResult {
     if (dc) {
-      return svg`<g transform=${POLESTAR_2_PORT}>
+      return svg`<g transform=${PLUG_PORT}>
         <path class="cable-socket" d="M 898 590 Q 912 572 926 582 Q 936 592 928 612 L 806 952 Q 796 970 781 963 Q 768 954 776 936 Z"></path>
         <path class="cable-plug" d="M 222 748 L 350 690 L 420 850 L 250 846 Z"></path>
         <path class="cable-plug" fill-rule="evenodd"
@@ -4521,7 +4536,7 @@ export class VolvoCarCard extends LitElement {
         <path class="cable-shine" d="M 392 680 L 646 592 Q 674 583 702 580 L 858 570 Q 876 569 882 582" fill="none" stroke-width="16" stroke-linecap="round"></path>
       </g>`;
     }
-    return svg`<g transform=${POLESTAR_2_PORT}>
+    return svg`<g transform=${PLUG_PORT}>
       <path class="cable-socket" d="M 898 610 Q 912 592 924 601 Q 934 611 925 630 L 862 776 Q 850 794 836 786 Q 824 778 833 760 Z"></path>
       <path class="cable-plug" d="M 228 754 L 356 696 L 416 798 L 254 830 Z"></path>
       <path class="cable-plug"
@@ -4529,30 +4544,6 @@ export class VolvoCarCard extends LitElement {
       <path class="cable-rib" stroke-width="10" d="M 260 746 L 288 818 M 290 732 L 320 811 M 321 718 L 352 805"></path>
       <path class="cable-shine" d="M 398 686 L 856 597 Q 876 595 884 610" fill="none" stroke-width="16" stroke-linecap="round"></path>
     </g>`;
-  }
-
-  /** A Type 2 (Mennekes) plug, side on: a ribbed strain relief, the handle rising to a hump, and the nose. */
-  private renderAcPlug(): TemplateResult {
-    return svg`<path class="cable-plug" d="M 279 9.2 C 286 8.6 293 7.6 300 7 L 300 17 C 293 16.4 286 15.4 279 14.8 Z"></path>
-      <path class="cable-rib" d="M 284 8.9 V 15.1 M 287.5 8.5 V 15.5 M 291 8.1 V 15.9 M 294.5 7.7 V 16.3 M 298 7.3 V 16.7"></path>
-      <path class="cable-plug"
-        d="M 300 6.5 C 308 6 314 2 321 0 C 327 -1.5 332 -0.5 335 1.5 L 337 4 L 337 16.5 C 336 18.5 333 19.5 328 19.5 C 320 19.5 316 18 310 18 C 306 18 303 17.8 300 17.5 Z"></path>
-      <path class="cable-plug" d="M 337 5.5 L 346 5.5 Q 349 5.5 349 8.5 L 349 12 Q 349 15 346 15 L 337 15 Z"></path>
-      <path class="cable-shine" d="M 303 8 C 311 7 316 3.5 322 1.8 C 327 0.6 331 1 333 2" fill="none" stroke-width="1.1" stroke-linecap="round"></path>`;
-  }
-
-  /** A CCS2 plug, side on: bigger, with a loop handle you can see through, a tall head, and a nose in two tiers
-   *  (the Type 2 pins above, the two DC pins below). */
-  private renderDcPlug(): TemplateResult {
-    return svg`<path class="cable-plug" d="M 276 6.5 C 284 6 291 5 298 4.5 L 298 19.5 C 291 19 284 18 276 17.5 Z"></path>
-      <path class="cable-rib" d="M 281 6.3 V 17.7 M 285 5.9 V 18.1 M 289 5.5 V 18.5 M 293 5.1 V 18.9"></path>
-      <path class="cable-plug" fill-rule="evenodd"
-        d="M 297 4 C 298 -8 306 -14 318 -14 L 334 -14 Q 338 -14 338 -10 L 338 30 Q 338 34 334 34 L 324 34 C 318 34 316 28 312 24 C 308 21 302 20 297 20 Z
-           M 306 2 C 307 -4 311 -7 317 -7 L 320 -7 Q 322 -7 322 -5 L 322 7 Q 322 9 320 9 L 309 9 Q 305 9 306 2 Z"></path>
-      <path class="cable-plug" d="M 338 -2 L 347 -2 Q 350 -2 350 1 L 350 9 Q 350 12 347 12 L 338 12 Z"></path>
-      <path class="cable-plug" d="M 338 13 L 347 13 Q 350 13 350 16 L 350 21 Q 350 24 347 24 L 338 24 Z"></path>
-      <path class="cable-shine" d="M 300 0 C 303 -7 310 -11.5 320 -11.5 L 333 -11.5" fill="none" stroke-width="1.1" stroke-linecap="round"></path>
-      <path class="cable-rib" d="M 326 -12 V 32 M 332 12.5 H 337"></path>`;
   }
 
   static styles = [polestarStyles, polestarExtraStyles, compactStyles, css`
