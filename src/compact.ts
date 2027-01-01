@@ -144,6 +144,23 @@ export const compactStyles = css`
     overflow: visible;
     pointer-events: none;
   }
+  /* Lighter than the full card's plug, which would vanish this small. */
+  .c-plug .cable-plug {
+    fill: #8b9097;
+  }
+  .c-plug .cable-socket {
+    fill: #55595f;
+  }
+  .c-plug .cable-shine {
+    stroke: #c3c7cc;
+  }
+  .c-plug .cable-rib {
+    fill: none;
+    stroke: #3c4046;
+  }
+  ha-card.compact.light .c-plug .cable-plug {
+    fill: #3a3d42;
+  }
   .c-pic .ps-open-line {
     stroke-width: 11;
   }

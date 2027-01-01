@@ -2811,17 +2811,23 @@ export class VolvoCarCard extends LitElement {
     if (!connected) return draw(picture(src, COMPACT_SIDE));
     const polestar = /polestar/i.test(this.model ?? "");
     const rear = polestar ? polestar2CompactRear(src) ?? COMPACT_REAR_POLESTAR : COMPACT_REAR;
-    // The plug and the start of the cable, fading out: enough to say it's plugged in.
+    // The plug and the start of the cable, fading out: enough to say it's plugged in. The plug is the full card's,
+    // shrunk so its nose (351.8, 6.3 in the cable drawing) meets the car's charge port.
+    const dc = this.chargingType() === "DC";
+    const nose = polestar ? 82 : 84;
+    const k = dc ? 0.26 : 0.3;
+    const end = { x: nose - 47.6 * k, y: 46 + 12 * k };
     return draw(svg`<defs>
-        <linearGradient id="c-lead" gradientUnits="userSpaceOnUse" x1="0" y1="54" x2="0" y2="74">
-          <stop offset="0" stop-color="#8a7a6c"></stop>
-          <stop offset="1" stop-color="#8a7a6c" stop-opacity="0"></stop>
+        <linearGradient id="c-lead" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="78">
+          <stop offset="0" stop-color="#8b9097"></stop>
+          <stop offset="1" stop-color="#8b9097" stop-opacity="0"></stop>
         </linearGradient>
       </defs>
       ${picture(src, rear)}
-      <g fill="none" stroke-linecap="round">
-        <path stroke="url(#c-lead)" stroke-width="1.8" d="M 78 47 C 70 47 70 56 70 74"></path>
-        <path stroke="#6b6f76" stroke-width="4" d=${`M 77 47 L ${polestar ? 84 : 86} 46`}></path>
+      <path fill="none" stroke="url(#c-lead)" stroke-width="2.2" stroke-linecap="round"
+        d=${`M ${end.x} ${end.y} C ${end.x - 7} ${end.y + 3} ${end.x - 7} 62 ${end.x - 7} 78`}></path>
+      <g class="c-plug" transform=${`translate(${nose} 46) scale(${k}) translate(-351.8 -6.3)`}>
+        ${this.renderPlug(dc)}
       </g>`);
   }
 
