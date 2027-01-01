@@ -3,9 +3,9 @@
   The card's gallery: every state the card can show, for a Volvo XC40 and a Polestar 2, with made-up data. The cards
   work: lock, climate, charging and the other controls change the made-up car, so the dialogs and panels can be tried.
 
-  Serve the repo root (python3 -m http.server) and open /gallery/. ?car=xc40|p2 picks the car, ?theme=light|dark the
-  theme. ?scene=<name> shows one fixed scene (see SCENES) without the page around it: that's what gallery/shoot.mjs
-  photographs for the README.
+  Serve the repo root (python3 -m http.server) and open /gallery/. ?layout=volvo|polestar|compact picks the layout,
+  ?car=xc40|p2 the car, ?theme=light|dark the theme. ?scene=<name> shows one fixed scene (see SCENES) without the
+  page around it: that's what gallery/shoot.mjs photographs for the README.
 -->
 <html>
 <head>
@@ -20,15 +20,54 @@
   body.light { background: #ececec; color: #222222; color-scheme: light; --primary-text-color: #212121;
     --secondary-text-color: #727272; --card-background-color: #ffffff; --ha-card-background: #ffffff;
     --divider-color: #e0e0e0; }
-  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
+  /* The top bar stays put while the page scrolls: which car, the theme, the repo, and a jump to each section. */
+  header { position: sticky; top: 0; z-index: 20; margin: -16px -16px 0; padding: 12px 16px; display: flex;
+    flex-direction: column; gap: 10px; border-bottom: 1px solid var(--divider-color); }
+  body.dark header { background: #111111; }
+  body.light header { background: #ececec; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   header h1 { font-size: 18px; font-weight: 600; margin: 0 12px 0 0; }
-  header a { padding: 6px 14px; border-radius: 999px; border: 1px solid #666; color: inherit; text-decoration: none; }
+  header a { padding: 6px 14px; border-radius: 999px; border: 1px solid #666; color: inherit; text-decoration: none;
+    white-space: nowrap; }
   header a.on { background: #e8e8e8; color: #111; border-color: #e8e8e8; }
   body.light header a.on { background: #222; color: #fff; border-color: #222; }
   header .spacer { flex: 1; }
+  header nav.sections { display: flex; gap: 18px; overflow-x: auto; font-size: 13px; }
+  header nav.sections a { border: 0; border-radius: 0; padding: 2px 0; opacity: .7; }
+  header nav.sections a:hover, header nav.sections a:focus-visible { opacity: 1; text-decoration: underline; }
+  .pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-right: 16px; }
+  .pick span { font-size: 12px; opacity: .65; min-width: 44px; }
+  @media (max-width: 560px) {
+    header { gap: 8px; }
+    header h1 { margin: 0; }
+    header .bar a { padding: 4px 10px; font-size: 13px; }
+  }
+  header button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid #666; background: none;
+    color: inherit; cursor: pointer; }
+  @media (max-width: 560px) { header button { padding: 4px 10px; font-size: 13px; } }
+  /* The settings panel: the options on the left, the card they make and its YAML on the right. */
+  dialog { width: min(820px, calc(100% - 24px)); max-height: calc(100% - 24px); box-sizing: border-box; padding: 16px;
+    border: 1px solid var(--divider-color); border-radius: 16px; color: inherit; }
+  body.dark dialog { background: #161616; }
+  body.light dialog { background: #f6f6f6; }
+  dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  dialog .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  dialog h2 { font-size: 16px; margin: 0; opacity: 1; }
+  dialog button { font: inherit; padding: 5px 12px; border-radius: 999px; border: 1px solid #666; background: none;
+    color: inherit; cursor: pointer; }
+  .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 20px; align-items: start; }
+  .panel form { display: grid; gap: 8px; font-size: 13px; }
+  .panel label.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .panel select, .panel input[type=text] { font: inherit; width: 170px; max-width: 60%; box-sizing: border-box; }
+  .panel [hidden] { display: none !important; }
+  .panel fieldset { border: 1px solid var(--divider-color); border-radius: 8px; display: grid; gap: 4px;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); margin: 4px 0 0; }
+  .panel pre { font-size: 12px; padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px;
+    overflow-x: auto; margin: 12px 0 8px; }
+  @media (max-width: 640px) { .panel { grid-template-columns: minmax(0, 1fr); } }
   .hint { opacity: .65; margin: 6px 0 0; font-size: 13px; }
-  h2 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; opacity: .7; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, 380px); gap: 16px; align-items: start; }
+  h2 { font-size: 13px; font-weight: 600; margin: 26px 0 8px; scroll-margin-top: var(--top, 100px); opacity: .7; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, min(380px, 100%)); gap: 16px; align-items: start; }
   .cap { font-size: 12px; margin: 0 0 6px 2px; opacity: .85; }
   .cap b { display: block; font-size: 13px; opacity: 1; }
   #scene { display: inline-flex; gap: 16px; align-items: flex-start; }
@@ -316,16 +355,17 @@ const APP = { header: "app", controls: true, background: "car" };
 const PSL = { layout: "polestar" };
 const CMP = { layout: "compact", header: undefined, controls: undefined };
 
-// ---- The gallery: a section per kind of state, a card per scenario. `after` runs on the card once it's drawn.
+// ---- The gallery: for each layout, a section per kind of state and a card per scenario, shown with either car (`only`
+// keeps a scenario to one of them). `after` runs on the card once it's drawn.
 const GALLERY = {
-  xc40: [
+  volvo: [
     ["Parked", [
       { name: "Locked", s: {} },
       { name: "Unlocked", s: { locked: false } },
       { name: "Locking", note: "waiting for the car", s: { lock: "locking" } },
       { name: "Nothing from the car", note: "every reading unavailable",
         s: { lock: "unavailable", set: Object.fromEntries(["battery_soc", "range_km", "charger_connection", "charging_status"].map((k) => [k, ["unavailable"]])) } },
-      { name: "This month's trips", s: { trips: true } },
+      { name: "This month's trips", s: { trips: true }, only: "xc40" },
       { name: "Cold battery", s: { cold: "cold_and_low_soc", soc: 18, outside: -12, weather: "snowy" } },
       { name: "Low battery", note: "12%", s: { soc: 12 } },
       { name: "Classic header", note: "header: classic", s: {}, cfg: { header: "classic" } },
@@ -364,27 +404,8 @@ const GALLERY = {
       { name: "Warnings", s: { warnings: ["tyre_warning", "washer_fluid_warning"] } },
       { name: "Service due", s: { warnings: ["service_warning"] } },
     ]],
-    ["Compact layout", [
-      { name: "Locked", s: {}, cfg: CMP },
-      { name: "Unlocked", s: { locked: false }, cfg: CMP },
-      { name: "Plugged in", s: { charge: "plugged" }, cfg: CMP },
-      { name: "Scheduled", s: { charge: "scheduled" }, cfg: CMP },
-      { name: "Charging", s: { charge: "charging", soc: 61 }, cfg: CMP },
-      { name: "Charging fault", s: { charge: "error" }, cfg: CMP },
-      { name: "Door open", s: { locked: false, open: ["door_fl"] }, cfg: CMP },
-      { name: "Every door", s: { locked: false, open: DOORS }, cfg: CMP },
-      { name: "Boot, bonnet and a window", s: { locked: false, open: ["tailgate", "hood", "window_fr"] }, cfg: CMP },
-      { name: "Door open while plugged in", s: { charge: "charging", soc: 61, open: ["door_rr"] }, cfg: CMP },
-      { name: "Climate on", s: { climate: true }, cfg: CMP },
-      { name: "Driving", s: { driving: true, locked: false }, cfg: CMP },
-      { name: "Low battery", s: { soc: 14 }, cfg: CMP },
-      { name: "Offline", s: { offline: true }, cfg: CMP },
-      { name: "Alarm", s: { warnings: ["alarm_triggered"] }, cfg: CMP },
-      { name: "Battery thermal event", s: { warnings: ["battery_thermal_event"] }, cfg: CMP },
-      { name: "Nothing from the car", s: { lock: "unavailable", set: Object.fromEntries(["battery_soc", "range_km", "charger_connection", "charging_status"].map((k) => [k, ["unavailable"]])) }, cfg: CMP },
-    ]],
   ],
-  p2: [
+  polestar: [
     ["Polestar layout", [
       { name: "Parked", s: {}, cfg: PSL },
       { name: "Charging", s: { charge: "charging", soc: 63, range: 450 }, cfg: PSL },
@@ -409,14 +430,8 @@ const GALLERY = {
       { name: "Away, location hidden", s: { away: true }, cfg: { ...PSL, hide: ["away_location"] } },
       { name: "Car", s: { warnings: ["tyre_warning"] }, cfg: PSL, after: (c) => c.psOpen?.("car") },
     ]],
-    ["Volvo layout", [
-      { name: "Parked", s: {} },
-      { name: "Open", s: { locked: false, open: ["door_fr", "window_fl"] } },
-      { name: "Charging", s: { charge: "charging", soc: 63, range: 450 } },
-      { name: "Charging, DC", s: { charge: "charging", soc: 41, kw: 132, dc: true } },
-      { name: "Climate on", s: { climate: true, outside: 6, weather: "rainy" } },
-      { name: "Offline", s: { offline: true } },
-    ]],
+  ],
+  compact: [
     ["Compact layout", [
       { name: "Locked", s: {}, cfg: CMP },
       { name: "Unlocked", s: { locked: false }, cfg: CMP },
@@ -473,6 +488,157 @@ const SCENES = {
   ],
 };
 
+// ---- The settings panel: a few of the card's options on one live card, with the YAML they add up to. It's the gallery's
+// own form, not the card's editor (that one needs Home Assistant's form elements), so a new option is added here too.
+const STATES = {
+  parked: ["Parked", {}],
+  unlocked: ["Unlocked", { locked: false }],
+  plugged: ["Plugged in", { charge: "plugged" }],
+  charging: ["Charging, AC", { charge: "charging", soc: 63 }],
+  dc: ["Charging, DC", { charge: "charging", soc: 41, kw: 132, dc: true }],
+  open: ["Doors and window open", { locked: false, open: ["door_fl", "tailgate", "window_fr"] }],
+  climate: ["Climate on", { climate: true, outside: 6, weather: "rainy" }],
+  warnings: ["Warnings and service due", { warnings: ["tyre_warning", "service_warning"] }],
+  away: ["Away from home", { away: true }],
+};
+// The parts `hide:` can leave out that show on these made-up cars (all of them are in src/options.ts).
+const PARTS = {
+  buttons: { button_lock: "Lock button", button_climate: "Climate button", button_more: "More button" },
+  tiles: { tile_charge: "Charge tile", tile_climate: "Climate tile", tile_exterior: "Exterior tile", tile_location: "Location tile" },
+  picture: { warnings: "Warnings", charge_target: "Charge target", openings: "What's open" },
+  below: { maintenance: "Maintenance banner", address: "Address", away_location: "Street address and Away" },
+};
+
+function settingsPanel(start) {
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-label", "Card settings");
+  const options = (list, chosen) =>
+    Object.entries(list).map(([v, t]) => `<option value="${v}" ${v === chosen ? "selected" : ""}>${t}</option>`).join("");
+  const select = (name, label, list, chosen, when = "") =>
+    `<label class="row" data-when="${when}">${label}<select name="${name}">${options(list, chosen)}</select></label>`;
+  const check = (name, label, on, when = "") =>
+    `<label class="row" data-when="${when}">${label}<input type="checkbox" name="${name}" ${on ? "checked" : ""}></label>`;
+  const colour = (name, label, value, when) =>
+    `<label class="row" data-when="${when}">${label}<input type="color" name="${name}" value="${value}"></label>`;
+  dialog.innerHTML = `<div class="top"><h2>Card settings</h2><button type="button" name="close">Close</button></div>
+    <div class="panel">
+      <form>
+        ${select("layout", "Layout", { volvo: "Volvo", polestar: "Polestar", compact: "Compact" }, start.layout)}
+        ${select("car", "Car", Object.fromEntries(Object.entries(CARS).map(([k, c]) => [k, c.name])), start.car)}
+        ${select("state", "What the car is doing", Object.fromEntries(Object.entries(STATES).map(([k, [t]]) => [k, t])), "parked")}
+        <label class="row">Name<input type="text" name="name" placeholder="${CARS[start.car].name}"></label>
+        ${select("header", "Header", { app: "App", classic: "Classic" }, "app", "volvo")}
+        ${select("appHeaderStat", "Big number", { battery: "Battery %", range: "Range" }, "battery", "volvo app")}
+        ${check("controls", "Controls and tiles", true, "volvo")}
+        ${check("square_corners", "Square corners", true, "polestar")}
+        ${select("background", "Background", { theme: "Theme", car: "Paint colour", custom: "Custom" }, "car")}
+        ${colour("background_colour", "Background colour", "#3a342a", "custom-background")}
+        ${select("accent", "Accent", { auto: "Automatic", car: "Paint colour", custom: "Custom" }, "auto")}
+        ${colour("accent_colour", "Accent colour", "#2e9e6b", "custom-accent")}
+        ${select("charge_time", "While charging, show", { both: "Time left and finish", left: "Time left", done: "Finish time", none: "Neither" }, "both")}
+        ${check("show_power", "Charging power", true, "not-compact")}
+        <fieldset><legend>Show</legend>${Object.entries(PARTS)
+          .flatMap(([group, parts]) => Object.entries(parts).map(([k, t]) =>
+            `<label data-when="${/exterior|location/.test(k) && group === "tiles" ? "polestar" : `part-${group}`}"><input type="checkbox" name="part" value="${k}" checked> ${t}</label>`))
+          .join("")}</fieldset>
+      </form>
+      <div>
+        <div class="preview"></div>
+        <pre></pre>
+        <button type="button" name="copy">Copy YAML</button>
+      </div>
+    </div>`;
+  document.body.append(dialog);
+  const form = dialog.querySelector("form");
+  const yaml = dialog.querySelector("pre");
+  let card, made, entities;
+
+  function render() {
+    const v = Object.fromEntries(new FormData(form));
+    const { layout, car, state } = v;
+    const on = (name) => form.elements[name].checked;
+    const controls = layout === "volvo" && on("controls");
+    const shows = {
+      volvo: layout === "volvo",
+      "volvo app": layout === "volvo" && v.header === "app",
+      polestar: layout === "polestar",
+      "not-compact": layout !== "compact",
+      "custom-background": v.background === "custom",
+      "custom-accent": v.accent === "custom",
+      // As in the card's editor: which parts each layout has.
+      "part-buttons": controls,
+      "part-tiles": layout === "polestar" || controls,
+      "part-picture": true,
+      "part-below": layout !== "compact",
+    };
+    for (const el of form.querySelectorAll("[data-when]")) el.hidden = !!el.dataset.when && !shows[el.dataset.when];
+    form.elements.name.placeholder = CARS[car].name;
+
+    // Only what differs from the card's own defaults.
+    const config = {};
+    if (v.name) config.name = v.name;
+    if (layout !== "volvo") config.layout = layout;
+    if (layout === "volvo") {
+      if (v.header === "app") config.header = "app";
+      if (v.header === "app" && v.appHeaderStat === "range") config.appHeaderStat = "range";
+      if (controls) config.controls = true;
+    }
+    if (layout === "polestar" && !on("square_corners")) config.square_corners = false;
+    if (v.background !== "theme") config.background = v.background === "car" ? "car" : v.background_colour;
+    if (v.accent !== "auto") config.accentColor = v.accent === "car" ? "car" : v.accent_colour;
+    if (v.charge_time !== "both") config.charge_time = v.charge_time;
+    if (layout !== "compact" && !on("show_power")) config.show_power = false;
+    const hide = [...form.querySelectorAll('[name="part"]')]
+      .filter((el) => !el.checked && !el.closest("label").hidden).map((el) => el.value);
+    if (hide.length) config.hide = hide;
+    // As in the page's Polestar layout: a Volvo is pointed at its own overhead picture.
+    if (layout === "polestar" && car === "xc40") config.images = { views: { parked: "top_view_complete_default" } };
+
+    // The made-up car is only remade when the car or what it's doing changes, so what was tapped on it stays.
+    if (made !== `${car} ${state}`) {
+      made = `${car} ${state}`;
+      entities = addCar(car, STATES[state][1]);
+    }
+    if (card) cards.splice(cards.indexOf(card), 1);
+    card = document.createElement("volvo-car-card");
+    card.setConfig({ type: "custom:volvo-car-card", device: entities.lock, name: entities.car.name, ...config });
+    card.hass = hass;
+    cards.push(card);
+    dialog.querySelector(".preview").replaceChildren(card);
+
+    const quote = (x) => (typeof x === "string" && !/^[a-z0-9_:-]+$/i.test(x) ? JSON.stringify(x) : String(x));
+    const lines = (o, pad = "") =>
+      Object.entries(o).flatMap(([k, x]) =>
+        Array.isArray(x) ? [`${pad}${k}:`, ...x.map((i) => `${pad}  - ${quote(i)}`)]
+        : typeof x === "object" ? [`${pad}${k}:`, ...lines(x, `${pad}  `)]
+        : [`${pad}${k}: ${quote(x)}`]);
+    yaml.textContent = [
+      "type: custom:volvo-car-card",
+      "device: YOUR_CAR  # pick your car in the card's editor",
+      ...lines(config),
+    ].join("\n");
+  }
+
+  form.addEventListener("input", render);
+  form.addEventListener("submit", (ev) => ev.preventDefault());
+  dialog.querySelector('[name="close"]').onclick = () => dialog.close();
+  const copy = dialog.querySelector('[name="copy"]');
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(yaml.textContent);
+      copy.textContent = "Copied";
+    } catch {
+      getSelection().selectAllChildren(yaml);
+      copy.textContent = "Selected, now copy it";
+    }
+    setTimeout(() => (copy.textContent = "Copy YAML"), 2000);
+  };
+  return () => {
+    dialog.showModal();
+    render();
+  };
+}
+
 // ---- The page.
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "light" ? "light" : "dark";
@@ -518,31 +684,55 @@ if (sceneName && SCENES[sceneName]) {
   );
 } else {
   const carKey = params.get("car") === "p2" ? "p2" : "xc40";
-  const link = (q, text, on) => `<a href="?${new URLSearchParams(q)}" class="${on ? "on" : ""}">${text}</a>`;
+  // A link that names only the car opens that car's own layout.
+  const layout = Object.hasOwn(GALLERY, params.get("layout")) ? params.get("layout") : carKey === "p2" ? "polestar" : "volvo";
+  const link = (change, text, on) =>
+    `<a href="?${new URLSearchParams({ layout, car: carKey, theme, ...change })}" class="${on ? "on" : ""}">${text}</a>`;
   const header = document.createElement("header");
-  header.innerHTML = `<h1>Volvo Car Card</h1>
-    ${link({ car: "xc40", theme }, CARS.xc40.name, carKey === "xc40")}
-    ${link({ car: "p2", theme }, CARS.p2.name, carKey === "p2")}
-    <span class="spacer"></span>
-    ${link({ car: carKey, theme: theme === "dark" ? "light" : "dark" }, theme === "dark" ? "Light" : "Dark", false)}`;
+  const id = (title) => title.toLowerCase().replaceAll(" ", "-");
+  const sections = GALLERY[layout];
+  header.innerHTML = `<div class="bar">
+      <h1>Volvo Car Card</h1>
+      <span class="spacer"></span>
+      <button type="button" name="settings">Settings</button>
+      ${link({ theme: theme === "dark" ? "light" : "dark" }, theme === "dark" ? "Light" : "Dark", false)}
+      <a href="https://github.com/BeauGiles/ha-volvo-card">GitHub</a>
+    </div>
+    <div class="bar">
+      <div class="pick" role="group" aria-label="Layout"><span>Layout</span>
+        ${Object.entries({ volvo: "Volvo", polestar: "Polestar", compact: "Compact" }).map(([k, text]) => link({ layout: k }, text, k === layout)).join("")}
+      </div>
+      <div class="pick" role="group" aria-label="Car"><span>Car</span>
+        ${Object.entries(CARS).map(([k, car]) => link({ car: k }, car.name, k === carKey)).join("")}
+      </div>
+    </div>
+    ${sections.length > 1 ? `<nav class="sections" aria-label="Sections">${sections.map(([title]) => `<a href="#${id(title)}">${title}</a>`).join("")}</nav>` : ""}`;
   const hint = document.createElement("p");
   hint.className = "hint";
   hint.textContent = "Made-up data. The cards work: lock, climate, charging and the timers change the made-up car.";
   document.body.append(header, hint);
+  header.querySelector('[name="settings"]').onclick = settingsPanel({ layout, car: carKey });
   const later = [];
-  for (const [title, items] of GALLERY[carKey]) {
+  for (const [title, items] of sections) {
     const h = document.createElement("h2");
     h.textContent = title;
+    h.id = id(title);
     const grid = document.createElement("div");
     grid.className = "grid";
     document.body.append(h, grid);
-    for (const item of items) {
-      const wrap = makeCard(carKey, item.s, item.cfg, item.name, item.note);
+    for (const item of items.filter((i) => !i.only || i.only === carKey)) {
+      // A Volvo has no Polestar-style overhead picture, so in the Polestar layout it's pointed at its own.
+      const own = layout === "polestar" && carKey === "xc40" ? { images: { views: { parked: "top_view_complete_default" } } } : {};
+      const wrap = makeCard(carKey, item.s, { ...item.cfg, ...own }, item.name, item.note);
       grid.append(wrap);
       if (item.after) later.push([cards[cards.length - 1], item.after]);
     }
   }
   for (const c of cards) c.hass = hass;
+  // A section jumped to lands just below the bar, however tall it has wrapped.
+  new ResizeObserver(() => document.body.style.setProperty("--top", `${header.offsetHeight + 8}px`)).observe(header);
+  // The cards are drawn after the page opens, so go to the section in the address once they're there.
+  setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 600);
   setTimeout(() => later.forEach(([c, f]) => f(c)), 300);
   window.addEventListener("load", () =>
     setTimeout(() => {
