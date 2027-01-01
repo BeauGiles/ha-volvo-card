@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.4
+
+### Changed
+
+- Compact layout: while plugged in, the car has the full card's Type 2 or CCS2 plug in place of the grey stub.
+
 ## 1.5.3
 
 ### Changed
