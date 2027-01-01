@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Polestar 2, model year 2023: the charging cable ended in the air beside the car, because Polestar shows
+  this car smaller in the picture from behind. The picture is now scaled to match, in the compact layout too.
+- The same car lay nose down when seen from above, with the cable and anything open drawn at the wrong end.
+- Polestar 2: the open charge flap covered the plug and part of the tail light. The flap and both plugs are now
+  drawn as they are on the car, beside the tail light, and the flap lies behind the car, in its own paint instead of
+  always cream.
+
+### Added
+
+- `overlay`: `back_shift` moves the plugged-in picture from behind sideways, next to `back_scale` and `back_raise`.
+
 ## 1.5.0
 
 ### Added

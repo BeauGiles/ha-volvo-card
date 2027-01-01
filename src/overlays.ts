@@ -1,3 +1,4 @@
+import type { CompactBox } from "./compact";
 import { VolvoCardOverlay } from "./types";
 
 /**
@@ -17,6 +18,7 @@ export const DEFAULT_OVERLAY: Required<VolvoCardOverlay> = {
   port_tilt: 0,
   back_scale: 1,
   back_raise: 0,
+  back_shift: 0,
 };
 
 /**
@@ -51,7 +53,7 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     port_tilt: 14,
   },
   // Measured on a Polestar 2 (rear view from Polestar C3's Car images sensor): the plug meets the left rear wing
-  // just below the door handle, beside the tail light.
+  // beside the upper half of the tail light, with the open flap clear of it, as in photos of the car charging.
   // Polestar's rear picture is shot about 1.4 times closer than Volvo's (the car fills 47% of its width, an XC40 33%,
   // and the two are the same width), so it's shrunk to match, and the cable is placed for the smaller car.
   "polestar 2": {
@@ -60,10 +62,10 @@ export const MODEL_OVERLAYS: Record<string, VolvoCardOverlay> = {
     back_raise: 8.1,
     cable_bottom: "14.2%",
     cable_width: "60.9%",
-    port_x: -10,
-    port_y: 15,
-    port_angle: 12,
-    port_tilt: 22,
+    port_x: -7.5,
+    port_y: 0,
+    port_angle: 0,
+    port_tilt: 0,
   },
 };
 
@@ -89,12 +91,122 @@ export function presetFor(model: string | undefined): VolvoCardOverlay | undefin
   return PRESETS[MODEL_ALIASES[key] ?? key];
 }
 
+/** How one model year's pictures of a car differ from the ones its preset was measured on. */
+interface PictureFraming {
+  /** The picture from behind: brings the car to the size and place the preset's cable was measured for. */
+  back: VolvoCardOverlay;
+  /** The same picture in the compact layout. */
+  compactRear: CompactBox;
+  /** The picture from above, on the 800 × 450 canvas the openings and the cable are drawn on (nose left). */
+  overhead: OverheadPlacement;
+}
+
+interface OverheadPlacement {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  transform: string;
+}
+
+/**
+ * The Polestar 2 by model year, where Polestar frames its pictures differently from the 2026 ones the preset was
+ * measured on. Only years that have been measured are listed; add a line for another one.
+ */
+const POLESTAR_2_FRAMING: Record<string, PictureFraming> = {
+  // From behind the car is about a fifth smaller. From above it lies nose right and a little larger, so it's turned
+  // round and drawn a little smaller.
+  2023: {
+    back: { back_scale: 0.891, back_raise: -0.24, back_shift: 1.3 },
+    compactRear: { x: 5.6, y: -12.2, width: 231.3, height: 130.1 },
+    overhead: { x: 17, y: 14.2, width: 758.4, height: 426.6, transform: "rotate(180 396.2 227.5)" },
+  },
+};
+
+/**
+ * The model year in the link of one of Polestar's own pictures of a Polestar 2
+ * (`car-images.polestar.com/534/2023/…/4.png`: 534 is the Polestar 2, 4 the view from behind and 5 the one from above).
+ * Undefined for another view and for a picture from elsewhere.
+ */
+function polestar2Year(picture: string | undefined, view: 4 | 5): string | undefined {
+  const [, year, shown] = /\/\/car-images\.polestar\.com\/534\/(\d{4})\/.*\/(\d)\.png/.exec(picture ?? "") ?? [];
+  return shown === String(view) ? year : undefined;
+}
+
+/** Whether `picture` is Polestar's own picture of a Polestar 2 from behind. */
+export function isPolestar2Rear(picture: string | undefined): picture is string {
+  return !!polestar2Year(picture, 4);
+}
+
+/** Where Polestar's picture from behind goes in the compact layout, for a year that isn't framed like the others. */
+export function polestar2CompactRear(picture: string | undefined): CompactBox | undefined {
+  return POLESTAR_2_FRAMING[polestar2Year(picture, 4) ?? ""]?.compactRear;
+}
+
+/** Whether the card's `model` is a Polestar 2, under any of its names. */
+export function isPolestar2(model: string | undefined): boolean {
+  return presetFor(model) === PRESETS.polestar2;
+}
+
+/** A Polestar 2's flap and plugs are drawn in the units of the photo they were traced from; this brings them to the charge
+ *  port in the cable drawing. */
+export const POLESTAR_2_PORT = "translate(349 10.5) scale(0.07) translate(-880 -680)";
+
+type Corner = [x: number, y: number];
+
+const POLESTAR_2_MIRROR_2026: Corner[] = [
+  [27.6, 33.18], [32.42, 33.18], [32.2, 35.0], [32.06, 35.65], [31.85, 36.32],
+  [31.46, 36.97], [30.44, 38.01], [30.17, 39.21], [29.96, 40.01], [27.6, 40.01],
+];
+
+/** The space around the left door mirror in a Polestar 2's picture from behind, up to the body, by model year: its corners
+ *  in percent of the picture. The mirror is further away than the open flap, so the card draws it behind that. */
+const POLESTAR_2_MIRROR: Record<string, Corner[]> = {
+  2023: [
+    [32.0, 35.45], [35.89, 35.45], [35.72, 36.91], [35.61, 37.44], [35.43, 37.98],
+    [35.12, 38.5], [34.29, 39.35], [34.08, 40.32], [33.91, 40.97], [32.0, 40.97],
+  ],
+  2026: POLESTAR_2_MIRROR_2026,
+  2027: POLESTAR_2_MIRROR_2026,
+};
+
+/** How wide the picture from behind is drawn while the car is plugged in, as a share of its box. */
+export const REAR_PICTURE_WIDTH = 1.85;
+
+/** The CSS clip paths that split a Polestar 2's picture from behind into its door mirror and the rest of the car.
+ *  Undefined for a year that hasn't been measured and for any other picture, which stay whole. */
+export function mirrorSplit(picture: string | undefined): { mirror: string; car: string } | undefined {
+  const corners = POLESTAR_2_MIRROR[polestar2Year(picture, 4) ?? ""];
+  if (!corners) return undefined;
+  const points = (list: Corner[]) =>
+    list.map(([x, y]) => `${(x * REAR_PICTURE_WIDTH).toFixed(2)}% ${y.toFixed(2)}%`).join(", ");
+  // The mirror's part reaches a little under the body, so no gap shows between the two.
+  const left = corners[0][0];
+  const wider = corners.map(([x, y]): Corner => [x > left ? x + 0.3 : x, y]);
+  return {
+    mirror: `polygon(${points(wider)})`,
+    car: `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${points([...corners, corners[0]])})`,
+  };
+}
+
+/** Where a Polestar 2's picture from behind goes so that plain paint, from the rear wing below the charge port, covers
+ *  the open flap, in the units the flap was traced in. The same spot is paint in every year measured. */
+export const PAINT_PATCH = { x: -21402, y: -20766, width: 67103, height: 37757 };
+
+/** `picture` is the link of the picture from behind, whose framing can differ between model years. */
 export function resolveOverlay(
   model: string | undefined,
-  override: VolvoCardOverlay | undefined
+  override: VolvoCardOverlay | undefined,
+  picture?: string
 ): Required<VolvoCardOverlay> {
   const preset = presetFor(model) || {};
-  return { ...DEFAULT_OVERLAY, ...preset, ...override };
+  const framing = isPolestar2(model) ? POLESTAR_2_FRAMING[polestar2Year(picture, 4) ?? ""]?.back : undefined;
+  return { ...DEFAULT_OVERLAY, ...preset, ...framing, ...override };
+}
+
+/** Where Polestar's overhead picture goes on the canvas the openings and the cable are drawn on. */
+export function overheadPlacement(picture: string): OverheadPlacement {
+  return POLESTAR_2_FRAMING[polestar2Year(picture, 5) ?? ""]?.overhead ?? { x: 0, y: 0, width: 800, height: 450, transform: "rotate(0)" };
 }
 
 /** Polestar's brand orange, the accent its own app uses. */

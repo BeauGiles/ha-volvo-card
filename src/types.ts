@@ -239,6 +239,8 @@ export interface VolvoCardOverlay {
   back_scale?: number;
   /** Raises that picture, as a percentage of the card, to leave room under the car for the status text. */
   back_raise?: number;
+  /** Moves that picture right (above 0) or left, as a percentage of the card. */
+  back_shift?: number;
 }
 
 export interface VolvoCardLabels {
