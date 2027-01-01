@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1
 
 ### Fixed
 
@@ -14,6 +14,8 @@
 ### Added
 
 - `overlay`: `back_shift` moves the plugged-in picture from behind sideways, next to `back_scale` and `back_raise`.
+
+Thanks to [@chrstnj](https://github.com/chrstnj) for the Polestar 2 fixes in this release ([#80](https://github.com/BeauGiles/ha-volvo-card/pull/80)).
 
 ## 1.5.0
 
